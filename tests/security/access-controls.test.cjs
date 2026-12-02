@@ -24,16 +24,24 @@ test('attachment uploads use authenticated storage and expose only the PTS downl
       assert.equal(options.type, 'authenticated');
       return { secure_url: locator };
     } }, url: (path, options) => {
-      assert.equal(path, 'erp_attachments/invoice/sample.pdf');
-      assert.equal(options.type, 'authenticated');
+      assert.ok(path.startsWith('erp_attachments/'));
+      assert.ok(['authenticated', 'upload'].includes(options.type));
       assert.equal(options.sign_url, true);
       return 'signed';
-    } } }
+    }, utils: { private_download_url: (publicId, format, options) => {
+      assert.equal(publicId, 'erp_attachments/vendor/VEN-1/legacy');
+      assert.equal(format, 'pdf');
+      assert.equal(options.resource_type, 'image');
+      assert.equal(options.type, 'upload');
+      return 'private-signed';
+    } } } }
   });
   const admin = { email: 'admin@example.test', roles: ['admin'] };
   const item = { entityType: 'invoice', entityId: 'sample', fileName: 'sample.pdf', fileData: 'cGRm' };
   assert.equal((await api.uploadScopedAttachment(item, admin)).url, '/api/attachments/18');
   assert.equal(api.attachmentDeliveryUrl(locator), 'signed');
+  assert.equal(api.attachmentDeliveryUrl('https://res.cloudinary.com/fixture/raw/authenticated/s--S-sCmFhz--/v1795/erp_attachments/vendor/VEN-1/pan'), 'signed');
+  assert.equal(api.attachmentPrivateDownloadUrl('https://res.cloudinary.com/fixture/image/upload/v1793/erp_attachments/vendor/VEN-1/legacy.pdf'), 'private-signed');
   assert.throws(() => api.attachmentDeliveryUrl(locator.replace('/fixture/', '/other/')), /Unsupported/);
   await api.getAttachments(item, admin);
 });

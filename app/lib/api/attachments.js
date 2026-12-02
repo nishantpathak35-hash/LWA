@@ -1,5 +1,5 @@
 // Domain: attachments
-import { queryAll, queryGet, queryRun } from '../db.js';
+import { queryAll, queryGet, queryRun, withWriteTransaction } from '../db.js';
 import { AuthService } from '../../../src/modules/core/services/AuthService';
 import { logAudit } from './core.js';
 import { v2 as cloudinary } from 'cloudinary';
@@ -18,7 +18,7 @@ function requireAuth(session) {
 function cloudinaryAsset(value) {
   if (typeof value !== 'string' || !value.startsWith('https://res.cloudinary.com/')) return null;
   const url = new URL(value);
-  const match = url.pathname.match(/^\/([^/]+)\/(image|video|raw)\/(authenticated|upload)\/v(\d+)\/(.+)$/);
+  const match = url.pathname.match(/^\/([^/]+)\/(image|video|raw)\/(authenticated|upload)(?:\/s--[^/]+--)?\/v(\d+)\/(.+)$/);
   if (!match || match[1] !== process.env.CLOUDINARY_CLOUD_NAME) return null;
   const [, , resourceType, type, version, path] = match;
   const name = decodeURIComponent(path);
@@ -31,6 +31,17 @@ export function attachmentDeliveryUrl(value) {
   if (!asset) throw new Error('Unsupported attachment storage location');
   return cloudinary.url(asset.path, {
     secure: true, sign_url: true, resource_type: asset.resourceType, type: asset.type, version: asset.version
+  });
+}
+
+export function attachmentPrivateDownloadUrl(value) {
+  const asset = cloudinaryAsset(value);
+  if (!asset) throw new Error('Unsupported attachment storage location');
+  const extMatch = asset.path.match(/\.([^./]+)$/);
+  const format = asset.resourceType === 'raw' ? '' : (extMatch ? extMatch[1] : '');
+  return cloudinary.utils.private_download_url(asset.publicId, format, {
+    resource_type: asset.resourceType,
+    type: asset.type
   });
 }
 
@@ -78,7 +89,7 @@ async function ensureAttachmentsTable() {
   return _attachmentsTablePromise;
 }
 
-export async function uploadAttachment(payload, session) {
+async function prepareAttachment(payload, session) {
   requireAuth(session);
   const { entityType, entityId, fileName, fileType, fileSize, fileData } = payload;
   if (!entityType || !entityId || !fileName || !fileData) {
@@ -115,14 +126,38 @@ export async function uploadAttachment(payload, session) {
     }
   }
 
+  return { entityType, entityId, fileName, fileType, size: bytes.length, dataToStore };
+}
+
+async function insertAttachment(file, session) {
+  const { entityType, entityId, fileName, fileType, size, dataToStore } = file;
   const inserted = await queryRun(
     `INSERT INTO attachments (entity_type, entity_id, file_name, file_type, file_size, file_data, uploaded_by)
      VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    [entityType, entityId, fileName, fileType || '', bytes.length, dataToStore, session.email]
+    [entityType, entityId, fileName, fileType || '', size, dataToStore, session.email]
   );
 
   await logAudit(session.email, 'Attachment Uploaded', `Uploaded "${fileName}" to ${entityType}/${entityId}`);
   return { ok: true, url: `/api/attachments/${inserted.lastInsertRowid}` };
+}
+
+export async function uploadAttachment(payload, session) {
+  return insertAttachment(await prepareAttachment(payload, session), session);
+}
+
+export async function replaceInvoiceAttachment(payload, session, updateInvoice) {
+  const file = await prepareAttachment(payload, session);
+  const previous = await withWriteTransaction(async () => {
+    const oldFiles = await queryAll('SELECT id, file_data FROM attachments WHERE entity_type = ? AND entity_id = ?', [file.entityType, file.entityId]);
+    await updateInvoice();
+    await insertAttachment(file, session);
+    for (const old of oldFiles) await queryRun('DELETE FROM attachments WHERE id = ?', [old.id]);
+    return oldFiles;
+  });
+  for (const old of previous) {
+    try { await deleteStoredAsset(old.file_data); }
+    catch { console.warn('Storage cleanup pending for replaced attachment', old.id); }
+  }
 }
 
 export async function attachmentAccess(session, type, id) {
@@ -192,9 +227,8 @@ export async function deleteAttachment(attachmentId, session) {
     throw new Error('AUTH: Attachment deletion denied');
   }
 
-  await queryRun(`DELETE FROM attachments WHERE id = ?`, [attachmentId]);
-
   await deleteStoredAsset(existing.file_data);
+  await queryRun(`DELETE FROM attachments WHERE id = ?`, [attachmentId]);
 
   await logAudit(
     session.email,

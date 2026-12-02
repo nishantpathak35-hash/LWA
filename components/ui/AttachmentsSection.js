@@ -135,34 +135,34 @@ export default function AttachmentsSection({ entityType, entityId }) {
       </div>
 
       {loading ? (
-        <div className="text-xs text-slate-500 italic p-4 text-center">Loading attachments...</div>
+        <div className="text-xs text-muted-foreground italic p-4 text-center">Loading attachments...</div>
       ) : loadError ? (
-        <div className="p-4 border border-red-900/40 border-dashed rounded-lg text-center text-xs text-red-400 font-light">
+        <div className="p-4 border border-red-900/40 border-dashed rounded-lg text-center text-xs text-red-500 dark:text-red-400 font-light">
           {loadError}
         </div>
       ) : attachments.length === 0 ? (
-        <div className="p-4 border border-slate-800 border-dashed rounded-lg text-center text-xs text-slate-500 font-light">
+        <div className="p-4 border border-border border-dashed rounded-lg text-center text-xs text-muted-foreground font-light">
           No attachments added yet.
         </div>
       ) : (
-        <div className="border border-slate-800 rounded-lg overflow-hidden">
+        <div className="border border-border rounded-lg overflow-hidden">
           <Table>
             <TableHeader>
-              <TableRow className="border-b border-slate-800 hover:bg-transparent">
-                <TableHead className="h-8 text-[10px] text-slate-500">File Name</TableHead>
-                <TableHead className="h-8 text-[10px] text-slate-500">Size</TableHead>
-                <TableHead className="h-8 text-[10px] text-slate-500">Uploaded</TableHead>
+              <TableRow className="border-b border-border hover:bg-transparent">
+                <TableHead className="h-8 text-[10px] text-muted-foreground">File Name</TableHead>
+                <TableHead className="h-8 text-[10px] text-muted-foreground">Size</TableHead>
+                <TableHead className="h-8 text-[10px] text-muted-foreground">Uploaded</TableHead>
                 <TableHead className="h-8 text-right"></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {attachments.map(att => (
-                <TableRow key={att.id} className="border-b border-slate-800 hover:bg-slate-900/40">
-                  <TableCell className="py-2 text-xs text-slate-300 font-medium break-all">{att.file_name}</TableCell>
-                  <TableCell className="py-2 text-xs text-slate-500 whitespace-nowrap">
+                <TableRow key={att.id} className="border-b border-border hover:bg-muted/40">
+                  <TableCell className="py-2 text-xs text-foreground font-medium break-all">{att.file_name}</TableCell>
+                  <TableCell className="py-2 text-xs text-muted-foreground whitespace-nowrap">
                     {(att.file_size / 1024).toFixed(1)} KB
                   </TableCell>
-                  <TableCell className="py-2 text-[10px] text-slate-500 whitespace-nowrap">
+                  <TableCell className="py-2 text-[10px] text-muted-foreground whitespace-nowrap">
                     {new Date(att.created_at).toLocaleDateString()}
                   </TableCell>
                   <TableCell className="py-2 text-right whitespace-nowrap space-x-2">
@@ -170,7 +170,7 @@ export default function AttachmentsSection({ entityType, entityId }) {
                       type="button"
                       onClick={() => handleDownload(att)}
                       disabled={downloadingId === att.id}
-                      className="inline-flex items-center text-blue-400 hover:text-blue-300 disabled:opacity-50 transition-colors"
+                      className="inline-flex items-center text-blue-600 dark:text-blue-400 hover:text-blue-500 dark:hover:text-blue-300 disabled:opacity-50 transition-colors"
                       title="Download Attachment"
                     >
                       {downloadingId === att.id ? (

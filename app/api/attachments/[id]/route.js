@@ -1,4 +1,4 @@
-import { attachmentAccess, attachmentDeliveryUrl } from '../../../lib/api/attachments.js';
+import { attachmentAccess, attachmentDeliveryUrl, attachmentPrivateDownloadUrl } from '../../../lib/api/attachments.js';
 import { NextResponse } from 'next/server';
 import { queryGet } from '../../../lib/db.js';
 import * as api from '../../../lib/api.js';
@@ -52,8 +52,13 @@ export async function GET(request, { params }) {
 
     if (typeof attachment.file_data === 'string' && attachment.file_data.trim().startsWith('http')) {
       try {
-        const downloadUrl = attachmentDeliveryUrl(attachment.file_data.trim());
-        const remoteRes = await fetch(downloadUrl, { redirect: 'error' });
+        const storedUrl = attachment.file_data.trim();
+        const downloadUrl = attachmentDeliveryUrl(storedUrl);
+        let remoteRes = await fetch(downloadUrl, { redirect: 'error' });
+        if (remoteRes.status === 401 || remoteRes.status === 403) {
+          const privateUrl = attachmentPrivateDownloadUrl(storedUrl);
+          remoteRes = await fetch(privateUrl, { redirect: 'error' });
+        }
         if (!remoteRes.ok) {
           console.warn(`Remote fetch returned status ${remoteRes.status}`);
           return new NextResponse(`Failed to fetch remote file: ${remoteRes.statusText}`, { status: remoteRes.status });
