@@ -994,18 +994,24 @@ export async function reviewExpenseClaim(params, session) {
   if (claim.status !== 'pending') throw new Error(`Expense claim already ${claim.status}`);
 
   if (action === 'approve' && Number(claim.max_level || 1) >= 2 && Number(claim.current_level || 1) === 1 && !isHRAuthorized(user)) {
-    await queryRun(
-      `UPDATE hrms_expense_claims SET current_level = 2, review_remarks = ? WHERE id = ?`,
+    const l1Upd = await queryRun(
+      `UPDATE hrms_expense_claims SET current_level = 2, review_remarks = ? WHERE id = ? AND status = 'pending' AND COALESCE(current_level, 1) = 1`,
       [remarks || 'L1 Manager Approved — Forwarded to HR/Finance', claim_id]
     );
+    if ((l1Upd?.rowsAffected ?? l1Upd?.changes ?? 1) === 0) {
+      throw new Error('Expense claim has already been processed.');
+    }
     return { success: true, status: 'pending_l2' };
   }
 
   const newStatus = action === 'approve' ? 'approved' : 'rejected';
-  await queryRun(
-    `UPDATE hrms_expense_claims SET status = ?, reviewed_by = ?, reviewed_at = CURRENT_TIMESTAMP, review_remarks = ? WHERE id = ?`,
+  const upd = await queryRun(
+    `UPDATE hrms_expense_claims SET status = ?, reviewed_by = ?, reviewed_at = CURRENT_TIMESTAMP, review_remarks = ? WHERE id = ? AND status = 'pending'`,
     [newStatus, user.email, remarks || '', claim_id]
   );
+  if ((upd?.rowsAffected ?? upd?.changes ?? 1) === 0) {
+    throw new Error('Expense claim has already been processed.');
+  }
 
   await recordAuditLog(user, 'REVIEW_EXPENSE_CLAIM', `${newStatus} expense claim #${claim_id} (₹${claim.amount})`);
   return { success: true, status: newStatus };
@@ -1091,10 +1097,13 @@ export async function reviewLoanAdvance(params, session) {
   if (loan.status !== 'pending') throw new Error(`Loan request already ${loan.status}`);
 
   const newStatus = action === 'approve' ? 'active' : 'rejected';
-  await queryRun(
-    `UPDATE hrms_loans_advances SET status = ?, approved_by = ?, approved_at = CURRENT_TIMESTAMP, review_remarks = ? WHERE id = ?`,
+  const upd = await queryRun(
+    `UPDATE hrms_loans_advances SET status = ?, approved_by = ?, approved_at = CURRENT_TIMESTAMP, review_remarks = ? WHERE id = ? AND status = 'pending'`,
     [newStatus, user.email, remarks || '', loan_id]
   );
+  if ((upd?.rowsAffected ?? upd?.changes ?? 1) === 0) {
+    throw new Error('Loan request has already been processed.');
+  }
 
   await recordAuditLog(user, 'REVIEW_LOAN_ADVANCE', `${newStatus} loan #${loan_id} (₹${loan.principal_amount})`);
   return { success: true, status: newStatus };
@@ -1143,8 +1152,10 @@ export async function saveHrmsAsset(params, session) {
   if (!d.asset_code?.trim() || !d.name?.trim()) {
     throw new Error('Asset code and name are required');
   }
-  const assignedEmp = d.assigned_to_employee_id || null;
+  const isReturnedOrUnassigned = d.status === 'returned' || d.status === 'available' || !d.assigned_to_employee_id;
+  const assignedEmp = d.status === 'returned' ? null : (d.assigned_to_employee_id || null);
   const status = d.status || (assignedEmp ? 'assigned' : 'available');
+  const returnedDate = isReturnedOrUnassigned && d.id ? (d.returned_date || getISTToday()) : (d.returned_date || null);
 
   if (d.id) {
     await queryRun(`
@@ -1156,7 +1167,7 @@ export async function saveHrmsAsset(params, session) {
     `, [
       d.asset_code.trim().toUpperCase(), d.name.trim(), d.category || 'IT Equipment',
       d.serial_no || '', d.brand_model || '', d.purchase_date || null, Number(d.asset_value || 0),
-      assignedEmp, assignedEmp ? (d.assigned_date || getISTToday()) : null, d.returned_date || null,
+      assignedEmp, assignedEmp ? (d.assigned_date || getISTToday()) : null, returnedDate,
       d.condition_status || 'good', status, d.notes || '', d.id
     ]);
     return { success: true, id: d.id };

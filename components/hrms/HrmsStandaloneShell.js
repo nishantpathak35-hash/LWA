@@ -191,6 +191,8 @@ export default function HrmsStandaloneShell() {
       setMode('hr');
     } else if (!hasHrmsPortalAccess) {
       setMode('self');
+    } else if (!qTab && hasHrmsPortalAccess) {
+      setMode('hr');
     }
 
     if (qTab) {
@@ -234,7 +236,14 @@ export default function HrmsStandaloneShell() {
 
   useEffect(() => {
     if (user) loadPendingSummary();
-  }, [user, loadPendingSummary]);
+  }, [user, hrTab, selfTab, loadPendingSummary]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onRefresh = () => loadPendingSummary();
+    window.addEventListener('hrms:approvals-updated', onRefresh);
+    return () => window.removeEventListener('hrms:approvals-updated', onRefresh);
+  }, [loadPendingSummary]);
 
   const handleCopyHrmsLink = async () => {
     try {

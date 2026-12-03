@@ -78,6 +78,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
     reason: ''
   });
   const [applyingLeave, setApplyingLeave] = useState(false);
+  const [teamReviewBusyKey, setTeamReviewBusyKey] = useState('');
 
   // Live digital clock
   const [currentTime, setCurrentTime] = useState('');
@@ -598,8 +599,8 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
       setApplyLeaveModalOpen(false);
       setApplyLeaveForm({
         leave_type_code: 'CL',
-        start_date: new Date().toISOString().split('T')[0],
-        end_date: new Date().toISOString().split('T')[0],
+        start_date: getISTDateString(),
+        end_date: getISTDateString(),
         is_half_day: false,
         half_day_type: 'first_half',
         reason: ''
@@ -2453,23 +2454,42 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
                         <TableCell className="text-right space-x-1.5">
                           <Button
                             size="sm"
+                            disabled={teamReviewBusyKey === `leave-${lv.id}`}
                             onClick={async () => {
-                              await callRpc('reviewLeaveRequest', { request_id: lv.id, action: 'approve', remarks: 'Approved by Manager' });
-                              setSuccessToast('Leave approved');
-                              await loadAttendanceData();
+                              setTeamReviewBusyKey(`leave-${lv.id}`);
+                              try {
+                                const res = await callRpc('reviewLeaveRequest', { request_id: lv.id, action: 'approve', remarks: 'Approved by Manager' });
+                                setSuccessToast(res?.status === 'pending_l2' ? 'Approved Level 1 — escalated to HR.' : 'Leave approved');
+                                await loadAttendanceData();
+                                if (typeof window !== 'undefined') window.dispatchEvent(new Event('hrms:approvals-updated'));
+                              } catch (err) {
+                                alert(err.message || 'Leave approval failed');
+                              } finally {
+                                setTeamReviewBusyKey('');
+                              }
                             }}
                             className="h-7 px-2 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
                           >
-                            Approve
+                            {teamReviewBusyKey === `leave-${lv.id}` ? '...' : 'Approve'}
                           </Button>
                           <Button
                             size="sm"
                             variant="outline"
+                            disabled={teamReviewBusyKey === `leave-${lv.id}`}
                             onClick={async () => {
-                              const remarks = window.prompt('Rejection reason:') || '';
-                              await callRpc('reviewLeaveRequest', { request_id: lv.id, action: 'reject', remarks });
-                              setSuccessToast('Leave rejected');
-                              await loadAttendanceData();
+                              const remarks = window.prompt('Rejection reason (optional):');
+                              if (remarks === null) return;
+                              setTeamReviewBusyKey(`leave-${lv.id}`);
+                              try {
+                                await callRpc('reviewLeaveRequest', { request_id: lv.id, action: 'reject', remarks });
+                                setSuccessToast('Leave rejected');
+                                await loadAttendanceData();
+                                if (typeof window !== 'undefined') window.dispatchEvent(new Event('hrms:approvals-updated'));
+                              } catch (err) {
+                                alert(err.message || 'Leave rejection failed');
+                              } finally {
+                                setTeamReviewBusyKey('');
+                              }
                             }}
                             className="h-7 px-2 text-xs text-rose-500 border-rose-500/30"
                           >
@@ -2512,23 +2532,42 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
                         <TableCell className="text-right space-x-1.5">
                           <Button
                             size="sm"
+                            disabled={teamReviewBusyKey === `compoff-${c.id}`}
                             onClick={async () => {
-                              await callRpc('reviewCompOffRequest', { request_id: c.id, action: 'approve' });
-                              setSuccessToast('Comp-Off approved');
-                              await loadAttendanceData();
+                              setTeamReviewBusyKey(`compoff-${c.id}`);
+                              try {
+                                await callRpc('reviewCompOffRequest', { request_id: c.id, action: 'approve' });
+                                setSuccessToast('Comp-Off approved');
+                                await loadAttendanceData();
+                                if (typeof window !== 'undefined') window.dispatchEvent(new Event('hrms:approvals-updated'));
+                              } catch (err) {
+                                alert(err.message || 'Comp-Off approval failed');
+                              } finally {
+                                setTeamReviewBusyKey('');
+                              }
                             }}
                             className="h-7 px-2 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
                           >
-                            Approve
+                            {teamReviewBusyKey === `compoff-${c.id}` ? '...' : 'Approve'}
                           </Button>
                           <Button
                             size="sm"
                             variant="outline"
+                            disabled={teamReviewBusyKey === `compoff-${c.id}`}
                             onClick={async () => {
-                              const remarks = window.prompt('Rejection reason:') || '';
-                              await callRpc('reviewCompOffRequest', { request_id: c.id, action: 'reject', remarks });
-                              setSuccessToast('Comp-Off rejected');
-                              await loadAttendanceData();
+                              const remarks = window.prompt('Rejection reason (optional):');
+                              if (remarks === null) return;
+                              setTeamReviewBusyKey(`compoff-${c.id}`);
+                              try {
+                                await callRpc('reviewCompOffRequest', { request_id: c.id, action: 'reject', remarks });
+                                setSuccessToast('Comp-Off rejected');
+                                await loadAttendanceData();
+                                if (typeof window !== 'undefined') window.dispatchEvent(new Event('hrms:approvals-updated'));
+                              } catch (err) {
+                                alert(err.message || 'Comp-Off rejection failed');
+                              } finally {
+                                setTeamReviewBusyKey('');
+                              }
                             }}
                             className="h-7 px-2 text-xs text-rose-500 border-rose-500/30"
                           >

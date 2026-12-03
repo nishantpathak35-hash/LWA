@@ -1768,15 +1768,18 @@ export async function reviewLeaveRequest(params, session) {
 
       // Multi-level L1 -> L2 workflow transition when reporting manager (non-HR) approves a 2-level leave
       if (Number(req.max_level || 1) >= 2 && Number(req.current_level || 1) === 1 && !isHRAuthorized(user)) {
-        await queryRun(`
+        const l1Upd = await queryRun(`
           UPDATE hrms_leave_requests SET
             current_level = 2,
             approval_stage = 'pending_l2',
             l1_reviewed_by = ?,
             l1_reviewed_at = CURRENT_TIMESTAMP,
             review_remarks = ?
-          WHERE id = ?
+          WHERE id = ? AND status = 'pending' AND COALESCE(current_level, 1) = 1
         `, [session.user.email, remarks || 'L1 Manager Approved — Forwarded to HR', request_id]);
+        if ((l1Upd?.rowsAffected ?? l1Upd?.changes ?? 1) === 0) {
+          throw new Error('Leave request has already been processed or escalated.');
+        }
 
         await createNotification({
           recipientRole: 'hr',
@@ -1797,15 +1800,18 @@ export async function reviewLeaveRequest(params, session) {
     const year = new Date(`${req.start_date}T00:00:00Z`).getUTCFullYear();
     const newStatus = action === 'approve' ? 'approved' : 'rejected';
 
-    await queryRun(`
+    const upd = await queryRun(`
       UPDATE hrms_leave_requests SET
         status = ?,
         approval_stage = ?,
         reviewed_by = ?,
         reviewed_at = CURRENT_TIMESTAMP,
         review_remarks = ?
-      WHERE id = ?
+      WHERE id = ? AND status = 'pending'
     `, [newStatus, newStatus, session.user.email, remarks || '', request_id]);
+    if ((upd?.rowsAffected ?? upd?.changes ?? 1) === 0) {
+      throw new Error('Leave request has already been reviewed by another approver.');
+    }
 
     if (action === 'approve') {
       // Deduct from balance and reduce pending ONLY upon approval
@@ -1916,9 +1922,12 @@ export async function cancelLeaveRequest(params, session) {
     await requireOwnLeaveRecord(req.employee_id, session.user);
     if (req.status !== 'pending') throw new Error('Only pending leave requests can be cancelled');
 
-    const year = new Date(req.start_date).getFullYear();
+    const year = new Date(`${req.start_date}T00:00:00Z`).getUTCFullYear();
 
-    await queryRun(`UPDATE hrms_leave_requests SET status = 'cancelled' WHERE id = ?`, [request_id]);
+    const cancelRes = await queryRun(`UPDATE hrms_leave_requests SET status = 'cancelled', approval_stage = 'cancelled' WHERE id = ? AND status = 'pending'`, [request_id]);
+    if ((cancelRes?.rowsAffected ?? cancelRes?.changes ?? 1) === 0) {
+      throw new Error('Leave request is no longer pending and cannot be cancelled');
+    }
     await queryRun(`
       UPDATE hrms_leave_balances SET pending = MAX(0, pending - ?)
       WHERE employee_id = ? AND leave_type_code = ? AND year = ?

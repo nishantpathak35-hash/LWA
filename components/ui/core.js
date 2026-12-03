@@ -66,6 +66,7 @@ export function Button({ className, variant = 'default', size = 'default', ...pr
   
   const variants = {
     default: "bg-card hover:bg-muted border border-border text-foreground",
+    outline: "bg-transparent hover:bg-muted border border-border text-foreground",
     primary: "bg-primary hover:bg-primary/90 text-primary-foreground font-semibold",
     destructive: "bg-red-500/10 hover:bg-red-500/20 text-red-600 dark:text-red-400 font-medium",
     ghost: "hover:bg-muted text-muted-foreground hover:text-foreground",

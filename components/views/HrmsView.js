@@ -185,6 +185,8 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
   const [leaveReviewModalOpen, setLeaveReviewModalOpen] = useState(false);
   const [selectedLeaveReq, setSelectedLeaveReq] = useState(null);
   const [leaveReviewRemarks, setLeaveReviewRemarks] = useState('');
+  const [reviewingLeave, setReviewingLeave] = useState(false);
+  const [busyApprovalKey, setBusyApprovalKey] = useState('');
 
   const [applyLeaveModalOpen, setApplyLeaveModalOpen] = useState(false);
   const [leaveFormData, setLeaveFormData] = useState({
@@ -499,21 +501,61 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
     setLeaveReviewModalOpen(true);
   };
 
+  const notifyApprovalsUpdated = () => {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('hrms:approvals-updated'));
+    }
+  };
+
   const handleSubmitLeaveReview = async (action) => {
-    if (!selectedLeaveReq) return;
+    if (!selectedLeaveReq || reviewingLeave) return;
+    setReviewingLeave(true);
     try {
-      await callRpc('reviewLeaveRequest', {
+      const res = await callRpc('reviewLeaveRequest', {
         request_id: selectedLeaveReq.id,
         action,
         remarks: leaveReviewRemarks
       });
-      showToast(`Leave request ${action}ed successfully.`);
+      const msg = res?.status === 'pending_l2'
+        ? 'Approved Level 1 — escalated to HR for final approval.'
+        : `Leave request ${action === 'approve' ? 'approved' : 'rejected'} successfully.`;
+      showToast(msg);
       setLeaveReviewModalOpen(false);
-      loadLeaveData();
-      loadApprovals();
-      loadDashboard();
+      await Promise.all([loadLeaveData(), loadApprovals(), loadDashboard()]);
+      notifyApprovalsUpdated();
     } catch (err) {
       alert(`Review failed: ${err.message}`);
+    } finally {
+      setReviewingLeave(false);
+    }
+  };
+
+  const handleQuickLeaveAction = async (req, action) => {
+    if (!req?.id || busyApprovalKey) return;
+    let remarks = '';
+    if (action === 'reject') {
+      const input = window.prompt(`Optional reason to reject ${req.employee_name || req.employee_id}'s leave:`);
+      if (input === null) return;
+      remarks = input;
+    }
+    const lockKey = `leave-${req.id}`;
+    setBusyApprovalKey(lockKey);
+    try {
+      const res = await callRpc('reviewLeaveRequest', {
+        request_id: req.id,
+        action,
+        remarks
+      });
+      const msg = res?.status === 'pending_l2'
+        ? 'Approved Level 1 — escalated to HR for final approval.'
+        : `Leave request ${action === 'approve' ? 'approved' : 'rejected'} successfully.`;
+      showToast(msg);
+      await Promise.all([loadLeaveData(), loadApprovals(), loadDashboard()]);
+      notifyApprovalsUpdated();
+    } catch (err) {
+      alert(`Review failed: ${err.message}`);
+    } finally {
+      setBusyApprovalKey('');
     }
   };
 
@@ -1538,9 +1580,28 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                             </TableCell>
                             <TableCell className="text-right">
                               {(isHR || isReportingMgr) && req.status === 'pending' && (
-                                <Button variant="outline" size="sm" onClick={() => handleOpenReviewLeave(req)} className="text-xs h-7">
-                                  Review
-                                </Button>
+                                <div className="flex items-center justify-end gap-1">
+                                  <Button
+                                    size="sm"
+                                    disabled={busyApprovalKey === `leave-${req.id}`}
+                                    onClick={() => handleQuickLeaveAction(req, 'approve')}
+                                    className="text-xs h-7 px-2 bg-emerald-600 hover:bg-emerald-700 text-white"
+                                  >
+                                    {busyApprovalKey === `leave-${req.id}` ? '...' : 'Approve'}
+                                  </Button>
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={busyApprovalKey === `leave-${req.id}`}
+                                    onClick={() => handleQuickLeaveAction(req, 'reject')}
+                                    className="text-xs h-7 px-2 text-rose-500 border-rose-500/30"
+                                  >
+                                    Reject
+                                  </Button>
+                                  <Button variant="ghost" size="sm" onClick={() => handleOpenReviewLeave(req)} className="text-xs h-7 px-2">
+                                    Review
+                                  </Button>
+                                </div>
                               )}
                             </TableCell>
                           </TableRow>
@@ -1773,10 +1834,13 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                                     size="icon"
                                     title="Delete Holiday"
                                     onClick={async () => {
-                                      if (confirm(`Delete holiday ${h.title}?`)) {
+                                      if (!confirm(`Delete holiday ${h.title}?`)) return;
+                                      try {
                                         await callRpc('deleteHrmsHoliday', { id: h.id });
                                         showToast('Holiday deleted');
                                         loadShiftsAndHolidays();
+                                      } catch (err) {
+                                        alert(err.message || 'Failed to delete holiday');
                                       }
                                     }}
                                   >
@@ -1863,8 +1927,25 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                           </TableCell>
                           <TableCell className="text-right">
                             <div className="flex justify-end gap-1.5">
-                              <Button variant="outline" size="sm" onClick={() => handleOpenReviewLeave(req)} className="text-xs h-7">
-                                Review
+                              <Button
+                                size="sm"
+                                disabled={busyApprovalKey === `leave-${req.id}`}
+                                onClick={() => handleQuickLeaveAction(req, 'approve')}
+                                className="text-xs h-7 bg-emerald-600 hover:bg-emerald-700 text-white"
+                              >
+                                {busyApprovalKey === `leave-${req.id}` ? '...' : 'Approve'}
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                disabled={busyApprovalKey === `leave-${req.id}`}
+                                onClick={() => handleQuickLeaveAction(req, 'reject')}
+                                className="text-xs h-7 text-rose-500 border-rose-500/30"
+                              >
+                                Reject
+                              </Button>
+                              <Button variant="ghost" size="sm" onClick={() => handleOpenReviewLeave(req)} className="text-xs h-7">
+                                Details
                               </Button>
                             </div>
                           </TableCell>
@@ -1916,24 +1997,42 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                             <div className="flex items-center justify-end gap-1.5">
                               <Button
                                 size="sm"
+                                disabled={busyApprovalKey === `compoff-${co.id}`}
                                 onClick={async () => {
-                                  await callRpc('reviewCompOffRequest', { request_id: co.id, action: 'approve' });
-                                  showToast('Comp-Off approved');
-                                  loadApprovals();
-                                  loadDashboard();
+                                  setBusyApprovalKey(`compoff-${co.id}`);
+                                  try {
+                                    await callRpc('reviewCompOffRequest', { request_id: co.id, action: 'approve' });
+                                    showToast('Comp-Off approved');
+                                    await Promise.all([loadApprovals(), loadDashboard()]);
+                                    notifyApprovalsUpdated();
+                                  } catch (err) {
+                                    alert(err.message || 'Comp-Off approval failed');
+                                  } finally {
+                                    setBusyApprovalKey('');
+                                  }
                                 }}
                                 className="text-xs h-7 bg-emerald-600 hover:bg-emerald-700 text-white"
                               >
-                                Approve
+                                {busyApprovalKey === `compoff-${co.id}` ? '...' : 'Approve'}
                               </Button>
                               <Button
                                 variant="outline"
                                 size="sm"
+                                disabled={busyApprovalKey === `compoff-${co.id}`}
                                 onClick={async () => {
-                                  await callRpc('reviewCompOffRequest', { request_id: co.id, action: 'reject' });
-                                  showToast('Comp-Off rejected');
-                                  loadApprovals();
-                                  loadDashboard();
+                                  const remarks = window.prompt(`Optional reason to reject Comp-Off for ${co.employee_name || co.employee_id}:`);
+                                  if (remarks === null) return;
+                                  setBusyApprovalKey(`compoff-${co.id}`);
+                                  try {
+                                    await callRpc('reviewCompOffRequest', { request_id: co.id, action: 'reject', remarks });
+                                    showToast('Comp-Off rejected');
+                                    await Promise.all([loadApprovals(), loadDashboard()]);
+                                    notifyApprovalsUpdated();
+                                  } catch (err) {
+                                    alert(err.message || 'Comp-Off rejection failed');
+                                  } finally {
+                                    setBusyApprovalKey('');
+                                  }
                                 }}
                                 className="text-xs h-7 text-rose-500 border-rose-500/30"
                               >
@@ -1991,37 +2090,48 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                             <div className="flex items-center justify-end gap-1.5">
                               <Button
                                 size="sm"
+                                disabled={busyApprovalKey === `reg-${reg.id}`}
                                 onClick={async () => {
+                                  setBusyApprovalKey(`reg-${reg.id}`);
                                   try {
                                     await callRpc('reviewAttendanceRegularisation', {
                                       id: reg.id,
                                       decision: 'approved'
                                     });
                                     showToast('Regularisation approved');
-                                    loadApprovals();
-                                    loadDashboard();
+                                    await Promise.all([loadApprovals(), loadDashboard()]);
+                                    notifyApprovalsUpdated();
                                   } catch (err) {
                                     alert(err.message || 'Approval failed');
+                                  } finally {
+                                    setBusyApprovalKey('');
                                   }
                                 }}
                                 className="text-xs h-7 bg-emerald-600 hover:bg-emerald-700 text-white"
                               >
-                                Approve
+                                {busyApprovalKey === `reg-${reg.id}` ? '...' : 'Approve'}
                               </Button>
                               <Button
                                 variant="outline"
                                 size="sm"
+                                disabled={busyApprovalKey === `reg-${reg.id}`}
                                 onClick={async () => {
+                                  const review_notes = window.prompt('Optional reason to reject regularisation:');
+                                  if (review_notes === null) return;
+                                  setBusyApprovalKey(`reg-${reg.id}`);
                                   try {
                                     await callRpc('reviewAttendanceRegularisation', {
                                       id: reg.id,
-                                      decision: 'rejected'
+                                      decision: 'rejected',
+                                      review_notes
                                     });
                                     showToast('Regularisation rejected');
-                                    loadApprovals();
-                                    loadDashboard();
+                                    await Promise.all([loadApprovals(), loadDashboard()]);
+                                    notifyApprovalsUpdated();
                                   } catch (err) {
                                     alert(err.message || 'Rejection failed');
+                                  } finally {
+                                    setBusyApprovalKey('');
                                   }
                                 }}
                                 className="text-xs h-7 text-rose-500 border-rose-500/30"
@@ -2776,8 +2886,12 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                     </Button>
                     <Button
                       onClick={async () => {
-                        await callRpc('saveHrmsSettings', hrmsSettings);
-                        showToast('HRMS Settings saved successfully.');
+                        try {
+                          await callRpc('saveHrmsSettings', hrmsSettings);
+                          showToast('HRMS Settings saved successfully.');
+                        } catch (err) {
+                          alert(err.message || 'Failed to save HRMS settings');
+                        }
                       }}
                       className="text-xs shadow-xs"
                     >
@@ -3154,23 +3268,25 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
             </div>
 
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
-              <Button variant="outline" size="sm" onClick={() => setLeaveReviewModalOpen(false)}>
+              <Button variant="outline" size="sm" disabled={reviewingLeave} onClick={() => setLeaveReviewModalOpen(false)}>
                 Cancel
               </Button>
               <Button
                 variant="outline"
                 size="sm"
+                disabled={reviewingLeave}
                 onClick={() => handleSubmitLeaveReview('reject')}
                 className="text-xs text-rose-500 border-rose-500/30"
               >
-                Reject Leave
+                {reviewingLeave ? 'Submitting...' : 'Reject Leave'}
               </Button>
               <Button
                 size="sm"
+                disabled={reviewingLeave}
                 onClick={() => handleSubmitLeaveReview('approve')}
                 className="text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
               >
-                Approve Leave
+                {reviewingLeave ? 'Approving...' : 'Approve Leave'}
               </Button>
             </div>
           </div>
@@ -3377,10 +3493,19 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
-                await callRpc('saveHrmsShift', shiftFormData);
-                showToast('Shift created');
-                setShiftModalOpen(false);
-                loadShiftsAndHolidays();
+                try {
+                  await callRpc('saveHrmsShift', shiftFormData);
+                  showToast('Shift created');
+                  setShiftModalOpen(false);
+                  setShiftFormData({
+                    name: '', code: '', start_time: '09:30', end_time: '18:30',
+                    grace_minutes: 15, half_day_hours: 4.5, full_day_hours: 8.5,
+                    break_minutes: 60, is_overnight: false, is_default: false
+                  });
+                  loadShiftsAndHolidays();
+                } catch (err) {
+                  alert(err.message || 'Failed to save shift');
+                }
               }}
               className="space-y-3 text-xs"
             >
@@ -3462,10 +3587,14 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
-                await callRpc('saveHrmsHoliday', holidayFormData);
-                showToast(holidayFormData.id ? 'Holiday updated' : 'Holiday added');
-                setHolidayModalOpen(false);
-                loadShiftsAndHolidays();
+                try {
+                  await callRpc('saveHrmsHoliday', holidayFormData);
+                  showToast(holidayFormData.id ? 'Holiday updated' : 'Holiday added');
+                  setHolidayModalOpen(false);
+                  loadShiftsAndHolidays();
+                } catch (err) {
+                  alert(err.message || 'Failed to save holiday');
+                }
               }}
               className="space-y-3 text-xs"
             >
@@ -3545,10 +3674,15 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
-                await callRpc('saveHrmsAnnouncement', announcementFormData);
-                showToast('Notice published');
-                setAnnouncementModalOpen(false);
-                loadAnnouncementsAndSettings();
+                try {
+                  await callRpc('saveHrmsAnnouncement', announcementFormData);
+                  showToast('Notice published');
+                  setAnnouncementModalOpen(false);
+                  setAnnouncementFormData({ title: '', content: '', category: 'policy', is_pinned: false });
+                  loadAnnouncementsAndSettings();
+                } catch (err) {
+                  alert(err.message || 'Failed to publish announcement');
+                }
               }}
               className="space-y-3 text-xs"
             >

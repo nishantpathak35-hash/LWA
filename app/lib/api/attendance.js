@@ -1594,7 +1594,8 @@ export async function reviewAttendanceRegularisation(data, session) {
     const reg = await queryGet(`SELECT * FROM site_attendance_regularisations WHERE id = ?`, [id]);
     if (!reg) throw new Error('Regularisation request not found');
 
-    if (!isManager(session)) {
+    const isHrApprover = Array.isArray(session.roles) && session.roles.some(r => ['hr', 'hr_admin'].includes(r));
+    if (!isManager(session) && !isHrApprover) {
       const emp = await queryGet(`SELECT reporting_manager FROM site_employees WHERE employee_id = ?`, [reg.employee_id]);
       if (!emp?.reporting_manager || emp.reporting_manager.trim().toLowerCase() !== session.email.trim().toLowerCase()) {
         throw new Error('AUTH: Site management access required');

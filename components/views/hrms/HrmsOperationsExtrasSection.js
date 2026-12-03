@@ -79,7 +79,29 @@ export function HrmsAssetsSection({ employees = [], callRpc, isHR, showToast, se
                     <TableCell className="text-xs font-mono">{a.assigned_date || '—'}</TableCell>
                     <TableCell><Badge variant="outline" className="text-[10px] uppercase">{a.status}</Badge></TableCell>
                     {isHR && !selfEmployeeId && (
-                      <TableCell className="text-right">
+                      <TableCell className="text-right space-x-1">
+                        {a.status === 'assigned' && a.assigned_to_employee_id && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={async () => {
+                              try {
+                                await callRpc('saveHrmsAsset', {
+                                  ...a,
+                                  assigned_to_employee_id: '',
+                                  status: 'returned'
+                                });
+                                showToast(`${a.asset_code} marked returned.`);
+                                loadAssets();
+                              } catch (err) {
+                                alert(err.message || 'Failed to return asset');
+                              }
+                            }}
+                            className="h-7 text-[11px] text-amber-500 border-amber-500/30"
+                          >
+                            Return
+                          </Button>
+                        )}
                         <Button variant="outline" size="sm" onClick={() => { setForm({ ...a, assigned_to_employee_id: a.assigned_to_employee_id || '' }); setModalOpen(true); }} className="h-7 text-[11px]">Manage</Button>
                       </TableCell>
                     )}
@@ -150,10 +172,11 @@ export function HrmsHelpdeskSection({ callRpc, isHR, showToast, selfEmployeeId =
   };
 
   const handleUpdate = async (ticketId, status) => {
-    const resolution_notes = window.prompt(`Resolution / HR note for marking ticket ${status}:`) ?? '';
+    const resolution_notes = window.prompt(`Resolution / HR note for marking ticket ${status}:`);
+    if (resolution_notes === null) return;
     try {
       await callRpc('updateHelpdeskTicket', { ticket_id: ticketId, status, resolution_notes });
-      showToast(`Ticket marked ${status}.`);
+      showToast(`Ticket marked ${status.replace('_', ' ')}.`);
       loadTickets();
     } catch (err) {
       alert(err.message);
@@ -201,6 +224,9 @@ export function HrmsHelpdeskSection({ callRpc, isHR, showToast, selfEmployeeId =
                     <TableCell className="text-xs text-muted-foreground max-w-xs truncate">{t.resolution_notes || '—'}</TableCell>
                     {isHR && !selfEmployeeId && (
                       <TableCell className="text-right space-x-1">
+                        {t.status === 'open' && (
+                          <Button variant="outline" size="sm" onClick={() => handleUpdate(t.id, 'in_progress')} className="h-7 text-[11px]">Start</Button>
+                        )}
                         {t.status !== 'resolved' && t.status !== 'closed' && (
                           <Button size="sm" onClick={() => handleUpdate(t.id, 'resolved')} className="h-7 text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white">Resolve</Button>
                         )}

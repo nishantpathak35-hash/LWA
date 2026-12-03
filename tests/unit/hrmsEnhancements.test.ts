@@ -10,6 +10,7 @@ import {
   getHrmsHolidays,
   applyLeave,
   reviewLeaveRequest,
+  cancelLeaveRequest,
   getPendingApprovalsSummary,
   uploadEmployeeDocument,
   getOnboardingChecklist,
@@ -23,6 +24,7 @@ import {
   updatePayslip,
   getEmployeeSelfDashboard
 } from '../../app/lib/api/hrms.js';
+import { reviewAttendanceRegularisation } from '../../app/lib/api/attendance.js';
 
 vi.mock('../../app/lib/email.js', async () => {
   const actual = await vi.importActual('../../app/lib/email.js');
@@ -507,6 +509,72 @@ describe('HRMS Audit Fixes & Feature Enhancements Unit Tests', () => {
       expect(dash.onboarding.percent).toBe(50);
       expect(dash.latestPayslip.net_salary).toBe(28500);
       expect(dash.compOffAvailable).toBe(1.5);
+    });
+  });
+
+  describe('8. Atomic Leave & Regularisation Concurrency / Role Fixes', () => {
+    it('prevents double-review race condition when atomic UPDATE updates 0 rows', async () => {
+      vi.mocked(db.queryGet)
+        .mockResolvedValueOnce({
+          id: 99,
+          employee_id: 'EMP-001',
+          leave_type_code: 'CL',
+          start_date: '2026-12-15',
+          end_date: '2026-12-15',
+          total_days: 1,
+          status: 'pending'
+        }) // leave req read before race commits
+        .mockResolvedValueOnce(null) // no locked payroll period
+        .mockResolvedValueOnce(null); // balance check ok
+      vi.mocked(db.queryRun).mockResolvedValueOnce({ changes: 0, rowsAffected: 0 }); // concurrent winner already updated status
+
+      await expect(
+        reviewLeaveRequest({ request_id: 99, action: 'approve', remarks: 'Double click' }, adminSession)
+      ).rejects.toThrow(/already been reviewed/);
+      expect(db.queryRun).toHaveBeenCalledTimes(1);
+    });
+
+    it('uses UTC year when cancelling leave and guards status atomically', async () => {
+      vi.mocked(db.queryGet)
+        .mockResolvedValueOnce({
+          id: 101,
+          employee_id: 'EMP-001',
+          leave_type_code: 'CL',
+          start_date: '2027-01-01',
+          end_date: '2027-01-01',
+          total_days: 1,
+          status: 'pending'
+        })
+        .mockResolvedValueOnce({ employee_id: 'EMP-001' });
+
+      const cancelRes = await cancelLeaveRequest({ request_id: 101 }, staffSession);
+      expect(cancelRes.success).toBe(true);
+      expect(db.queryRun).toHaveBeenLastCalledWith(
+        expect.stringContaining('UPDATE hrms_leave_balances'),
+        [1, 'EMP-001', 'CL', 2027]
+      );
+    });
+
+    it('allows HR Admin role to approve attendance regularisation requests', async () => {
+      vi.mocked(db.queryGet)
+        .mockResolvedValueOnce({
+          id: 55,
+          employee_id: 'EMP-001',
+          project: 'Tower A',
+          date: '2026-12-02',
+          proposed_punch_in: '2026-12-02T09:00:00+05:30',
+          proposed_punch_out: '2026-12-02T18:00:00+05:30',
+          status: 'pending'
+        }) // regularisation row
+        .mockResolvedValueOnce(null) // existing attendance record
+        .mockResolvedValueOnce({ name: 'Ravi Kumar' }); // employee name
+      vi.mocked(db.queryRun).mockResolvedValueOnce({ changes: 1, rowsAffected: 1 });
+
+      const res = await reviewAttendanceRegularisation(
+        { id: 55, decision: 'approved', review_notes: 'Verified by HR' },
+        { user: { name: 'HR', email: 'hr@luxeworx.com', roles: ['hr_admin'] }, email: 'hr@luxeworx.com', roles: ['hr_admin'] }
+      );
+      expect(res.success).toBe(true);
     });
   });
 });

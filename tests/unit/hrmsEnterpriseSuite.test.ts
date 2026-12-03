@@ -312,5 +312,25 @@ describe('HRMS Enterprise Keka-Parity Suite Tests', () => {
       const org = await getOrgChartData({}, staffSession);
       expect(org).toHaveLength(1);
     });
+
+    it('records returned_date and clears assignee on asset return and guards concurrent loan approval', async () => {
+      await saveHrmsAsset({
+        id: 12,
+        asset_code: 'LAP-01',
+        name: 'MacBook Pro',
+        assigned_to_employee_id: 'EMP-001',
+        status: 'returned'
+      }, hrSession);
+
+      const updateCall = vi.mocked(db.queryRun).mock.calls[0];
+      expect(updateCall[0]).toContain('UPDATE hrms_assets SET');
+      // assignedEmp cleared (index 7) and returned_date set (index 9)
+      expect(updateCall[1][7]).toBeNull();
+      expect(updateCall[1][9]).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+
+      vi.mocked(db.queryGet).mockResolvedValueOnce({ id: 5, principal_amount: 10000, status: 'pending' });
+      vi.mocked(db.queryRun).mockResolvedValueOnce({ changes: 0, rowsAffected: 0 });
+      await expect(reviewLoanAdvance({ loan_id: 5, action: 'approve' }, hrSession)).rejects.toThrow(/already been processed/);
+    });
   });
 });

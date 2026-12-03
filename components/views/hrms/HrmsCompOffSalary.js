@@ -64,11 +64,13 @@ export function HrmsCompOffSection({ employees = [], callRpc, isHR, showToast })
   };
 
   const handleReview = async (id, action) => {
-    const remarks = window.prompt(`Optional remarks to ${action} Comp-Off request:`) ?? '';
+    const remarks = window.prompt(`Optional remarks to ${action} Comp-Off request:`);
+    if (remarks === null) return;
     try {
       await callRpc('reviewCompOffRequest', { request_id: id, action, remarks });
-      showToast(`Comp-Off request ${action}ed.`);
+      showToast(`Comp-Off request ${action === 'approve' ? 'approved' : 'rejected'}.`);
       await loadData();
+      if (typeof window !== 'undefined') window.dispatchEvent(new Event('hrms:approvals-updated'));
     } catch (err) {
       alert(err.message || 'Review failed');
     }
@@ -594,18 +596,26 @@ export function HrmsSalaryPayslipsSection({ callRpc, isHR, showToast, companyDet
                                 <Edit3 className="w-3.5 h-3.5" />
                               </Button>
                               <Button size="sm" onClick={async () => {
-                                await callRpc('updatePayslip', { payslip_id: slip.id, action: 'publish' });
-                                showToast('Payslip published to employee portal.');
-                                loadAll();
+                                try {
+                                  await callRpc('updatePayslip', { payslip_id: slip.id, action: 'publish' });
+                                  showToast('Payslip published to employee portal.');
+                                  loadAll();
+                                } catch (err) {
+                                  alert(err.message || 'Failed to publish payslip');
+                                }
                               }} className="h-7 text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white">
                                 Publish
                               </Button>
                             </>
                           ) : (
                             <Button variant="outline" size="sm" onClick={async () => {
-                              await callRpc('updatePayslip', { payslip_id: slip.id, action: 'reopen' });
-                              showToast('Payslip reopened as draft.');
-                              loadAll();
+                              try {
+                                await callRpc('updatePayslip', { payslip_id: slip.id, action: 'reopen' });
+                                showToast('Payslip reopened as draft.');
+                                loadAll();
+                              } catch (err) {
+                                alert(err.message || 'Failed to reopen payslip');
+                              }
                             }} className="h-7 text-[11px]">
                               Reopen
                             </Button>
@@ -747,15 +757,19 @@ export function HrmsSalaryPayslipsSection({ callRpc, isHR, showToast, companyDet
               <div className="pt-2 border-t border-border flex justify-end gap-2">
                 <Button variant="outline" size="sm" onClick={() => setDraftEditSlip(null)}>Cancel</Button>
                 <Button size="sm" onClick={async () => {
-                  await callRpc('updatePayslip', {
-                    payslip_id: draftEditSlip.id,
-                    bonus_or_overtime: Number(draftBonus || 0),
-                    other_deductions: Number(draftOtherDed || 0),
-                    remarks: draftRemarks
-                  });
-                  showToast('Draft payslip updated.');
-                  setDraftEditSlip(null);
-                  loadAll();
+                  try {
+                    await callRpc('updatePayslip', {
+                      payslip_id: draftEditSlip.id,
+                      bonus_or_overtime: Number(draftBonus || 0),
+                      other_deductions: Number(draftOtherDed || 0),
+                      remarks: draftRemarks
+                    });
+                    showToast('Draft payslip updated.');
+                    setDraftEditSlip(null);
+                    loadAll();
+                  } catch (err) {
+                    alert(err.message || 'Failed to save draft adjustments');
+                  }
                 }}>Save Adjustments</Button>
               </div>
             </div>

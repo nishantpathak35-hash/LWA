@@ -94,7 +94,8 @@ export function HrmsExpensesLoansSection({ employees = [], callRpc, isHR, canAcc
   };
 
   const handleReviewExpense = async (claimId, action) => {
-    const remarks = window.prompt(`Remarks to ${action} expense claim:`) ?? '';
+    const remarks = window.prompt(`Remarks to ${action} expense claim:`);
+    if (remarks === null) return;
     try {
       const res = await callRpc('reviewExpenseClaim', { claim_id: claimId, action, remarks });
       showToast(res.status === 'pending_l2' ? 'Approved Level 1 — sent to HR/Finance.' : `Expense claim ${res.status}.`);
@@ -123,10 +124,11 @@ export function HrmsExpensesLoansSection({ employees = [], callRpc, isHR, canAcc
   };
 
   const handleReviewLoan = async (loanId, action) => {
-    const remarks = window.prompt(`Remarks to ${action} loan/advance:`) ?? '';
+    const remarks = window.prompt(`Remarks to ${action} loan/advance:`);
+    if (remarks === null) return;
     try {
       await callRpc('reviewLoanAdvance', { loan_id: loanId, action, remarks });
-      showToast(`Loan ${action}ed.`);
+      showToast(`Loan ${action === 'approve' ? 'approved' : 'rejected'}.`);
       loadData();
     } catch (err) {
       alert(err.message);

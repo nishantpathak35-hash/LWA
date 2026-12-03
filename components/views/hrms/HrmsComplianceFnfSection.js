@@ -48,7 +48,8 @@ export function HrmsComplianceFnfSection({ employees = [], callRpc, isHR, showTo
   }, [loadData]);
 
   const handleReviewTax = async (id, status) => {
-    const remarks = window.prompt(`Remarks for ${status}:`) ?? '';
+    const remarks = window.prompt(`Remarks for ${status}:`);
+    if (remarks === null) return;
     try {
       await callRpc('reviewTaxDeclaration', { declaration_id: id, status, review_remarks: remarks });
       showToast(`Tax declaration marked ${status}.`);

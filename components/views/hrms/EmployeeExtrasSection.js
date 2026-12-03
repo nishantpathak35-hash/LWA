@@ -198,9 +198,9 @@ export function EmployeePmsSection({ callRpc, showToast, selfEmployeeId }) {
     e.preventDefault();
     try {
       await callRpc('saveGoal', { ...goalForm, employee_id: selfEmployeeId, cycle_id: selectedCycleId ? Number(selectedCycleId) : null });
-      showToast('Goal added.');
+      showToast(goalForm.id ? 'Goal updated.' : 'Goal added.');
       setGoalOpen(false);
-      setGoalForm({ title: '', metric_target: '', weightage: 25, progress_pct: 0 });
+      setGoalForm({ id: null, title: '', metric_target: '', weightage: 25, progress_pct: 0 });
       loadData();
     } catch (err) {
       alert(err.message);
@@ -247,7 +247,7 @@ export function EmployeePmsSection({ callRpc, showToast, selfEmployeeId }) {
           <Select value={selectedCycleId} onChange={e => setSelectedCycleId(e.target.value)} className="h-8 text-xs w-52">
             {cycles.length === 0 ? <option value="">No Cycles Created</option> : cycles.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}
           </Select>
-          <Button size="sm" onClick={() => setGoalOpen(true)} className="text-xs gap-1"><Plus className="w-3.5 h-3.5" /> Add Goal</Button>
+          <Button size="sm" onClick={() => { setGoalForm({ id: null, title: '', metric_target: '', weightage: 25, progress_pct: 0 }); setGoalOpen(true); }} className="text-xs gap-1"><Plus className="w-3.5 h-3.5" /> Add Goal</Button>
         </div>
       </div>
 
@@ -269,6 +269,7 @@ export function EmployeePmsSection({ callRpc, showToast, selfEmployeeId }) {
                     {[25, 50, 75, 100].map(pct => (
                       <Button key={pct} variant={g.progress_pct === pct ? 'primary' : 'outline'} size="sm" onClick={() => handleUpdateProgress(g, pct)} className="h-6 px-2 text-[10px]">{pct}%</Button>
                     ))}
+                    <Button variant="ghost" size="sm" onClick={() => { setGoalForm({ id: g.id, title: g.title, metric_target: g.metric_target || '', weightage: g.weightage || 25, progress_pct: g.progress_pct || 0 }); setGoalOpen(true); }} className="h-6 px-2 text-[10px]">Edit</Button>
                   </TableCell>
                 </TableRow>
               ))}
@@ -302,7 +303,7 @@ export function EmployeePmsSection({ callRpc, showToast, selfEmployeeId }) {
       {goalOpen && (
         <Dialog open={goalOpen} onClose={() => setGoalOpen(false)}>
           <div className="p-6 max-w-md w-full bg-card border border-border rounded-xl space-y-4">
-            <h2 className="text-base font-bold">Add Goal / KRA</h2>
+            <h2 className="text-base font-bold">{goalForm.id ? 'Edit Goal / KRA' : 'Add Goal / KRA'}</h2>
             <form onSubmit={handleAddGoal} className="space-y-3 text-xs">
               <div><label className="font-medium">Goal Title *</label><Input required value={goalForm.title} onChange={e => setGoalForm({ ...goalForm, title: e.target.value })} className="mt-1 h-8 text-xs" /></div>
               <div className="grid grid-cols-2 gap-2">
