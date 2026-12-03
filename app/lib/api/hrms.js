@@ -704,6 +704,11 @@ export async function initHrmsTables() {
     `ALTER TABLE hrms_leave_requests ADD COLUMN l1_reviewed_by TEXT`,
     `ALTER TABLE hrms_leave_requests ADD COLUMN l1_reviewed_at TEXT`,
     `ALTER TABLE hrms_leave_balances ADD COLUMN carried_forward REAL DEFAULT 0`,
+    `ALTER TABLE hrms_salary_structures ADD COLUMN pf_employer REAL DEFAULT 0`,
+    `ALTER TABLE hrms_salary_structures ADD COLUMN esic_employer REAL DEFAULT 0`,
+    `ALTER TABLE hrms_salary_structures ADD COLUMN gratuity_monthly REAL DEFAULT 0`,
+    `ALTER TABLE hrms_salary_structures ADD COLUMN custom_deduction_label TEXT`,
+    `ALTER TABLE hrms_salary_structures ADD COLUMN ctc_annual REAL DEFAULT 0`,
     `ALTER TABLE hrms_payslips ADD COLUMN reimbursements REAL DEFAULT 0`,
     `ALTER TABLE hrms_payslips ADD COLUMN loan_emi_deduction REAL DEFAULT 0`
   ];
@@ -3560,7 +3565,8 @@ export async function listSalaryStructures(params, session) {
            s.id as structure_id, s.effective_from, s.basic_salary, s.hra, s.conveyance,
            s.special_allowance, s.medical_allowance, s.other_allowances,
            s.pf_employee, s.esic_employee, s.professional_tax, s.tds_deduction, s.other_deductions,
-           s.gross_salary, s.total_deductions, s.net_salary, s.ctc_monthly, s.revision_reason
+           s.pf_employer, s.esic_employer, s.gratuity_monthly, s.custom_deduction_label,
+           s.gross_salary, s.total_deductions, s.net_salary, s.ctc_monthly, s.ctc_annual, s.revision_reason
     FROM site_employees e
     LEFT JOIN hrms_salary_structures s ON s.employee_id = e.employee_id AND s.is_current = 1
     ORDER BY e.name ASC
@@ -3588,14 +3594,24 @@ export async function saveSalaryStructure(params, session) {
   const pt = Number(d.professional_tax || 0);
   const tds = Number(d.tds_deduction || 0);
   const otherDed = Number(d.other_deductions || 0);
+  const pfEmployer = Number(d.pf_employer || 0);
+  const esicEmployer = Number(d.esic_employer || 0);
+  const gratuityMonthly = Number(d.gratuity_monthly || 0);
+  const customDedLabel = d.custom_deduction_label ? String(d.custom_deduction_label).trim() : '';
 
-  if ([basic, hra, conveyance, special, medical, otherAllow, pf, esic, pt, tds, otherDed].some(n => !Number.isFinite(n) || n < 0)) {
+  if ([basic, hra, conveyance, special, medical, otherAllow, pf, esic, pt, tds, otherDed, pfEmployer, esicEmployer, gratuityMonthly].some(n => !Number.isFinite(n) || n < 0)) {
     throw new Error('Salary components must be non-negative numbers');
   }
 
   const gross = Math.round((basic + hra + conveyance + special + medical + otherAllow) * 100) / 100;
   const totalDed = Math.round((pf + esic + pt + tds + otherDed) * 100) / 100;
   const net = Math.max(0, Math.round((gross - totalDed) * 100) / 100);
+  const ctcMonthly = Number(d.ctc_monthly || 0) > 0
+    ? Math.round(Number(d.ctc_monthly) * 100) / 100
+    : Math.round((gross + pfEmployer + esicEmployer + gratuityMonthly) * 100) / 100;
+  const ctcAnnual = Number(d.ctc_annual || 0) > 0
+    ? Math.round(Number(d.ctc_annual) * 100) / 100
+    : Math.round(ctcMonthly * 12 * 100) / 100;
   const effFrom = d.effective_from || getISTToday();
 
   return withWriteTransaction(async () => {
@@ -3609,17 +3625,27 @@ export async function saveSalaryStructure(params, session) {
         employee_id, effective_from, is_current,
         basic_salary, hra, conveyance, special_allowance, medical_allowance, other_allowances,
         pf_employee, esic_employee, professional_tax, tds_deduction, other_deductions,
-        gross_salary, total_deductions, net_salary, ctc_monthly, revision_reason, created_by
-      ) VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        pf_employer, esic_employer, gratuity_monthly, custom_deduction_label,
+        gross_salary, total_deductions, net_salary, ctc_monthly, ctc_annual, revision_reason, created_by
+      ) VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `, [
       d.employee_id, effFrom,
       basic, hra, conveyance, special, medical, otherAllow,
       pf, esic, pt, tds, otherDed,
-      gross, totalDed, net, gross, d.revision_reason || 'Salary Structure Configured', user.email
+      pfEmployer, esicEmployer, gratuityMonthly, customDedLabel,
+      gross, totalDed, net, ctcMonthly, ctcAnnual, d.revision_reason || 'Salary Structure Configured', user.email
     ]);
 
-    await recordAuditLog(user, 'SAVE_SALARY_STRUCTURE', `Configured salary for ${d.employee_id}: Gross ₹${gross}, Net ₹${net}`);
-    return { success: true, id: ins.lastInsertRowid, gross_salary: gross, total_deductions: totalDed, net_salary: net };
+    await recordAuditLog(user, 'SAVE_SALARY_STRUCTURE', `Configured salary for ${d.employee_id}: CTC ₹${ctcMonthly}/mo, Gross ₹${gross}, Net ₹${net}`);
+    return {
+      success: true,
+      id: ins.lastInsertRowid,
+      gross_salary: gross,
+      total_deductions: totalDed,
+      net_salary: net,
+      ctc_monthly: ctcMonthly,
+      ctc_annual: ctcAnnual
+    };
   });
 }
 

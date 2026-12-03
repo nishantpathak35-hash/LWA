@@ -275,7 +275,26 @@ export function HrmsSalaryPayslipsSection({ callRpc, isHR, showToast, companyDet
     professional_tax: 0,
     tds_deduction: 0,
     other_deductions: 0,
+    pf_employer: 0,
+    esic_employer: 0,
+    gratuity_monthly: 0,
+    custom_deduction_label: '',
+    ctc_monthly: 0,
+    ctc_annual: 0,
     revision_reason: ''
+  });
+
+  const [ctcBuilder, setCtcBuilder] = useState({
+    mode: 'annual', // 'annual' | 'monthly'
+    ctcValue: 600000,
+    basicPct: 40,
+    hraPctOfBasic: 50,
+    conveyance: 1600,
+    medical: 1250,
+    pfMode: 'custom_3000', // 'cap_1800' | 'custom_3000' | 'pct_12' | 'none'
+    customPfAmount: 3000,
+    includeGratuity: true,
+    includeEsic: true
   });
 
   const [draftEditSlip, setDraftEditSlip] = useState(null);
@@ -319,9 +338,70 @@ export function HrmsSalaryPayslipsSection({ callRpc, isHR, showToast, companyDet
       professional_tax: row.professional_tax || 0,
       tds_deduction: row.tds_deduction || 0,
       other_deductions: row.other_deductions || 0,
+      pf_employer: row.pf_employer || 0,
+      esic_employer: row.esic_employer || 0,
+      gratuity_monthly: row.gratuity_monthly || 0,
+      custom_deduction_label: row.custom_deduction_label || '',
+      ctc_monthly: row.ctc_monthly || row.gross_salary || 0,
+      ctc_annual: row.ctc_annual || ((row.ctc_monthly || row.gross_salary || 0) * 12),
       revision_reason: row.structure_id ? 'Annual Revision / Update' : 'Initial Salary Structure'
     });
+    const monthlyCtc = Number(row.ctc_monthly || row.gross_salary || 0);
+    setCtcBuilder(prev => ({
+      ...prev,
+      ctcValue: prev.mode === 'annual' ? Math.round(monthlyCtc * 12) : Math.round(monthlyCtc)
+    }));
     setEditModalOpen(true);
+  };
+
+  const handleAutoCalculateFromCtc = () => {
+    const rawCtc = Math.max(0, Number(ctcBuilder.ctcValue || 0));
+    if (rawCtc <= 0) return;
+    const monthlyCtc = ctcBuilder.mode === 'annual' ? Math.round(rawCtc / 12) : Math.round(rawCtc);
+
+    const basic = Math.round(monthlyCtc * (Number(ctcBuilder.basicPct || 40) / 100));
+    const hra = Math.round(basic * (Number(ctcBuilder.hraPctOfBasic || 50) / 100));
+    const conveyance = Math.max(0, Number(ctcBuilder.conveyance || 0));
+    const medical = Math.max(0, Number(ctcBuilder.medical || 0));
+
+    let pfEmp = 0;
+    if (ctcBuilder.pfMode === 'cap_1800') pfEmp = Math.min(1800, Math.round(basic * 0.12));
+    else if (ctcBuilder.pfMode === 'custom_3000') pfEmp = Math.max(0, Math.round(Number(ctcBuilder.customPfAmount || 3000)));
+    else if (ctcBuilder.pfMode === 'pct_12') pfEmp = Math.round(basic * 0.12);
+    const pfEr = pfEmp;
+
+    const gratuity = ctcBuilder.includeGratuity ? Math.round(basic * 0.0481) : 0;
+
+    // Estimate gross after deducting employer PF & gratuity from monthly CTC
+    let targetGross = Math.max(0, monthlyCtc - pfEr - gratuity);
+    let esicEr = 0;
+    let esicEmp = 0;
+    if (ctcBuilder.includeEsic && targetGross > 0 && targetGross <= 21000) {
+      targetGross = Math.round((monthlyCtc - pfEr - gratuity) / 1.0325);
+      esicEr = Math.round(targetGross * 0.0325);
+      esicEmp = Math.round(targetGross * 0.0075);
+    }
+
+    const otherAllow = Number(salaryForm.other_allowances || 0);
+    const fixedEarnings = basic + hra + conveyance + medical + otherAllow;
+    const special = Math.max(0, targetGross - fixedEarnings);
+
+    setSalaryForm(prev => ({
+      ...prev,
+      basic_salary: basic,
+      hra,
+      conveyance,
+      medical_allowance: medical,
+      special_allowance: special,
+      pf_employee: pfEmp,
+      pf_employer: pfEr,
+      esic_employee: esicEmp,
+      esic_employer: esicEr,
+      gratuity_monthly: gratuity,
+      ctc_monthly: monthlyCtc,
+      ctc_annual: ctcBuilder.mode === 'annual' ? rawCtc : monthlyCtc * 12
+    }));
+    showToast(`Breakup calculated from ₹${monthlyCtc.toLocaleString('en-IN')}/mo CTC.`);
   };
 
   const handleSaveSalary = async (e) => {
@@ -417,6 +497,9 @@ export function HrmsSalaryPayslipsSection({ callRpc, isHR, showToast, companyDet
   const calcDed = Number(salaryForm.pf_employee || 0) + Number(salaryForm.esic_employee || 0) + Number(salaryForm.professional_tax || 0)
     + Number(salaryForm.tds_deduction || 0) + Number(salaryForm.other_deductions || 0);
   const calcNet = Math.max(0, calcGross - calcDed);
+  const calcEmployerCost = Number(salaryForm.pf_employer || 0) + Number(salaryForm.esic_employer || 0) + Number(salaryForm.gratuity_monthly || 0);
+  const calcCtcMonthly = Math.round(calcGross + calcEmployerCost);
+  const calcCtcAnnual = Math.round(calcCtcMonthly * 12);
 
   return (
     <div className="space-y-6">
@@ -639,6 +722,66 @@ export function HrmsSalaryPayslipsSection({ callRpc, isHR, showToast, companyDet
               Salary Structure — {salaryForm.employee_name} ({salaryForm.employee_id})
             </h2>
             <form onSubmit={handleSaveSalary} className="space-y-4 text-xs">
+              {/* CTC Auto-Calculator */}
+              <div className="p-3.5 rounded-xl bg-primary/5 border border-primary/20 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-bold text-primary">Auto-Calculate Breakup from CTC</div>
+                    <div className="text-[11px] text-muted-foreground">Enter Annual or Monthly CTC to auto-fill Basic, HRA, Special Allowance, EPF &amp; Gratuity</div>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <Button type="button" size="sm" variant={ctcBuilder.mode === 'annual' ? 'primary' : 'outline'} onClick={() => setCtcBuilder(b => ({ ...b, mode: 'annual', ctcValue: b.mode === 'monthly' ? Math.round(Number(b.ctcValue || 0) * 12) : b.ctcValue }))} className="h-7 px-2 text-[11px]">Annual</Button>
+                    <Button type="button" size="sm" variant={ctcBuilder.mode === 'monthly' ? 'primary' : 'outline'} onClick={() => setCtcBuilder(b => ({ ...b, mode: 'monthly', ctcValue: b.mode === 'annual' ? Math.round(Number(b.ctcValue || 0) / 12) : b.ctcValue }))} className="h-7 px-2 text-[11px]">Monthly</Button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
+                  <div>
+                    <label className="text-[11px] font-semibold text-foreground">{ctcBuilder.mode === 'annual' ? 'Annual CTC (₹)' : 'Monthly CTC (₹)'}</label>
+                    <Input type="number" min="0" value={ctcBuilder.ctcValue} onChange={e => setCtcBuilder({ ...ctcBuilder, ctcValue: e.target.value })} className="mt-0.5 h-8 text-xs font-bold" />
+                  </div>
+                  <div>
+                    <label className="text-[11px] text-muted-foreground">Basic (% of CTC)</label>
+                    <Input type="number" min="10" max="80" value={ctcBuilder.basicPct} onChange={e => setCtcBuilder({ ...ctcBuilder, basicPct: e.target.value })} className="mt-0.5 h-8 text-xs" />
+                  </div>
+                  <div>
+                    <label className="text-[11px] text-muted-foreground">HRA (% of Basic)</label>
+                    <Input type="number" min="0" max="100" value={ctcBuilder.hraPctOfBasic} onChange={e => setCtcBuilder({ ...ctcBuilder, hraPctOfBasic: e.target.value })} className="mt-0.5 h-8 text-xs" />
+                  </div>
+                  <div>
+                    <label className="text-[11px] text-muted-foreground">EPF Rule</label>
+                    <Select value={ctcBuilder.pfMode} onChange={e => setCtcBuilder({ ...ctcBuilder, pfMode: e.target.value })} className="mt-0.5 h-8 text-xs">
+                      <option value="custom_3000">Fixed / Custom EPF (₹3,000)</option>
+                      <option value="cap_1800">Statutory Cap (₹1,800)</option>
+                      <option value="pct_12">12% of Basic</option>
+                      <option value="none">No EPF (₹0)</option>
+                    </Select>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <div className="flex flex-wrap items-center gap-3 text-[11px]">
+                    {ctcBuilder.pfMode === 'custom_3000' && (
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-muted-foreground">EPF (₹):</span>
+                        <Input type="number" min="0" value={ctcBuilder.customPfAmount} onChange={e => setCtcBuilder({ ...ctcBuilder, customPfAmount: e.target.value })} className="h-7 w-20 text-xs" />
+                      </div>
+                    )}
+                    <label className="flex items-center gap-1.5 cursor-pointer">
+                      <input type="checkbox" checked={ctcBuilder.includeGratuity} onChange={e => setCtcBuilder({ ...ctcBuilder, includeGratuity: e.target.checked })} />
+                      <span>Gratuity (4.81% Basic)</span>
+                    </label>
+                    <label className="flex items-center gap-1.5 cursor-pointer">
+                      <input type="checkbox" checked={ctcBuilder.includeEsic} onChange={e => setCtcBuilder({ ...ctcBuilder, includeEsic: e.target.checked })} />
+                      <span>Auto ESIC (≤₹21k)</span>
+                    </label>
+                  </div>
+                  <Button type="button" size="sm" onClick={handleAutoCalculateFromCtc} className="h-7 text-xs">
+                    Auto-Calculate Breakup
+                  </Button>
+                </div>
+              </div>
+
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="font-medium text-foreground">Effective From *</label>
@@ -670,27 +813,53 @@ export function HrmsSalaryPayslipsSection({ callRpc, isHR, showToast, companyDet
               </div>
 
               <div>
-                <span className="text-[11px] font-bold uppercase text-rose-500">Monthly Deductions (₹)</span>
+                <span className="text-[11px] font-bold uppercase text-rose-500">Monthly Employee Deductions (₹)</span>
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5 mt-1.5">
                   {[
                     ['PF (Employee)', 'pf_employee'],
                     ['ESIC (Employee)', 'esic_employee'],
                     ['Professional Tax (PT)', 'professional_tax'],
-                    ['TDS Deduction', 'tds_deduction'],
-                    ['Other Deductions', 'other_deductions']
+                    ['TDS Deduction', 'tds_deduction']
                   ].map(([lbl, key]) => (
                     <div key={key}>
                       <label className="text-muted-foreground">{lbl}</label>
                       <Input type="number" min="0" step="1" value={salaryForm[key]} onChange={e => setSalaryForm({ ...salaryForm, [key]: e.target.value })} className="mt-0.5 h-8 text-xs" />
                     </div>
                   ))}
+                  <div>
+                    <label className="text-muted-foreground">Custom Deduction Name</label>
+                    <Input placeholder="e.g. Canteen / Welfare" value={salaryForm.custom_deduction_label || ''} onChange={e => setSalaryForm({ ...salaryForm, custom_deduction_label: e.target.value })} className="mt-0.5 h-8 text-xs" />
+                  </div>
+                  <div>
+                    <label className="text-muted-foreground">{salaryForm.custom_deduction_label ? `${salaryForm.custom_deduction_label} (₹)` : 'Custom / Other Deduction (₹)'}</label>
+                    <Input type="number" min="0" step="1" value={salaryForm.other_deductions} onChange={e => setSalaryForm({ ...salaryForm, other_deductions: e.target.value })} className="mt-0.5 h-8 text-xs" />
+                  </div>
                 </div>
               </div>
 
-              <div className="p-3 rounded-lg bg-muted/40 border border-border grid grid-cols-3 gap-3 text-center">
+              <div>
+                <span className="text-[11px] font-bold uppercase text-blue-500">Employer Contributions &amp; Gratuity (Part of CTC)</span>
+                <div className="grid grid-cols-3 gap-2.5 mt-1.5">
+                  <div>
+                    <label className="text-muted-foreground">PF (Employer)</label>
+                    <Input type="number" min="0" step="1" value={salaryForm.pf_employer} onChange={e => setSalaryForm({ ...salaryForm, pf_employer: e.target.value })} className="mt-0.5 h-8 text-xs" />
+                  </div>
+                  <div>
+                    <label className="text-muted-foreground">ESIC (Employer)</label>
+                    <Input type="number" min="0" step="1" value={salaryForm.esic_employer} onChange={e => setSalaryForm({ ...salaryForm, esic_employer: e.target.value })} className="mt-0.5 h-8 text-xs" />
+                  </div>
+                  <div>
+                    <label className="text-muted-foreground">Gratuity (Monthly)</label>
+                    <Input type="number" min="0" step="1" value={salaryForm.gratuity_monthly} onChange={e => setSalaryForm({ ...salaryForm, gratuity_monthly: e.target.value })} className="mt-0.5 h-8 text-xs" />
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-3 rounded-lg bg-muted/40 border border-border grid grid-cols-2 md:grid-cols-4 gap-3 text-center">
                 <div><div className="text-[10px] text-muted-foreground uppercase">Gross Salary</div><div className="text-sm font-bold text-foreground">₹{calcGross.toLocaleString('en-IN')}</div></div>
-                <div><div className="text-[10px] text-muted-foreground uppercase">Total Deductions</div><div className="text-sm font-bold text-rose-500">₹{calcDed.toLocaleString('en-IN')}</div></div>
+                <div><div className="text-[10px] text-muted-foreground uppercase">Deductions</div><div className="text-sm font-bold text-rose-500">₹{calcDed.toLocaleString('en-IN')}</div></div>
                 <div><div className="text-[10px] text-muted-foreground uppercase">Net Monthly</div><div className="text-sm font-bold text-emerald-500">₹{calcNet.toLocaleString('en-IN')}</div></div>
+                <div><div className="text-[10px] text-muted-foreground uppercase">Total CTC (Mo / Yr)</div><div className="text-xs font-bold text-primary">₹{calcCtcMonthly.toLocaleString('en-IN')} / ₹{calcCtcAnnual.toLocaleString('en-IN')}</div></div>
               </div>
 
               <div className="pt-2 border-t border-border flex justify-end gap-2">

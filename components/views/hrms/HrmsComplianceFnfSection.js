@@ -261,6 +261,17 @@ export function HrmsComplianceFnfSection({ employees = [], callRpc, isHR, showTo
                     </TableRow>
                   ))
                 )}
+                {pfEcrData?.rows?.length > 0 && (
+                  <TableRow className="bg-muted/40 font-bold">
+                    <TableCell colSpan={2} className="text-xs">Total ({pfEcrData.rows.length} Members)</TableCell>
+                    <TableCell className="text-xs text-right font-mono">{pfEcrData.rows.reduce((s, r) => s + Number(r.grossWages || 0), 0)}</TableCell>
+                    <TableCell className="text-xs text-right font-mono">{pfEcrData.rows.reduce((s, r) => s + Number(r.epfWages || 0), 0)}</TableCell>
+                    <TableCell className="text-xs text-right font-mono text-emerald-500">{pfEcrData.rows.reduce((s, r) => s + Number(r.eeShare || 0), 0)}</TableCell>
+                    <TableCell className="text-xs text-right font-mono">{pfEcrData.rows.reduce((s, r) => s + Number(r.epsContrib || 0), 0)}</TableCell>
+                    <TableCell className="text-xs text-right font-mono">{pfEcrData.rows.reduce((s, r) => s + Number(r.erEpfShare || 0), 0)}</TableCell>
+                    <TableCell className="text-xs text-right font-mono">{pfEcrData.rows.reduce((s, r) => s + Number(r.ncpDays || 0), 0)}</TableCell>
+                  </TableRow>
+                )}
               </TableBody>
             </Table>
           </CardContent>
@@ -301,6 +312,7 @@ export function HrmsComplianceFnfSection({ employees = [], callRpc, isHR, showTo
                     <div><label>Notice Recovery (-₹)</label><Input type="number" value={fnfForm.notice_recovery_amount} onChange={e => setFnfForm({ ...fnfForm, notice_recovery_amount: Number(e.target.value) })} className="mt-1 h-8 text-xs" /></div>
                     <div><label>Loan Recovery (-₹)</label><Input type="number" value={fnfForm.loan_recovery_amount} onChange={e => setFnfForm({ ...fnfForm, loan_recovery_amount: Number(e.target.value) })} className="mt-1 h-8 text-xs" /></div>
                     <div><label>TDS Deduction (-₹)</label><Input type="number" value={fnfForm.tds_on_fnf} onChange={e => setFnfForm({ ...fnfForm, tds_on_fnf: Number(e.target.value) })} className="mt-1 h-8 text-xs" /></div>
+                    <div><label>Other Deductions (-₹)</label><Input type="number" value={fnfForm.other_deductions || 0} onChange={e => setFnfForm({ ...fnfForm, other_deductions: Number(e.target.value) })} className="mt-1 h-8 text-xs" /></div>
                     <div><label>Bonus / Other (+₹)</label><Input type="number" value={fnfForm.bonus_or_other_earnings} onChange={e => setFnfForm({ ...fnfForm, bonus_or_other_earnings: Number(e.target.value) })} className="mt-1 h-8 text-xs" /></div>
                   </div>
                   <Textarea placeholder="F&F handover / remarks..." value={fnfForm.remarks || ''} onChange={e => setFnfForm({ ...fnfForm, remarks: e.target.value })} className="text-xs" />
@@ -310,7 +322,8 @@ export function HrmsComplianceFnfSection({ employees = [], callRpc, isHR, showTo
                         Number(fnfForm.unpaid_salary_amount || 0) + Number(fnfForm.leave_encashment_amount || 0) +
                         Number(fnfForm.gratuity_amount || 0) + Number(fnfForm.approved_expense_reimbursement || 0) +
                         Number(fnfForm.bonus_or_other_earnings || 0) -
-                        Number(fnfForm.notice_recovery_amount || 0) - Number(fnfForm.loan_recovery_amount || 0) - Number(fnfForm.tds_on_fnf || 0)
+                        Number(fnfForm.notice_recovery_amount || 0) - Number(fnfForm.loan_recovery_amount || 0) -
+                        Number(fnfForm.tds_on_fnf || 0) - Number(fnfForm.other_deductions || 0)
                       ).toLocaleString('en-IN')}
                     </div>
                     <div className="flex gap-2">

@@ -1769,7 +1769,18 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                 <p className="text-xs text-muted-foreground">Configure shifts, grace periods, overnight shift calculations and break timings</p>
               </div>
               {isHR && (
-                <Button size="sm" onClick={() => setShiftModalOpen(true)} className="gap-1.5 text-xs shadow-xs">
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    setShiftFormData({
+                      id: null, name: '', code: '', start_time: '09:30', end_time: '18:30',
+                      grace_minutes: 15, half_day_hours: 4.5, full_day_hours: 8.5,
+                      break_minutes: 60, is_overnight: false, is_default: false
+                    });
+                    setShiftModalOpen(true);
+                  }}
+                  className="gap-1.5 text-xs shadow-xs"
+                >
                   <Plus className="w-4 h-4" />
                   Add Shift
                 </Button>
@@ -1779,16 +1790,64 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {shifts.map(s => (
                 <Card key={s.id} className="bg-card border-border shadow-xs">
-                  <CardHeader className="p-4 border-b border-border flex items-center justify-between">
+                  <CardHeader className="p-4 border-b border-border flex flex-row items-center justify-between gap-2">
                     <div>
                       <div className="text-xs font-bold text-foreground">{s.name}</div>
                       <div className="text-[11px] text-muted-foreground font-mono">{s.code}</div>
                     </div>
-                    {s.is_default ? (
-                      <Badge variant="outline" className="text-[10px] font-bold text-primary border-primary/30">
-                        DEFAULT
-                      </Badge>
-                    ) : null}
+                    <div className="flex items-center gap-1">
+                      {s.is_default ? (
+                        <Badge variant="outline" className="text-[10px] font-bold text-primary border-primary/30">
+                          DEFAULT
+                        </Badge>
+                      ) : null}
+                      {isHR && (
+                        <>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            title="Edit Shift"
+                            onClick={() => {
+                              setShiftFormData({
+                                id: s.id,
+                                name: s.name || '',
+                                code: s.code || '',
+                                start_time: s.start_time || '09:30',
+                                end_time: s.end_time || '18:30',
+                                grace_minutes: s.grace_minutes ?? 15,
+                                half_day_hours: s.half_day_hours ?? 4.5,
+                                full_day_hours: s.full_day_hours ?? 8.5,
+                                break_minutes: s.break_minutes ?? 60,
+                                is_overnight: Boolean(s.is_overnight),
+                                is_default: Boolean(s.is_default)
+                              });
+                              setShiftModalOpen(true);
+                            }}
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                          </Button>
+                          {!s.is_default && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              title="Delete Shift"
+                              onClick={async () => {
+                                if (!window.confirm(`Delete shift "${s.name}"?`)) return;
+                                try {
+                                  await callRpc('deleteHrmsShift', { id: s.id });
+                                  showToast('Shift deleted');
+                                  loadShiftsAndHolidays();
+                                } catch (err) {
+                                  alert(err.message || 'Failed to delete shift');
+                                }
+                              }}
+                            >
+                              <Trash2 className="w-3.5 h-3.5 text-destructive" />
+                            </Button>
+                          )}
+                        </>
+                      )}
+                    </div>
                   </CardHeader>
                   <CardContent className="p-4 space-y-2 text-xs">
                     <div className="flex items-center justify-between">
@@ -3651,16 +3710,16 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
       {shiftModalOpen && (
         <Dialog open={shiftModalOpen} onClose={() => setShiftModalOpen(false)}>
           <div className="p-6 max-w-md w-full bg-card border border-border rounded-xl shadow-xl space-y-4">
-            <h2 className="text-base font-bold text-foreground">Add Work Shift</h2>
+            <h2 className="text-base font-bold text-foreground">{shiftFormData.id ? 'Edit Work Shift' : 'Add Work Shift'}</h2>
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
                 try {
                   await callRpc('saveHrmsShift', shiftFormData);
-                  showToast('Shift created');
+                  showToast(shiftFormData.id ? 'Shift updated' : 'Shift created');
                   setShiftModalOpen(false);
                   setShiftFormData({
-                    name: '', code: '', start_time: '09:30', end_time: '18:30',
+                    id: null, name: '', code: '', start_time: '09:30', end_time: '18:30',
                     grace_minutes: 15, half_day_hours: 4.5, full_day_hours: 8.5,
                     break_minutes: 60, is_overnight: false, is_default: false
                   });
@@ -3723,6 +3782,24 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                     className="mt-1 h-8 text-xs"
                   />
                 </div>
+              </div>
+              <div className="flex items-center gap-4 pt-1">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(shiftFormData.is_overnight)}
+                    onChange={(e) => setShiftFormData({ ...shiftFormData, is_overnight: e.target.checked })}
+                  />
+                  <span className="font-medium text-foreground">Overnight Shift</span>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(shiftFormData.is_default)}
+                    onChange={(e) => setShiftFormData({ ...shiftFormData, is_default: e.target.checked })}
+                  />
+                  <span className="font-medium text-foreground">Set as Default</span>
+                </label>
               </div>
               <div className="pt-2 border-t border-border flex items-center justify-end gap-2">
                 <Button type="button" variant="outline" size="sm" onClick={() => setShiftModalOpen(false)}>

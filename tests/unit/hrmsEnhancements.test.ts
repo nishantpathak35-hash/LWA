@@ -666,5 +666,30 @@ describe('HRMS Audit Fixes & Feature Enhancements Unit Tests', () => {
       expect(res.success).toBe(true);
       expect(res.appliedCount).toBe(2);
     });
+
+    it('saves salary structure with CTC, employer PF, gratuity, and custom deduction label', async () => {
+      vi.mocked(db.queryGet).mockResolvedValueOnce({ employee_id: 'EMP-001', name: 'Ravi' });
+
+      const res = await saveSalaryStructure({
+        employee_id: 'EMP-001',
+        basic_salary: 20000,
+        hra: 10000,
+        conveyance: 1600,
+        medical_allowance: 1250,
+        special_allowance: 13188,
+        pf_employee: 3000,
+        pf_employer: 3000,
+        gratuity_monthly: 962,
+        other_deductions: 500,
+        custom_deduction_label: 'Canteen & Welfare'
+      }, adminSession);
+
+      expect(res.success).toBe(true);
+      expect(res.gross_salary).toBe(46038);
+      expect(res.total_deductions).toBe(3500);
+      expect(res.net_salary).toBe(42538);
+      expect(res.ctc_monthly).toBe(50000);
+      expect(res.ctc_annual).toBe(600000);
+    });
   });
 });

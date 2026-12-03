@@ -260,7 +260,13 @@ export function HrmsExpensesLoansSection({ employees = [], callRpc, isHR, canAcc
                       <TableCell className="text-xs text-right font-mono">₹{Number(l.principal_amount || 0).toLocaleString('en-IN')}</TableCell>
                       <TableCell className="text-xs text-right font-mono">₹{Number(l.emi_amount || 0).toLocaleString('en-IN')} ({l.paid_installments}/{l.total_installments})</TableCell>
                       <TableCell className="text-xs text-right font-bold text-amber-500">₹{Number(l.remaining_amount || 0).toLocaleString('en-IN')}</TableCell>
-                      <TableCell><Badge variant="outline" className="text-[10px] uppercase font-bold">{l.status}</Badge></TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className={cn('text-[10px] uppercase font-bold',
+                          l.status === 'active' ? 'text-emerald-500 border-emerald-500/30' :
+                          l.status === 'completed' ? 'text-blue-500 border-blue-500/30' :
+                          l.status === 'rejected' ? 'text-rose-500 border-rose-500/30' : 'text-amber-500 border-amber-500/30'
+                        )}>{l.status}</Badge>
+                      </TableCell>
                       {!selfEmployeeId && (
                         <TableCell className="text-right space-x-1">
                           {(isHR || canAccessPayroll) && l.status === 'pending' && (

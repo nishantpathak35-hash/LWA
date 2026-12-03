@@ -392,6 +392,17 @@ export function HrmsOrgChartSection({ callRpc }) {
     return { roots: rts, childrenByManagerEmail: map };
   }, [nodes]);
 
+  const filteredNodes = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return [];
+    return nodes.filter(n =>
+      n.name?.toLowerCase().includes(q) ||
+      n.employee_id?.toLowerCase().includes(q) ||
+      n.department?.toLowerCase().includes(q) ||
+      n.designation?.toLowerCase().includes(q)
+    );
+  }, [nodes, search]);
+
   const renderNode = (node, depth = 0, visited = new Set()) => {
     if (visited.has(node.employee_id) || depth > 5) return null;
     const nextVisited = new Set(visited);
@@ -399,22 +410,19 @@ export function HrmsOrgChartSection({ callRpc }) {
     const key1 = (node.email || '').trim().toLowerCase();
     const key2 = (node.user_email || '').trim().toLowerCase();
     const kids = [...(key1 ? (childrenByManagerEmail.get(key1) || []) : []), ...(key2 && key2 !== key1 ? (childrenByManagerEmail.get(key2) || []) : [])];
-    const matchSearch = !search || node.name?.toLowerCase().includes(search.toLowerCase()) || node.department?.toLowerCase().includes(search.toLowerCase());
 
     return (
       <div key={node.employee_id} className={cn('space-y-2', depth > 0 && 'pl-6 border-l border-border/70 ml-3')}>
-        {matchSearch && (
-          <div className="p-3 rounded-xl bg-card border border-border flex flex-wrap items-center justify-between gap-2 shadow-xs">
-            <div>
-              <div className="text-xs font-bold text-foreground">{node.name} <span className="font-mono text-[10px] text-muted-foreground">({node.employee_id})</span></div>
-              <div className="text-[11px] text-muted-foreground">{node.designation} · {node.department} · {node.primary_project || 'HQ'}</div>
-            </div>
-            <div className="flex items-center gap-1.5">
-              {kids.length > 0 && <Badge variant="outline" className="text-[10px] text-primary border-primary/30">{kids.length} Direct Report{kids.length > 1 ? 's' : ''}</Badge>}
-              <Badge variant="outline" className="text-[10px] capitalize">{node.status}</Badge>
-            </div>
+        <div className="p-3 rounded-xl bg-card border border-border flex flex-wrap items-center justify-between gap-2 shadow-xs">
+          <div>
+            <div className="text-xs font-bold text-foreground">{node.name} <span className="font-mono text-[10px] text-muted-foreground">({node.employee_id})</span></div>
+            <div className="text-[11px] text-muted-foreground">{node.designation} · {node.department} · {node.primary_project || 'HQ'}</div>
           </div>
-        )}
+          <div className="flex items-center gap-1.5">
+            {kids.length > 0 && <Badge variant="outline" className="text-[10px] text-primary border-primary/30">{kids.length} Direct Report{kids.length > 1 ? 's' : ''}</Badge>}
+            <Badge variant="outline" className="text-[10px] capitalize">{node.status}</Badge>
+          </div>
+        </div>
         {kids.map(k => renderNode(k, depth + 1, nextVisited))}
       </div>
     );
@@ -430,7 +438,26 @@ export function HrmsOrgChartSection({ callRpc }) {
         <Input placeholder="Filter employee or department..." value={search} onChange={e => setSearch(e.target.value)} className="h-8 text-xs w-60" />
       </div>
       <div className="space-y-3">
-        {roots.length === 0 ? <p className="text-xs text-muted-foreground">No organization records yet.</p> : roots.map(r => renderNode(r, 0))}
+        {search.trim() ? (
+          filteredNodes.length === 0 ? (
+            <p className="text-xs text-muted-foreground">No matching employees found.</p>
+          ) : (
+            filteredNodes.map(n => (
+              <div key={n.employee_id} className="p-3 rounded-xl bg-card border border-border flex flex-wrap items-center justify-between gap-2 shadow-xs">
+                <div>
+                  <div className="text-xs font-bold text-foreground">{n.name} <span className="font-mono text-[10px] text-muted-foreground">({n.employee_id})</span></div>
+                  <div className="text-[11px] text-muted-foreground">{n.designation} · {n.department} · {n.primary_project || 'HQ'}</div>
+                  {n.reporting_manager && <div className="text-[10px] text-primary mt-0.5">Reports to: {n.reporting_manager}</div>}
+                </div>
+                <Badge variant="outline" className="text-[10px] capitalize">{n.status}</Badge>
+              </div>
+            ))
+          )
+        ) : roots.length === 0 ? (
+          <p className="text-xs text-muted-foreground">No organization records yet.</p>
+        ) : (
+          roots.map(r => renderNode(r, 0))
+        )}
       </div>
     </div>
   );

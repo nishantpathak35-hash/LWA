@@ -133,6 +133,12 @@ export function EmployeeTaxDeclarationSection({ callRpc, showToast, companyDetai
           <Input value={fiscalYear} onChange={e => setFiscalYear(e.target.value)} className="h-7 w-24 text-xs font-mono" />
         </CardHeader>
         <CardContent className="p-5">
+          {data?.declaration?.review_remarks && (
+            <div className={`mb-4 p-3 rounded-lg border text-xs ${data.declaration.status === 'rejected' ? 'bg-rose-500/10 border-rose-500/30 text-rose-400' : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'}`}>
+              <span className="font-bold">HR Review Remarks ({data.declaration.status}): </span>
+              <span>{data.declaration.review_remarks}</span>
+            </div>
+          )}
           <form onSubmit={handleSubmit} className="space-y-4 text-xs">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
