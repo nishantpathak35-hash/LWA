@@ -58,6 +58,7 @@ export {
   listHrmsEmployees,
   getHrmsEmployee,
   saveHrmsEmployee,
+  deleteHrmsEmployee,
   updateEmployeeLifecycle,
   getLeaveTypes,
   saveLeaveType,

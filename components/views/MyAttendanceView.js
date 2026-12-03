@@ -169,6 +169,8 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
     }
     return Array.from(set).sort();
   }, [rawProjects]);
+  const projectListRef = useRef(projectList);
+  useEffect(() => { projectListRef.current = projectList; }, [projectList]);
 
   // Live Clock updater
   useEffect(() => {
@@ -181,28 +183,36 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
     return () => clearInterval(interval);
   }, []);
 
-  // Fetch Attendance Data
+  // Fetch Attendance & Self-Dashboard Data (Wave 1 unblocks KPIs immediately; Wave 2 hydrates secondary tabs in background)
   const loadAttendanceData = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [todayData, historyData, regData, typesData, holidaysData, annData, approvalsData, shiftsData, dashData] = await Promise.all([
-        callRpc('getMyAttendanceToday'),
-        callRpc('getMyAttendanceHistory', { limit: 30 }),
-        callRpc('listAttendanceRegularisations', {}),
-        callRpc('getLeaveTypes').catch(() => []),
-        callRpc('getHrmsHolidays', { year: holidayYearFilter }).catch(() => []),
-        callRpc('getHrmsAnnouncements').catch(() => []),
-        callRpc('getPendingApprovalsSummary').catch(() => null),
-        callRpc('getHrmsShifts').catch(() => []),
-        callRpc('getEmployeeSelfDashboard', {}).catch(() => null)
-      ]);
+      const pSelf = callRpc('getEmployeeSelfDashboard', {}).catch(() => null);
+      const pToday = callRpc('getMyAttendanceToday');
+      const pApprovals = callRpc('getPendingApprovalsSummary').catch(() => null);
 
-      if (Array.isArray(typesData)) setLeaveTypes(typesData);
-      if (Array.isArray(holidaysData)) setCompanyHolidays(holidaysData);
-      if (Array.isArray(annData)) setAnnouncements(annData);
-      if (Array.isArray(shiftsData)) setShifts(shiftsData);
-      if (dashData) setSelfDashboard(dashData);
+      // Start secondary calls immediately in parallel without blocking Wave 1 numbers
+      const pHistory = callRpc('getMyAttendanceHistory', { limit: 30 }).catch(() => []);
+      const pRegs = callRpc('listAttendanceRegularisations', {}).catch(() => []);
+      const pTypes = callRpc('getLeaveTypes').catch(() => []);
+      const pHolidays = callRpc('getHrmsHolidays', { year: holidayYearFilter }).catch(() => []);
+      const pAnns = callRpc('getHrmsAnnouncements').catch(() => []);
+      const pShifts = callRpc('getHrmsShifts').catch(() => []);
+      const pSlips = callRpc('listPayslips', { selfOnly: true }).catch(() => []);
+
+      // Unblock core dashboard & punch state as soon as critical Wave 1 completes
+      const [dashData, todayData, approvalsData] = await Promise.all([pSelf, pToday, pApprovals]);
+
+      if (dashData) {
+        setSelfDashboard(dashData);
+        if (Array.isArray(dashData.leaveBalances) && dashData.leaveBalances.length > 0) {
+          setLeaveBalances(dashData.leaveBalances);
+        }
+        if (Array.isArray(dashData.upcomingHolidays)) {
+          setCompanyHolidays(prev => (prev.length === 0 ? dashData.upcomingHolidays : prev));
+        }
+      }
       if (approvalsData) {
         setTeamApprovals({
           leaves: approvalsData.leaves || [],
@@ -210,42 +220,64 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
           regularisations: approvalsData.regularisations || [],
           totalPending: approvalsData.totalPending || 0
         });
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('hrms:pending-count', { detail: approvalsData.totalPending || 0 }));
+        }
       }
 
+      const empId = todayData?.employee?.employee_id;
       if (todayData) {
         setEmployeeProfile(todayData.employee);
         setTodayRecord(todayData.record);
         setIsOvernightShift(Boolean(todayData.isOvernightShift));
         setRecentMissedPunch(todayData.recentMissedPunch || null);
-        const resolvedProj = todayData.activeProject || (projectList[0] || 'General Project');
+        const resolvedProj = todayData.activeProject || (projectListRef.current[0] || 'General Project');
         setActiveProject(resolvedProj);
         setRegFormData(prev => ({ ...prev, project: resolvedProj }));
+      }
 
-        if (todayData.employee?.employee_id) {
-          try {
-            const [bals, reqs, compSum, slips] = await Promise.all([
-              callRpc('getEmployeeLeaveBalances', { employee_id: todayData.employee.employee_id }),
-              callRpc('listLeaveRequests', { employee_id: todayData.employee.employee_id }),
-              callRpc('getCompOffSummary', { employee_id: todayData.employee.employee_id }).catch(() => null),
-              callRpc('listPayslips', { selfOnly: true }).catch(() => [])
-            ]);
-            if (Array.isArray(bals)) setLeaveBalances(bals);
-            if (Array.isArray(reqs)) setMyLeaveRequests(reqs);
-            if (compSum) setCompOffSummary(compSum);
-            if (Array.isArray(slips)) setMyPayslips(slips);
-          } catch (e) {}
-        }
-      }
-      if (Array.isArray(historyData)) {
-        setHistoryRecords(historyData);
-      }
+      // Render dashboard numbers right away; finish hydrating remaining tables concurrently
+      setLoading(false);
+
+      const empSpecificPromises = empId
+        ? Promise.all([
+            callRpc('getEmployeeLeaveBalances', { employee_id: empId }).catch(() => null),
+            callRpc('listLeaveRequests', { employee_id: empId }).catch(() => []),
+            callRpc('getCompOffSummary', { employee_id: empId }).catch(() => null)
+          ])
+        : Promise.resolve([null, [], null]);
+
+      const [
+        [bals, reqs, compSum],
+        historyData,
+        regData,
+        typesData,
+        holidaysData,
+        annData,
+        shiftsData,
+        slips
+      ] = await Promise.all([
+        empSpecificPromises,
+        pHistory,
+        pRegs,
+        pTypes,
+        pHolidays,
+        pAnns,
+        pShifts,
+        pSlips
+      ]);
+
+      if (Array.isArray(bals)) setLeaveBalances(bals);
+      if (Array.isArray(reqs)) setMyLeaveRequests(reqs);
+      if (compSum) setCompOffSummary(compSum);
+      if (Array.isArray(slips)) setMyPayslips(slips);
+      if (Array.isArray(typesData)) setLeaveTypes(typesData);
+      if (Array.isArray(holidaysData)) setCompanyHolidays(holidaysData);
+      if (Array.isArray(annData)) setAnnouncements(annData);
+      if (Array.isArray(shiftsData)) setShifts(shiftsData);
+      if (Array.isArray(historyData)) setHistoryRecords(historyData);
       if (Array.isArray(regData)) {
-        // Filter to this employee
-        if (todayData?.employee?.employee_id) {
-          setRegularisations(regData.filter(r => r.employee_id === todayData.employee.employee_id));
-        } else {
-          setRegularisations(regData);
-        }
+        setRegularisations(empId ? regData.filter(r => r.employee_id === empId) : regData);
       }
     } catch (err) {
       console.error('Failed to load my attendance data:', err);
@@ -253,7 +285,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
     } finally {
       setLoading(false);
     }
-  }, [callRpc, projectList, holidayYearFilter]);
+  }, [callRpc, holidayYearFilter]);
 
   useEffect(() => {
     loadAttendanceData();

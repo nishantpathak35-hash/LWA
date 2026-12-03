@@ -18,6 +18,10 @@ describe('Next.js security headers', () => {
     const attendancePolicy = attendance?.headers.find(header => header.key === 'Permissions-Policy')?.value;
     expect(attendancePolicy).toContain('camera=(self)');
     expect(attendancePolicy).toContain('geolocation=(self)');
+    const hrmsRule = rules.find(rule => rule.source === '/hrms');
+    const hrmsPolicy = hrmsRule?.headers.find(header => header.key === 'Permissions-Policy')?.value;
+    expect(hrmsPolicy).toContain('camera=(self)');
+    expect(hrmsPolicy).toContain('geolocation=(self)');
     expect(headers['Strict-Transport-Security']).toContain('max-age=63072000');
   });
 });

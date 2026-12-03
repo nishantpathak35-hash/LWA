@@ -37,8 +37,14 @@ function requireAuth(session) {
 
 export async function getBootData(session) {
   requireAuth(session);
+  const [projRows, companySettings] = await Promise.all([
+    queryAll(`SELECT DISTINCT project FROM purchase_orders WHERE project IS NOT NULL AND project != '' UNION SELECT DISTINCT project FROM project_financials WHERE project IS NOT NULL AND project != '' ORDER BY project`).catch(() => []),
+    getSetting('company_settings', null).catch(() => null)
+  ]);
   return {
-    user: session
+    user: session,
+    projects: (projRows || []).map(r => r.project).filter(Boolean),
+    companySettings
   };
 }
 

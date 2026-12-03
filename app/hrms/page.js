@@ -58,7 +58,7 @@ function HrmsAppContent() {
 
 export default function HrmsPage() {
   return (
-    <StateProvider>
+    <StateProvider lightweight>
       <HrmsAppContent />
     </StateProvider>
   );

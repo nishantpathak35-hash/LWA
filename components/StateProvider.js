@@ -33,7 +33,7 @@ function isUnauthenticatedError(msg) {
   );
 }
 
-export function StateProvider({ children }) {
+export function StateProvider({ children, lightweight = false }) {
   const [token, setToken] = useState('');
   const [user, setUser] = useState(null);
   const [activeView, changeActiveView] = useState('dashboard');
@@ -74,6 +74,7 @@ export function StateProvider({ children }) {
   const [projects, setProjects] = useState([]);
   const [payments, setPayments] = useState([]);
   const [tdsSections, setTdsSections] = useState([]);
+  const [companySettings, setCompanySettings] = useState(null);
   const [featurePermissions, setFeaturePermissions] = useState({});
   // Role switching: when Super Admin selects a specific role to impersonate
   const [activeRole, setActiveRole] = useState(null);
@@ -256,9 +257,9 @@ export function StateProvider({ children }) {
     }
   }, [token, call]);
 
-  // Load all app data (boot bundle)
+  // Load all app data (boot bundle, or lightweight session/projects in HRMS standalone mode)
   const refreshData = useCallback(async () => {
-    if (!token) return;
+    if (!token || lightweight) return;
     try {
       const bundle = await call('getBootBundle');
       if (bundle) {
@@ -293,7 +294,7 @@ export function StateProvider({ children }) {
     } catch (e) {
       console.error('Data refresh failed:', e);
     }
-  }, [token, call, refreshActiveLocks, refreshActivePresence]);
+  }, [token, lightweight, call, refreshActiveLocks, refreshActivePresence]);
 
   const refreshVendors = useCallback(async () => {
     if (!token) return;
@@ -407,6 +408,23 @@ export function StateProvider({ children }) {
     async function validate() {
       setBooting(true);
       try {
+        if (lightweight) {
+          const boot = await call('getBootData');
+          if (!active) return;
+          if (boot?.user) {
+            const u = boot.user;
+            if (isSuperAdmin(u.email)) {
+              if (!u.roles) u.roles = [];
+              if (!u.roles.includes('admin')) u.roles = [...u.roles, 'admin'];
+            }
+            setUser(u);
+            if (Array.isArray(boot.projects)) setProjects(boot.projects);
+            if (boot.companySettings) setCompanySettings(boot.companySettings);
+          } else {
+            logout();
+          }
+          return;
+        }
         const bundle = await call('getBootBundle');
         if (!active) return;
         if (bundle?.user || bundle?.session) {
@@ -469,7 +487,7 @@ export function StateProvider({ children }) {
 
     validate();
     return () => { active = false; };
-  }, [token, call, logout]);
+  }, [token, lightweight, call, logout]);
 
   const login = useCallback(async (email, password) => {
     setError(null);
@@ -519,11 +537,11 @@ export function StateProvider({ children }) {
       window.removeEventListener('click', handleUserActivity);
       window.removeEventListener('scroll', handleUserActivity);
     };
-  }, [user, refreshData]);
+  }, [user, lightweight, refreshData]);
 
-  // Optimized periodic sync (throttled to 10 mins when tab is active and visible)
+  // Optimized periodic sync (throttled to 10 mins when tab is active and visible; disabled in lightweight HRMS mode)
   useEffect(() => {
-    if (!user) return;
+    if (!user || lightweight) return;
     
     const interval = window.setInterval(() => {
       const isIdle = Date.now() - lastActiveTimestampRef.current > 120000;
@@ -535,7 +553,7 @@ export function StateProvider({ children }) {
     return () => {
       window.clearInterval(interval);
     };
-  }, [user, refreshData]);
+  }, [user, lightweight, refreshData]);
 
   // Refresh each affected dataset once per batch; payment changes also update PO balances.
   const refreshEntities = useCallback(async (entities) => {
@@ -566,7 +584,7 @@ export function StateProvider({ children }) {
 
   // Lightweight REST polling for background events (Vercel serverless CPU optimized)
   useEffect(() => {
-    if (!user || !token) return;
+    if (!user || !token || lightweight) return;
 
     let intervalId = null;
     let active = true;
@@ -606,7 +624,7 @@ export function StateProvider({ children }) {
       active = false;
       if (intervalId) clearInterval(intervalId);
     };
-  }, [user, token, refreshEntities]);
+  }, [user, token, lightweight, refreshEntities]);
 
   const hasPermission = useCallback((feature) => {
     if (!user) return false;
@@ -674,6 +692,7 @@ export function StateProvider({ children }) {
     setPayments,
     tdsSections,
     setTdsSections,
+    companySettings,
     featurePermissions,
     setFeaturePermissions,
     hasPermission,

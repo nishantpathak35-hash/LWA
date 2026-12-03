@@ -46,6 +46,7 @@ async function uploadImageToCloud(dataUri, folder, publicId) {
 }
 
 let _tablesInitialized = false;
+let _tablesInitPromise = null;
 
 async function recordAuditLog(user, actionType, details, department = 'Site Management') {
   try {
@@ -162,8 +163,10 @@ export async function reverseGeocodeLocation(params, session) {
  */
 export async function initSiteAttendanceTables() {
   if (_tablesInitialized) return;
+  if (_tablesInitPromise) return _tablesInitPromise;
 
-  const statements = [
+  _tablesInitPromise = (async () => {
+    const statements = [
     // 1. Site Employees
     `CREATE TABLE IF NOT EXISTS site_employees (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -280,15 +283,11 @@ export async function initSiteAttendanceTables() {
   ];
 
   try {
-    for (const sql of statements) {
-      await queryRun(sql);
-    }
+    await Promise.all(statements.map(sql => queryRun(sql)));
     // Safe sync from users table so all existing PTS users appear in site_employees
-    try {
-      await queryRun(`ALTER TABLE users ADD COLUMN designation TEXT`);
-    } catch (e) { }
-    try {
-      await queryRun(`
+    await Promise.all([
+      queryRun(`ALTER TABLE users ADD COLUMN designation TEXT`).catch(() => {}),
+      queryRun(`
         INSERT OR IGNORE INTO site_employees (employee_id, user_email, name, designation, department, phone, email, status, created_at, updated_at)
         SELECT
           COALESCE(u.employee_id, 'EMP-' || substr(hex(randomblob(4)), 1, 6)),
@@ -303,13 +302,8 @@ export async function initSiteAttendanceTables() {
           datetime('now')
         FROM users u
         WHERE u.email NOT IN (SELECT COALESCE(user_email, '') FROM site_employees)
-      `);
-    } catch (e) { }
-
-    // Clean up past unclosed shifts from previous days so punch_out_time is never left dangling
-    try {
-      const today = getLocalDateString();
-      await queryRun(`
+      `).catch(() => {}),
+      queryRun(`
         UPDATE site_attendance_records
         SET punch_out_time = NULL,
             punch_out_geo_status = 'auto_closed',
@@ -319,14 +313,18 @@ export async function initSiteAttendanceTables() {
             is_flagged = 1,
             flag_reason = 'Missed Punch Out (Auto-closed)'
         WHERE date < ? AND julianday(punch_in_time) < julianday('now', '-16 hours') AND punch_out_time IS NULL AND COALESCE(punch_out_geo_status, '') <> 'auto_closed'
-      `, [today]);
-    } catch (e) { }
+      `, [getLocalDateString()]).catch(() => {})
+    ]);
 
     _tablesInitialized = true;
   } catch (err) {
+    _tablesInitPromise = null;
     console.error('Error initializing site attendance tables:', err);
     throw err;
   }
+  })();
+
+  return _tablesInitPromise;
 }
 
 // -------------------------------------------------------------

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useAppState } from '../StateProvider';
 import {
   Card, CardHeader, CardTitle, CardContent,
@@ -178,9 +178,27 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
     shift_id: 1,
     weekly_off: 'Sunday',
     notice_period_days: 30,
-    create_login: false,
+    create_login: true,
+    send_invite: true,
+    login_roles: ['employee'],
     login_password: 'ChangeMe123!'
   });
+
+  const [leaveTypeModalOpen, setLeaveTypeModalOpen] = useState(false);
+  const [allLeaveTypes, setAllLeaveTypes] = useState([]);
+  const [leaveTypeForm, setLeaveTypeForm] = useState({
+    code: '',
+    name: '',
+    default_quota_annual: 12,
+    carry_forward_max: 0,
+    is_paid: true,
+    requires_doc: false,
+    is_active: true,
+    apply_to_employees: true,
+    sync_existing_quota: false,
+    isEditing: false
+  });
+  const [savingLeaveType, setSavingLeaveType] = useState(false);
 
   const [leaveReviewModalOpen, setLeaveReviewModalOpen] = useState(false);
   const [selectedLeaveReq, setSelectedLeaveReq] = useState(null);
@@ -257,9 +275,16 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
   const loadDashboard = useCallback(async () => {
     try {
       const res = await callRpc('getHrmsDashboardKPIs');
-      if (res) setDashboardData(res);
+      if (res) {
+        setDashboardData(res);
+        if (typeof window !== 'undefined' && res.pendingApprovals) {
+          window.dispatchEvent(new CustomEvent('hrms:pending-count', { detail: res.pendingApprovals.total ?? 0 }));
+        }
+      }
+      return res;
     } catch (err) {
       console.error('Failed to load HR dashboard:', err);
+      return null;
     }
   }, [callRpc]);
 
@@ -354,32 +379,74 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
     }
   }, [callRpc, payrollMonth, payrollYear, payrollCutoffType, projectFilter, deptFilter]);
 
-  // Master initial loader
+  const loadTabSpecificData = useCallback(async (tabId) => {
+    if (tabId === 'attendance' || tabId === 'live_tracking') await loadAttendance();
+    else if (tabId === 'leave') await loadLeaveData();
+    else if (tabId === 'analytics') {
+      await Promise.all([
+        loadLeaveData(),
+        canAccessPayroll
+          ? (() => {
+              const now = new Date();
+              return callRpc('listPayslips', { month: now.getMonth() + 1, year: now.getFullYear() })
+                .then(slips => { if (Array.isArray(slips)) setAnalyticsPayslips(slips); })
+                .catch(() => []);
+            })()
+          : Promise.resolve()
+      ]);
+    }
+    else if (tabId === 'shifts' || tabId === 'holidays') await loadShiftsAndHolidays();
+    else if (tabId === 'policies' || tabId === 'settings') await loadAnnouncementsAndSettings();
+    else if (tabId === 'payroll_export') await loadPayrollExport();
+  }, [canAccessPayroll, callRpc, loadAttendance, loadLeaveData, loadShiftsAndHolidays, loadAnnouncementsAndSettings, loadPayrollExport]);
+
+  // Manual full refresh handler
   const refreshCurrentTab = useCallback(async () => {
     setLoading(true);
-    await Promise.all([
-      loadDashboard(),
-      loadEmployees(),
-      loadApprovals()
-    ]);
-
-    if (activeTab === 'attendance' || activeTab === 'live_tracking') await loadAttendance();
-    if (activeTab === 'leave' || activeTab === 'analytics') await loadLeaveData();
-    if (activeTab === 'analytics' && canAccessPayroll) {
-      const now = new Date();
-      const slips = await callRpc('listPayslips', { month: now.getMonth() + 1, year: now.getFullYear() }).catch(() => []);
-      if (Array.isArray(slips)) setAnalyticsPayslips(slips);
+    try {
+      await Promise.all([
+        loadDashboard(),
+        loadEmployees(),
+        loadApprovals(),
+        loadTabSpecificData(activeTab)
+      ]);
+    } finally {
+      setLoading(false);
     }
-    if (activeTab === 'shifts' || activeTab === 'holidays') await loadShiftsAndHolidays();
-    if (activeTab === 'policies' || activeTab === 'settings') await loadAnnouncementsAndSettings();
-    if (activeTab === 'payroll_export') await loadPayrollExport();
+  }, [activeTab, loadDashboard, loadEmployees, loadApprovals, loadTabSpecificData]);
 
-    setLoading(false);
-  }, [activeTab, canAccessPayroll, callRpc, loadDashboard, loadEmployees, loadApprovals, loadAttendance, loadLeaveData, loadShiftsAndHolidays, loadAnnouncementsAndSettings, loadPayrollExport]);
-
+  // 1. Initial mount load: unblock dashboard numbers immediately once KPIs arrive
+  const didMountCoreRef = useRef(false);
   useEffect(() => {
-    refreshCurrentTab();
-  }, [refreshCurrentTab]);
+    if (didMountCoreRef.current) return;
+    didMountCoreRef.current = true;
+    let active = true;
+    setLoading(true);
+    loadDashboard().finally(() => {
+      if (active) setLoading(false);
+    });
+    loadEmployees();
+    loadApprovals();
+    return () => { active = false; };
+  }, [loadDashboard, loadEmployees, loadApprovals]);
+
+  // 2. Load only active tab's auxiliary data when switching tabs (without wiping/refetching dashboard KPIs)
+  useEffect(() => {
+    loadTabSpecificData(activeTab);
+  }, [activeTab, loadTabSpecificData]);
+
+  // 3. Debounced filter reload for Employee Directory only when search/filters change
+  const empFilterMountedRef = useRef(false);
+  useEffect(() => {
+    if (!empFilterMountedRef.current) {
+      empFilterMountedRef.current = true;
+      return;
+    }
+    const t = setTimeout(() => {
+      loadEmployees();
+    }, 200);
+    return () => clearTimeout(t);
+  }, [searchQuery, deptFilter, statusFilter, projectFilter, loadEmployees]);
 
   // -------------------------------------------------------------
   // Employee Actions
@@ -412,7 +479,9 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
       shift_id: shifts[0]?.id || 1,
       weekly_off: 'Sunday',
       notice_period_days: 30,
-      create_login: false,
+      create_login: true,
+      send_invite: true,
+      login_roles: ['employee'],
       login_password: 'ChangeMe123!'
     });
     setEmployeeModalOpen(true);
@@ -447,6 +516,8 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
       weekly_off: emp.weekly_off || 'Sunday',
       notice_period_days: emp.notice_period_days || 30,
       create_login: false,
+      send_invite: false,
+      login_roles: ['employee'],
       login_password: ''
     });
     setEmployeeModalOpen(true);
@@ -455,13 +526,69 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
   const handleSaveEmployee = async (e) => {
     e.preventDefault();
     try {
-      await callRpc('saveHrmsEmployee', employeeFormData);
-      showToast(`Employee ${employeeFormData.name} saved successfully.`);
+      const res = await callRpc('saveHrmsEmployee', employeeFormData);
+      if (res?.inviteEmailSent) {
+        showToast(`Employee ${employeeFormData.name} saved & invitation email sent.`);
+      } else if (res?.inviteError) {
+        showToast(`Employee saved, but invitation email failed: ${res.inviteError}`);
+      } else {
+        showToast(`Employee ${employeeFormData.name} saved successfully.`);
+      }
       setEmployeeModalOpen(false);
       loadEmployees();
       loadDashboard();
     } catch (err) {
       alert(`Failed to save employee: ${err.message}`);
+    }
+  };
+
+  const handleDeleteEmployee = async (emp) => {
+    if (!emp?.employee_id) return;
+    if (!window.confirm(`Permanently delete employee ${emp.name} (${emp.employee_id}) and all associated HRMS records? This cannot be undone.`)) return;
+    try {
+      await callRpc('deleteHrmsEmployee', { employee_id: emp.employee_id });
+      showToast(`Employee ${emp.name} deleted.`);
+      await Promise.all([loadEmployees(), loadDashboard(), loadApprovals()]);
+    } catch (err) {
+      alert(`Failed to delete employee: ${err.message}`);
+    }
+  };
+
+  const handleOpenLeaveTypeConfig = async () => {
+    try {
+      const list = await callRpc('getLeaveTypes', { includeInactive: true });
+      if (Array.isArray(list)) setAllLeaveTypes(list);
+    } catch {}
+    setLeaveTypeForm({
+      code: '', name: '', default_quota_annual: 12, carry_forward_max: 0,
+      is_paid: true, requires_doc: false, is_active: true,
+      apply_to_employees: true, sync_existing_quota: false, isEditing: false
+    });
+    setLeaveTypeModalOpen(true);
+  };
+
+  const handleSaveLeaveType = async (e) => {
+    e.preventDefault();
+    if (savingLeaveType) return;
+    setSavingLeaveType(true);
+    try {
+      const res = await callRpc('saveLeaveType', leaveTypeForm);
+      showToast(
+        `Leave type ${res?.code || leaveTypeForm.code} saved`
+        + (res?.appliedCount ? ` and applied to ${res.appliedCount} active employee(s).` : '.')
+      );
+      const list = await callRpc('getLeaveTypes', { includeInactive: true });
+      if (Array.isArray(list)) setAllLeaveTypes(list);
+      await loadLeaveData();
+      setLeaveTypeForm({
+        code: '', name: '', default_quota_annual: 12, carry_forward_max: 0,
+        is_paid: true, requires_doc: false, is_active: true,
+        apply_to_employees: true, sync_existing_quota: false, isEditing: false
+      });
+    } catch (err) {
+      alert(`Failed to save leave type: ${err.message}`);
+    } finally {
+      setSavingLeaveType(false);
     }
   };
 
@@ -1227,6 +1354,9 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                                   <Button variant="ghost" size="icon" onClick={() => handleOpenLifecycle(emp, 'confirm_probation')} title="Probation / Exit Lifecycle">
                                     <UserPlus className="w-3.5 h-3.5 text-primary" />
                                   </Button>
+                                  <Button variant="ghost" size="icon" onClick={() => handleDeleteEmployee(emp)} title="Delete Employee">
+                                    <Trash2 className="w-3.5 h-3.5 text-destructive" />
+                                  </Button>
                                 </>
                               )}
                             </div>
@@ -1493,6 +1623,12 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                   <option value="rejected">Rejected ({leaveRequests.filter(r => r.status === 'rejected').length})</option>
                   <option value="cancelled">Cancelled</option>
                 </Select>
+                {isHR && (
+                  <Button variant="outline" size="sm" onClick={handleOpenLeaveTypeConfig} className="gap-1.5 text-xs">
+                    <Settings className="w-3.5 h-3.5" />
+                    Configure Leave Types
+                  </Button>
+                )}
                 <Button size="sm" onClick={() => setApplyLeaveModalOpen(true)} className="gap-1.5 text-xs shadow-xs">
                   <Plus className="w-4 h-4" />
                   Apply Leave
@@ -3215,15 +3351,41 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                     </label>
                   </div>
                   {employeeFormData.create_login && (
-                    <div>
-                      <label className="font-medium text-foreground">Initial Login Password</label>
-                      <Input
-                        type="text"
-                        value={employeeFormData.login_password}
-                        onChange={(e) => setEmployeeFormData({ ...employeeFormData, login_password: e.target.value })}
-                        placeholder="Min 6 characters"
-                        className="mt-1 h-8 text-xs"
-                      />
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      <div>
+                        <label className="font-medium text-foreground">Initial Login Password (Optional)</label>
+                        <Input
+                          type="text"
+                          value={employeeFormData.login_password}
+                          onChange={(e) => setEmployeeFormData({ ...employeeFormData, login_password: e.target.value })}
+                          placeholder="Min 8 chars (or set via invite link)"
+                          className="mt-1 h-8 text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="font-medium text-foreground">Portal Role</label>
+                        <Select
+                          value={(employeeFormData.login_roles && employeeFormData.login_roles[0]) || 'employee'}
+                          onChange={(e) => setEmployeeFormData({ ...employeeFormData, login_roles: [e.target.value] })}
+                          className="mt-1 h-8 text-xs"
+                        >
+                          <option value="employee">Employee (Self-Service)</option>
+                          <option value="site_supervisor">Site Supervisor</option>
+                          <option value="pm">Project Manager</option>
+                          <option value="hr">HR / Admin</option>
+                        </Select>
+                      </div>
+                      <div className="md:col-span-2 flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          id="sendHrmsInvite"
+                          checked={employeeFormData.send_invite !== false}
+                          onChange={(e) => setEmployeeFormData({ ...employeeFormData, send_invite: e.target.checked })}
+                        />
+                        <label htmlFor="sendHrmsInvite" className="text-xs text-muted-foreground">
+                          Send portal invitation &amp; onboarding link to employee&apos;s email automatically
+                        </label>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -3721,6 +3883,160 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                 </Button>
                 <Button type="submit" size="sm">
                   Publish Notice
+                </Button>
+              </div>
+            </form>
+          </div>
+        </Dialog>
+      )}
+
+      {/* ───────────────────────────────────────────────────────── */}
+      {/* MODAL: CONFIGURE LEAVE TYPES & APPLY TO EMPLOYEES */}
+      {/* ───────────────────────────────────────────────────────── */}
+      {leaveTypeModalOpen && (
+        <Dialog open={leaveTypeModalOpen} onClose={() => setLeaveTypeModalOpen(false)}>
+          <div className="p-6 max-w-2xl w-full max-h-[85vh] overflow-y-auto bg-card border border-border rounded-xl shadow-xl space-y-4">
+            <div className="flex items-center justify-between border-b border-border pb-3">
+              <div>
+                <h2 className="text-base font-bold text-foreground">Configure Leave Types &amp; Quotas</h2>
+                <p className="text-[11px] text-muted-foreground">Define leave categories and apply annual quotas across all active employees</p>
+              </div>
+            </div>
+
+            <div className="border border-border rounded-lg overflow-hidden">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="text-xs">Code</TableHead>
+                    <TableHead className="text-xs">Name</TableHead>
+                    <TableHead className="text-xs text-right">Annual Quota</TableHead>
+                    <TableHead className="text-xs text-right">Carry Fwd</TableHead>
+                    <TableHead className="text-xs">Type</TableHead>
+                    <TableHead className="text-xs">Status</TableHead>
+                    <TableHead className="text-xs text-right">Edit</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {allLeaveTypes.map(lt => (
+                    <TableRow key={lt.code}>
+                      <TableCell className="text-xs font-mono font-bold">{lt.code}</TableCell>
+                      <TableCell className="text-xs font-medium">{lt.name}</TableCell>
+                      <TableCell className="text-xs text-right">{lt.default_quota_annual}d</TableCell>
+                      <TableCell className="text-xs text-right">{lt.carry_forward_max || 0}d</TableCell>
+                      <TableCell className="text-xs">{lt.is_paid ? 'Paid' : 'Unpaid (LOP)'}</TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className={cn('text-[10px]', lt.is_active ? 'text-emerald-500 border-emerald-500/30' : 'text-slate-500')}>
+                          {lt.is_active ? 'Active' : 'Inactive'}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setLeaveTypeForm({
+                            code: lt.code,
+                            name: lt.name,
+                            default_quota_annual: lt.default_quota_annual ?? 0,
+                            carry_forward_max: lt.carry_forward_max ?? 0,
+                            is_paid: Boolean(lt.is_paid),
+                            requires_doc: Boolean(lt.requires_doc),
+                            is_active: Boolean(lt.is_active),
+                            apply_to_employees: true,
+                            sync_existing_quota: false,
+                            isEditing: true
+                          })}
+                          className="h-7 px-2 text-xs"
+                        >
+                          Edit
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+
+            <form onSubmit={handleSaveLeaveType} className="space-y-3 text-xs pt-2 border-t border-border">
+              <div className="font-bold text-foreground">{leaveTypeForm.isEditing ? `Edit Leave Type (${leaveTypeForm.code})` : 'Add New Leave Type'}</div>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                <div>
+                  <label className="font-medium text-foreground">Code *</label>
+                  <Input
+                    required
+                    disabled={leaveTypeForm.isEditing}
+                    placeholder="e.g. ML / PL"
+                    value={leaveTypeForm.code}
+                    onChange={(e) => setLeaveTypeForm({ ...leaveTypeForm, code: e.target.value.toUpperCase() })}
+                    className="mt-1 h-8 text-xs font-mono uppercase"
+                  />
+                </div>
+                <div className="md:col-span-2">
+                  <label className="font-medium text-foreground">Leave Name *</label>
+                  <Input
+                    required
+                    placeholder="e.g. Maternity / Paternity Leave"
+                    value={leaveTypeForm.name}
+                    onChange={(e) => setLeaveTypeForm({ ...leaveTypeForm, name: e.target.value })}
+                    className="mt-1 h-8 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="font-medium text-foreground">Annual Quota (Days)</label>
+                  <Input
+                    type="number"
+                    step="0.5"
+                    min="0"
+                    value={leaveTypeForm.default_quota_annual}
+                    onChange={(e) => setLeaveTypeForm({ ...leaveTypeForm, default_quota_annual: e.target.value })}
+                    className="mt-1 h-8 text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-2 items-center">
+                <div>
+                  <label className="font-medium text-foreground">Carry Forward Max</label>
+                  <Input
+                    type="number"
+                    min="0"
+                    value={leaveTypeForm.carry_forward_max}
+                    onChange={(e) => setLeaveTypeForm({ ...leaveTypeForm, carry_forward_max: e.target.value })}
+                    className="mt-1 h-8 text-xs"
+                  />
+                </div>
+                <label className="flex items-center gap-2 pt-4 cursor-pointer">
+                  <input type="checkbox" checked={leaveTypeForm.is_paid} onChange={(e) => setLeaveTypeForm({ ...leaveTypeForm, is_paid: e.target.checked })} />
+                  <span>Paid Leave</span>
+                </label>
+                <label className="flex items-center gap-2 pt-4 cursor-pointer">
+                  <input type="checkbox" checked={leaveTypeForm.requires_doc} onChange={(e) => setLeaveTypeForm({ ...leaveTypeForm, requires_doc: e.target.checked })} />
+                  <span>Requires Document</span>
+                </label>
+                <label className="flex items-center gap-2 pt-4 cursor-pointer">
+                  <input type="checkbox" checked={leaveTypeForm.is_active} onChange={(e) => setLeaveTypeForm({ ...leaveTypeForm, is_active: e.target.checked })} />
+                  <span>Active</span>
+                </label>
+              </div>
+
+              <div className="p-3 rounded-lg bg-muted/40 border border-border space-y-1.5">
+                <label className="flex items-center gap-2 cursor-pointer font-medium text-foreground">
+                  <input type="checkbox" checked={leaveTypeForm.apply_to_employees} onChange={(e) => setLeaveTypeForm({ ...leaveTypeForm, apply_to_employees: e.target.checked })} />
+                  <span>Apply &amp; initialize this leave type for all active employees ({new Date().getUTCFullYear()})</span>
+                </label>
+                {leaveTypeForm.apply_to_employees && (
+                  <label className="flex items-center gap-2 pl-5 cursor-pointer text-muted-foreground">
+                    <input type="checkbox" checked={leaveTypeForm.sync_existing_quota} onChange={(e) => setLeaveTypeForm({ ...leaveTypeForm, sync_existing_quota: e.target.checked })} />
+                    <span>Also overwrite existing employee annual quota for this year (recalculates remaining balance)</span>
+                  </label>
+                )}
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
+                <Button type="button" variant="outline" size="sm" onClick={() => setLeaveTypeModalOpen(false)}>
+                  Close
+                </Button>
+                <Button type="submit" size="sm" disabled={savingLeaveType}>
+                  {savingLeaveType ? 'Saving & Applying...' : (leaveTypeForm.isEditing ? 'Update & Apply' : 'Save & Apply Leave Type')}
                 </Button>
               </div>
             </form>

@@ -7,7 +7,9 @@ import {
   initHrmsTables,
   getHrmsDashboardKPIs,
   saveHrmsEmployee,
+  deleteHrmsEmployee,
   getHrmsHolidays,
+  saveLeaveType,
   applyLeave,
   reviewLeaveRequest,
   cancelLeaveRequest,
@@ -31,7 +33,8 @@ vi.mock('../../app/lib/email.js', async () => {
   return {
     ...actual,
     sendPunchReminderEmail: vi.fn(async () => ({ success: true })),
-    sendBirthdayReminderEmail: vi.fn(async () => ({ success: true }))
+    sendBirthdayReminderEmail: vi.fn(async () => ({ success: true })),
+    sendInviteEmail: vi.fn(async () => ({ success: true }))
   };
 });
 
@@ -575,6 +578,93 @@ describe('HRMS Audit Fixes & Feature Enhancements Unit Tests', () => {
         { user: { name: 'HR', email: 'hr@luxeworx.com', roles: ['hr_admin'] }, email: 'hr@luxeworx.com', roles: ['hr_admin'] }
       );
       expect(res.success).toBe(true);
+    });
+
+    it('settles active loan EMI balance on payslip publish when LibSQL returns rowsAffected without changes', async () => {
+      vi.mocked(db.queryGet)
+        .mockResolvedValueOnce({
+          id: 88,
+          employee_id: 'EMP-001',
+          month: 12,
+          year: 2026,
+          reimbursements: 0,
+          loan_emi_deduction: 3000,
+          status: 'draft'
+        }) // existing payslip
+        .mockResolvedValueOnce({ email: 'ravi@luxeworx.com' }); // emp notify
+      vi.mocked(db.queryAll).mockResolvedValueOnce([
+        { id: 7, emi_amount: 3000, remaining_amount: 9000, start_month: 11, start_year: 2026 }
+      ]);
+      vi.mocked(db.queryRun)
+        .mockResolvedValueOnce({ rowsAffected: 1 }) // publish payslip
+        .mockResolvedValueOnce({ rowsAffected: 1 }) // insert repayment ledger (changes undefined as in LibSQL)
+        .mockResolvedValueOnce({ rowsAffected: 1 }); // update hrms_loans_advances
+
+      const res = await updatePayslip({ payslip_id: 88, action: 'publish' }, adminSession);
+      expect(res.status).toBe('published');
+      expect(db.queryRun).toHaveBeenCalledWith(
+        expect.stringContaining('UPDATE hrms_loans_advances SET'),
+        [3000, 6000, 6000, 7]
+      );
+    });
+
+    it('sends invitation email when creating new HRMS employee with portal login', async () => {
+      vi.mocked(db.queryGet)
+        .mockResolvedValueOnce(null) // no existing employee
+        .mockResolvedValueOnce(null); // no existing user
+      vi.mocked(db.queryAll).mockResolvedValueOnce([{ code: 'CL', default_quota_annual: 12 }]);
+
+      const res = await saveHrmsEmployee({
+        employee_id: 'EMP-9001',
+        name: 'Asha Verma',
+        email: 'asha@luxeworx.com',
+        create_login: true,
+        send_invite: true
+      }, adminSession);
+
+      expect(res.success).toBe(true);
+      expect(res.inviteEmailSent).toBe(true);
+      expect(emailMod.sendInviteEmail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          toEmail: 'asha@luxeworx.com',
+          toName: 'Asha Verma',
+          roles: ['employee']
+        })
+      );
+    });
+
+    it('deletes HRMS employee and cleans up related records', async () => {
+      vi.mocked(db.queryGet).mockResolvedValueOnce({
+        employee_id: 'EMP-9001',
+        name: 'Asha Verma',
+        email: 'asha@luxeworx.com'
+      });
+
+      const res = await deleteHrmsEmployee({ employee_id: 'EMP-9001' }, adminSession);
+      expect(res.success).toBe(true);
+      expect(db.queryRun).toHaveBeenCalledWith(
+        `DELETE FROM site_employees WHERE employee_id = ?`,
+        ['EMP-9001']
+      );
+    });
+
+    it('saves leave type configuration and applies quota across active employees', async () => {
+      vi.mocked(db.queryGet).mockResolvedValueOnce(null);
+      vi.mocked(db.queryAll).mockResolvedValueOnce([
+        { employee_id: 'EMP-001' },
+        { employee_id: 'EMP-002' }
+      ]);
+
+      const res = await saveLeaveType({
+        code: 'ML',
+        name: 'Maternity Leave',
+        default_quota_annual: 180,
+        is_paid: true,
+        apply_to_employees: true
+      }, adminSession);
+
+      expect(res.success).toBe(true);
+      expect(res.appliedCount).toBe(2);
     });
   });
 });

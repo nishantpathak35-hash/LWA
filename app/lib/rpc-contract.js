@@ -223,6 +223,7 @@ export const RPC_CONTRACT = Object.freeze({
   listHrmsEmployees: {"args":1,"sessionIndex":1,"access":"internal"},
   getHrmsEmployee: {"args":1,"sessionIndex":1,"access":"internal"},
   saveHrmsEmployee: {"args":1,"sessionIndex":1,"access":"internal"},
+  deleteHrmsEmployee: {"args":1,"sessionIndex":1,"access":"internal"},
   updateEmployeeLifecycle: {"args":1,"sessionIndex":1,"access":"internal"},
   getLeaveTypes: {"args":1,"sessionIndex":1,"access":"internal"},
   saveLeaveType: {"args":1,"sessionIndex":1,"access":"internal"},

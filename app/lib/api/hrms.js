@@ -5,9 +5,10 @@ import { queryAll, queryGet, queryRun, withWriteTransaction } from '../db.js';
 import { isSuperAdmin } from '../config.js';
 import { initSiteAttendanceTables, getLocalDateString, getISTParts } from './attendance.js';
 import { uploadAttachment } from './attachments.js';
-import { sendPunchReminderEmail, sendBirthdayReminderEmail } from '../email.js';
+import { sendPunchReminderEmail, sendBirthdayReminderEmail, sendInviteEmail } from '../email.js';
 import { createNotification } from './notifications.js';
 import bcrypt from 'bcryptjs';
+import crypto from 'node:crypto';
 
 let _hrmsTablesInitialized = false;
 
@@ -129,9 +130,14 @@ export async function recordAuditLog(user, actionType, details, department = 'HR
 /**
  * Initialize all HRMS database tables, constraints, indices and default seeds.
  */
+let _hrmsInitPromise = null;
+
 export async function initHrmsTables() {
   if (_hrmsTablesInitialized) return;
-  await initSiteAttendanceTables();
+  if (_hrmsInitPromise) return _hrmsInitPromise;
+
+  _hrmsInitPromise = (async () => {
+    await initSiteAttendanceTables();
 
   const tables = [
     // 1. Shifts Master
@@ -656,13 +662,7 @@ export async function initHrmsTables() {
     `CREATE INDEX IF NOT EXISTS idx_hrms_tickets_emp ON hrms_helpdesk_tickets(employee_id, status)`
   ];
 
-  for (const sql of tables) {
-    try {
-      await queryRun(sql);
-    } catch (e) {
-      // safe fallback if already exists
-    }
-  }
+  await Promise.all(tables.map(sql => queryRun(sql).catch(() => {})));
 
   // Safe ALTER TABLE additions for site_employees lifecycle, DOB, onboarding, and document fields
   const alterColumns = [
@@ -703,94 +703,88 @@ export async function initHrmsTables() {
     `ALTER TABLE hrms_leave_requests ADD COLUMN approval_stage TEXT DEFAULT 'pending_final'`,
     `ALTER TABLE hrms_leave_requests ADD COLUMN l1_reviewed_by TEXT`,
     `ALTER TABLE hrms_leave_requests ADD COLUMN l1_reviewed_at TEXT`,
+    `ALTER TABLE hrms_leave_balances ADD COLUMN carried_forward REAL DEFAULT 0`,
     `ALTER TABLE hrms_payslips ADD COLUMN reimbursements REAL DEFAULT 0`,
     `ALTER TABLE hrms_payslips ADD COLUMN loan_emi_deduction REAL DEFAULT 0`
   ];
 
-  for (const alterSql of alterColumns) {
-    try {
-      await queryRun(alterSql);
-    } catch (e) {
-      // Column already exists, safe to ignore
-    }
+  await Promise.all(alterColumns.map(alterSql => queryRun(alterSql).catch(() => {})));
+
+  const [shiftCount, ltCount, hCount] = await Promise.all([
+    queryGet(`SELECT COUNT(*) as count FROM hrms_shifts`).catch(() => null),
+    queryGet(`SELECT COUNT(*) as count FROM hrms_leave_types`).catch(() => null),
+    queryGet(`SELECT COUNT(*) as count FROM hrms_holidays WHERE year = 2026`).catch(() => null)
+  ]);
+
+  const seedRuns = [];
+  if (!shiftCount || shiftCount.count === 0) {
+    seedRuns.push(queryRun(`
+      INSERT INTO hrms_shifts (name, code, start_time, end_time, grace_minutes, half_day_hours, full_day_hours, break_minutes, is_overnight, is_default, is_active)
+      VALUES 
+      ('General Shift', 'GEN', '09:30', '18:30', 15, 4.5, 8.5, 60, 0, 1, 1),
+      ('Morning Shift', 'MORN', '08:00', '17:00', 15, 4.5, 8.5, 60, 0, 0, 1),
+      ('Night Shift', 'NIGHT', '20:00', '05:00', 15, 4.5, 8.5, 60, 1, 0, 1)
+    `).catch(() => {}));
+  }
+  if (!ltCount || ltCount.count === 0) {
+    seedRuns.push(queryRun(`
+      INSERT INTO hrms_leave_types (code, name, default_quota_annual, is_paid, carry_forward_max, requires_doc, is_active)
+      VALUES
+      ('CL', 'Casual Leave', 12, 1, 0, 0, 1),
+      ('SL', 'Sick Leave', 12, 1, 5, 1, 1),
+      ('EL', 'Earned Leave', 15, 1, 15, 0, 1),
+      ('COMP_OFF', 'Compensatory Off', 0, 1, 0, 0, 1),
+      ('LOP', 'Loss of Pay / Unpaid Leave', 0, 0, 0, 0, 1)
+    `).catch(() => {}));
+  }
+  if (!hCount || hCount.count === 0) {
+    seedRuns.push(queryRun(`
+      INSERT INTO hrms_holidays (title, date, year, type, location, description)
+      VALUES
+      ('Republic Day', '2026-01-26', 2026, 'national', 'All', 'National Holiday'),
+      ('Maha Shivratri', '2026-02-17', 2026, 'gazetted', 'All', 'Festival Holiday'),
+      ('Holi', '2026-03-04', 2026, 'gazetted', 'All', 'Festival of Colors'),
+      ('Good Friday', '2026-04-03', 2026, 'gazetted', 'All', 'Religious Holiday'),
+      ('Eid-ul-Fitr', '2026-03-21', 2026, 'gazetted', 'All', 'Festival Holiday'),
+      ('Independence Day', '2026-08-15', 2026, 'national', 'All', 'National Holiday'),
+      ('Mahatma Gandhi Jayanti', '2026-10-02', 2026, 'national', 'All', 'National Holiday'),
+      ('Dussehra', '2026-10-20', 2026, 'gazetted', 'All', 'Vijayadashami'),
+      ('Diwali', '2026-11-08', 2026, 'gazetted', 'All', 'Deepavali Festival'),
+      ('Christmas', '2026-12-25', 2026, 'gazetted', 'All', 'Christmas Day')
+    `).catch(() => {}));
   }
 
-  // Seed default shifts if empty
-  try {
-    const shiftCount = await queryGet(`SELECT COUNT(*) as count FROM hrms_shifts`);
-    if (!shiftCount || shiftCount.count === 0) {
-      await queryRun(`
-        INSERT INTO hrms_shifts (name, code, start_time, end_time, grace_minutes, half_day_hours, full_day_hours, break_minutes, is_overnight, is_default, is_active)
-        VALUES 
-        ('General Shift', 'GEN', '09:30', '18:30', 15, 4.5, 8.5, 60, 0, 1, 1),
-        ('Morning Shift', 'MORN', '08:00', '17:00', 15, 4.5, 8.5, 60, 0, 0, 1),
-        ('Night Shift', 'NIGHT', '20:00', '05:00', 15, 4.5, 8.5, 60, 1, 0, 1)
-      `);
-    }
-  } catch (e) {}
-
-  // Seed default leave types if empty
-  try {
-    const ltCount = await queryGet(`SELECT COUNT(*) as count FROM hrms_leave_types`);
-    if (!ltCount || ltCount.count === 0) {
-      await queryRun(`
-        INSERT INTO hrms_leave_types (code, name, default_quota_annual, is_paid, carry_forward_max, requires_doc, is_active)
-        VALUES
-        ('CL', 'Casual Leave', 12, 1, 0, 0, 1),
-        ('SL', 'Sick Leave', 12, 1, 5, 1, 1),
-        ('EL', 'Earned Leave', 15, 1, 15, 0, 1),
-        ('COMP_OFF', 'Compensatory Off', 0, 1, 0, 0, 1),
-        ('LOP', 'Loss of Pay / Unpaid Leave', 0, 0, 0, 0, 1)
-      `);
-    }
-  } catch (e) {}
-
-  // Seed standard holidays for 2026 if empty
-  try {
-    const hCount = await queryGet(`SELECT COUNT(*) as count FROM hrms_holidays WHERE year = 2026`);
-    if (!hCount || hCount.count === 0) {
-      await queryRun(`
-        INSERT INTO hrms_holidays (title, date, year, type, location, description)
-        VALUES
-        ('Republic Day', '2026-01-26', 2026, 'national', 'All', 'National Holiday'),
-        ('Maha Shivratri', '2026-02-17', 2026, 'gazetted', 'All', 'Festival Holiday'),
-        ('Holi', '2026-03-04', 2026, 'gazetted', 'All', 'Festival of Colors'),
-        ('Good Friday', '2026-04-03', 2026, 'gazetted', 'All', 'Religious Holiday'),
-        ('Eid-ul-Fitr', '2026-03-21', 2026, 'gazetted', 'All', 'Festival Holiday'),
-        ('Independence Day', '2026-08-15', 2026, 'national', 'All', 'National Holiday'),
-        ('Mahatma Gandhi Jayanti', '2026-10-02', 2026, 'national', 'All', 'National Holiday'),
-        ('Dussehra', '2026-10-20', 2026, 'gazetted', 'All', 'Vijayadashami'),
-        ('Diwali', '2026-11-08', 2026, 'gazetted', 'All', 'Deepavali Festival'),
-        ('Christmas', '2026-12-25', 2026, 'gazetted', 'All', 'Christmas Day')
-      `);
-    }
-  } catch (e) {}
-
-  // Seed default policy settings if not present
-  try {
-    const defaultSettings = [
-      ['standard_hours_per_day', '8.5'],
-      ['half_day_min_hours', '4.5'],
-      ['late_grace_minutes', '15'],
-      ['late_penalty_count', '3'],
-      ['default_cutoff_type', 'calendar'],
-      ['geofence_enforce_strict', '0'],
-      ['require_selfie', '1'],
-      ['enable_punch_reminders', '1'],
-      ['punch_in_reminder_minutes', '30'],
-      ['punch_out_reminder_minutes', '30'],
-      ['enable_birthday_reminders', '1'],
-      ['birthday_notify_hr', '1'],
-      ['comp_off_validity_days', '90'],
-      ['comp_off_min_hours_full', '8'],
-      ['comp_off_min_hours_half', '4']
-    ];
-    for (const [k, v] of defaultSettings) {
-      await queryRun(`INSERT OR IGNORE INTO hrms_policies_settings (key, value) VALUES (?, ?)`, [k, v]);
-    }
-  } catch (e) {}
+  const defaultSettings = [
+    ['standard_hours_per_day', '8.5'],
+    ['half_day_min_hours', '4.5'],
+    ['late_grace_minutes', '15'],
+    ['late_penalty_count', '3'],
+    ['default_cutoff_type', 'calendar'],
+    ['geofence_enforce_strict', '0'],
+    ['require_selfie', '1'],
+    ['enable_punch_reminders', '1'],
+    ['punch_in_reminder_minutes', '30'],
+    ['punch_out_reminder_minutes', '30'],
+    ['enable_birthday_reminders', '1'],
+    ['birthday_notify_hr', '1'],
+    ['comp_off_validity_days', '90'],
+    ['comp_off_min_hours_full', '8'],
+    ['comp_off_min_hours_half', '4']
+  ];
+  seedRuns.push(
+    queryRun(
+      `INSERT OR IGNORE INTO hrms_policies_settings (key, value) VALUES ${defaultSettings.map(() => '(?, ?)').join(', ')}`,
+      defaultSettings.flat()
+    ).catch(() => {})
+  );
+  await Promise.all(seedRuns);
 
   _hrmsTablesInitialized = true;
+  })().finally(() => {
+    if (!_hrmsTablesInitialized) _hrmsInitPromise = null;
+  });
+
+  return _hrmsInitPromise;
 }
 
 // ---------------------------------------------------------------------------
@@ -803,11 +797,96 @@ export async function getHrmsDashboardKPIs(params, session) {
   const today = getISTToday();
   const currentYear = Number(today.slice(0, 4)) || new Date().getFullYear();
 
-  // Fetch all employees to derive accurate workforce status, onboarding & birthdays
-  const allEmployees = await queryAll(`
-    SELECT employee_id, name, department, designation, status, exit_status, confirmation_date, date_of_birth, onboarding_status
-    FROM site_employees
-  `);
+  const isHR = isHRAuthorized(session.user);
+  const mgrEmail = session.user.email;
+
+  // Run all 14 independent dashboard queries in parallel while preserving exact queryAll/queryGet invocation order
+  const [
+    allEmployees,
+    todayAtt,
+    onLeaveRow,
+    leaveSummaryRows,
+    holidayToday,
+    siteAllocation,
+    siteAttendance,
+    deptBreakdown,
+    pendingLeaves,
+    pendingRegs,
+    pendingShifts,
+    pendingCompOffs,
+    upcomingHolidays,
+    recentAnnouncements
+  ] = await Promise.all([
+    queryAll(`
+      SELECT employee_id, name, department, designation, status, exit_status, confirmation_date, date_of_birth, onboarding_status
+      FROM site_employees
+    `),
+    queryAll(
+      `SELECT employee_id, status, punch_in_time, punch_out_time, is_flagged FROM site_attendance_records WHERE date = ?`,
+      [today]
+    ),
+    queryGet(
+      `SELECT COUNT(DISTINCT employee_id) as count FROM hrms_leave_requests 
+       WHERE status = 'approved' AND start_date <= ? AND end_date >= ?`,
+      [today, today]
+    ),
+    queryAll(
+      `SELECT status, COUNT(*) as count, COALESCE(SUM(total_days), 0) as total_days
+       FROM hrms_leave_requests
+       WHERE substr(start_date, 1, 4) = ? OR status = 'pending'
+       GROUP BY status`,
+      [String(currentYear)]
+    ),
+    queryGet(
+      `SELECT id, title FROM hrms_holidays WHERE date = ? LIMIT 1`,
+      [today]
+    ),
+    queryAll(`
+      SELECT a.project, COUNT(DISTINCT a.employee_id) as allocated_count
+      FROM site_project_allocations a
+      JOIN site_employees e ON e.employee_id = a.employee_id
+      WHERE a.status = 'active' AND e.status IN ('active', 'on_leave', 'on_notice')
+      GROUP BY a.project
+    `),
+    queryAll(`
+      SELECT project, COUNT(DISTINCT employee_id) as present_count
+      FROM site_attendance_records
+      WHERE date = ? AND status IN ('present', 'half_day')
+      GROUP BY project
+    `, [today]),
+    queryAll(`
+      SELECT COALESCE(NULLIF(department, ''), 'Site Operations') as department, COUNT(*) as total_count
+      FROM site_employees
+      WHERE status IN ('active', 'on_leave', 'on_notice')
+      GROUP BY COALESCE(NULLIF(department, ''), 'Site Operations')
+    `),
+    isHR
+      ? queryGet(`SELECT COUNT(*) as count FROM hrms_leave_requests WHERE status = 'pending'`)
+      : queryGet(
+          `SELECT COUNT(*) as count FROM hrms_leave_requests r JOIN site_employees e ON e.employee_id = r.employee_id WHERE r.status = 'pending' AND LOWER(e.reporting_manager) = LOWER(?)`,
+          [mgrEmail]
+        ),
+    isHR
+      ? queryGet(`SELECT COUNT(*) as count FROM site_attendance_regularisations WHERE status = 'pending'`)
+      : queryGet(
+          `SELECT COUNT(*) as count FROM site_attendance_regularisations r JOIN site_employees e ON e.employee_id = r.employee_id WHERE r.status = 'pending' AND LOWER(e.reporting_manager) = LOWER(?)`,
+          [mgrEmail]
+        ),
+    queryGet(`SELECT COUNT(*) as count FROM hrms_shift_requests WHERE status = 'pending'`),
+    isHR
+      ? queryGet(`SELECT COUNT(*) as count FROM hrms_comp_off_requests WHERE status = 'pending'`)
+      : queryGet(
+          `SELECT COUNT(*) as count FROM hrms_comp_off_requests c JOIN site_employees e ON e.employee_id = c.employee_id WHERE c.status = 'pending' AND LOWER(e.reporting_manager) = LOWER(?)`,
+          [mgrEmail]
+        ),
+    queryAll(
+      `SELECT * FROM hrms_holidays WHERE date >= ? ORDER BY date ASC LIMIT 5`,
+      [today]
+    ),
+    queryAll(`
+      SELECT * FROM hrms_announcements ORDER BY is_pinned DESC, created_at DESC LIMIT 3
+    `)
+  ]);
 
   let totalEmployees = 0;
   let activeEmployees = 0;
@@ -869,11 +948,6 @@ export async function getHrmsDashboardKPIs(params, session) {
   upcomingBirthdays.sort((a, b) => a.days_away - b.days_away || a.name.localeCompare(b.name));
 
   // Today's attendance counts (only counting distinct active employees)
-  const todayAtt = await queryAll(
-    `SELECT employee_id, status, punch_in_time, punch_out_time, is_flagged FROM site_attendance_records WHERE date = ?`,
-    [today]
-  );
-
   const presentEmpSet = new Set();
   const halfDayEmpSet = new Set();
   let missingPunchOutToday = 0;
@@ -893,22 +967,8 @@ export async function getHrmsDashboardKPIs(params, session) {
 
   const presentToday = presentEmpSet.size;
   const halfDayToday = halfDayEmpSet.size;
-
-  // Approved leave for today + Annual Leave summary
-  const onLeaveRow = await queryGet(
-    `SELECT COUNT(DISTINCT employee_id) as count FROM hrms_leave_requests 
-     WHERE status = 'approved' AND start_date <= ? AND end_date >= ?`,
-    [today, today]
-  );
   const onLeaveToday = onLeaveRow?.count || 0;
 
-  const leaveSummaryRows = await queryAll(
-    `SELECT status, COUNT(*) as count, COALESCE(SUM(total_days), 0) as total_days
-     FROM hrms_leave_requests
-     WHERE substr(start_date, 1, 4) = ? OR status = 'pending'
-     GROUP BY status`,
-    [String(currentYear)]
-  );
   const leaveStats = { pending: 0, approved: 0, rejected: 0, cancelled: 0, approvedDays: 0, pendingDays: 0 };
   leaveSummaryRows.forEach(row => {
     const st = String(row.status || '').toLowerCase();
@@ -918,34 +978,12 @@ export async function getHrmsDashboardKPIs(params, session) {
     else if (st === 'cancelled') { leaveStats.cancelled = row.count || 0; }
   });
 
-  // Check if today is a company holiday
-  const holidayToday = await queryGet(
-    `SELECT id, title FROM hrms_holidays WHERE date = ? LIMIT 1`,
-    [today]
-  );
-
   const absentToday = holidayToday
     ? 0
     : Math.max(0, activeEmployees - (presentToday + halfDayToday + onLeaveToday));
   const attendancePercentage = activeEmployees > 0
     ? Math.round(((presentToday + halfDayToday * 0.5) / activeEmployees) * 100)
     : 0;
-
-  // Site-wise deployment breakdown (FIXED: a.project instead of invalid p.project)
-  const siteAllocation = await queryAll(`
-    SELECT a.project, COUNT(DISTINCT a.employee_id) as allocated_count
-    FROM site_project_allocations a
-    JOIN site_employees e ON e.employee_id = a.employee_id
-    WHERE a.status = 'active' AND e.status IN ('active', 'on_leave', 'on_notice')
-    GROUP BY a.project
-  `);
-
-  const siteAttendance = await queryAll(`
-    SELECT project, COUNT(DISTINCT employee_id) as present_count
-    FROM site_attendance_records
-    WHERE date = ? AND status IN ('present', 'half_day')
-    GROUP BY project
-  `, [today]);
 
   const siteMap = {};
   siteAllocation.forEach(s => {
@@ -957,48 +995,6 @@ export async function getHrmsDashboardKPIs(params, session) {
   });
 
   const siteBreakdown = Object.values(siteMap);
-
-  // Department-wise breakdown (active workforce)
-  const deptBreakdown = await queryAll(`
-    SELECT COALESCE(NULLIF(department, ''), 'Site Operations') as department, COUNT(*) as total_count
-    FROM site_employees
-    WHERE status IN ('active', 'on_leave', 'on_notice')
-    GROUP BY COALESCE(NULLIF(department, ''), 'Site Operations')
-  `);
-
-  // Pending Approvals Counter (scoped to HR or reporting manager)
-  const isHR = isHRAuthorized(session.user);
-  const mgrEmail = session.user.email;
-  const pendingLeaves = isHR
-    ? await queryGet(`SELECT COUNT(*) as count FROM hrms_leave_requests WHERE status = 'pending'`)
-    : await queryGet(
-        `SELECT COUNT(*) as count FROM hrms_leave_requests r JOIN site_employees e ON e.employee_id = r.employee_id WHERE r.status = 'pending' AND LOWER(e.reporting_manager) = LOWER(?)`,
-        [mgrEmail]
-      );
-  const pendingRegs = isHR
-    ? await queryGet(`SELECT COUNT(*) as count FROM site_attendance_regularisations WHERE status = 'pending'`)
-    : await queryGet(
-        `SELECT COUNT(*) as count FROM site_attendance_regularisations r JOIN site_employees e ON e.employee_id = r.employee_id WHERE r.status = 'pending' AND LOWER(e.reporting_manager) = LOWER(?)`,
-        [mgrEmail]
-      );
-  const pendingShifts = await queryGet(`SELECT COUNT(*) as count FROM hrms_shift_requests WHERE status = 'pending'`);
-  const pendingCompOffs = isHR
-    ? await queryGet(`SELECT COUNT(*) as count FROM hrms_comp_off_requests WHERE status = 'pending'`)
-    : await queryGet(
-        `SELECT COUNT(*) as count FROM hrms_comp_off_requests c JOIN site_employees e ON e.employee_id = c.employee_id WHERE c.status = 'pending' AND LOWER(e.reporting_manager) = LOWER(?)`,
-        [mgrEmail]
-      );
-
-  // Upcoming Holidays
-  const upcomingHolidays = await queryAll(
-    `SELECT * FROM hrms_holidays WHERE date >= ? ORDER BY date ASC LIMIT 5`,
-    [today]
-  );
-
-  // Recent Announcements
-  const recentAnnouncements = await queryAll(`
-    SELECT * FROM hrms_announcements ORDER BY is_pinned DESC, created_at DESC LIMIT 3
-  `);
 
   const leavePend = pendingLeaves?.count || 0;
   const regPend = pendingRegs?.count || 0;
@@ -1157,12 +1153,12 @@ export async function getHrmsEmployee(params, session) {
 }
 
 async function ensureOnboardingChecklistForEmployee(employeeId) {
-  for (const t of DEFAULT_ONBOARDING_TASKS) {
-    await queryRun(`
+  await Promise.all(DEFAULT_ONBOARDING_TASKS.map(t =>
+    queryRun(`
       INSERT OR IGNORE INTO hrms_onboarding_tasks (employee_id, task_key, title, category, required_doc_type, is_mandatory, status)
       VALUES (?, ?, ?, ?, ?, ?, 'pending')
-    `, [employeeId, t.task_key, t.title, t.category, t.required_doc_type, t.is_mandatory]);
-  }
+    `, [employeeId, t.task_key, t.title, t.category, t.required_doc_type, t.is_mandatory])
+  ));
 }
 
 export async function saveHrmsEmployee(params, session) {
@@ -1180,8 +1176,9 @@ export async function saveHrmsEmployee(params, session) {
   const existing = await queryGet(
     `SELECT id, employee_id, email, user_email FROM site_employees
      WHERE employee_id = ? OR (? <> '' AND (LOWER(email) = LOWER(?) OR LOWER(user_email) = LOWER(?)))
+     ORDER BY CASE WHEN employee_id <> ? THEN 0 ELSE 1 END
      LIMIT 1`,
-    [empId, cleanEmail, cleanEmail, cleanEmail]
+    [empId, cleanEmail, cleanEmail, cleanEmail, empId]
   );
 
   if (existing && existing.employee_id !== empId) {
@@ -1313,22 +1310,51 @@ export async function saveHrmsEmployee(params, session) {
     // Seed default onboarding checklist items for new employee
     await ensureOnboardingChecklistForEmployee(empId);
 
-    // Optional PTS Portal user login provisioning (Option 2: HRMS Employee Creation with optional login)
-    if (data.create_login && cleanEmail) {
+    // Optional PTS Portal user login & invitation email (Option 2: HRMS Employee Creation)
+    var inviteEmailSent = false;
+    var inviteError = null;
+    if ((data.create_login || data.send_invite) && cleanEmail) {
+      const inviteToken = crypto.randomBytes(32).toString('hex');
+      const rolesArr = Array.isArray(data.login_roles) && data.login_roles.length
+        ? data.login_roles
+        : ['employee'];
       try {
         const tempPass = data.login_password && String(data.login_password).length >= 8
           ? String(data.login_password)
-          : 'ChangeMe123!';
-        const hash = bcrypt.hashSync(tempPass, bcrypt.genSaltSync(10));
-        const rolesArr = Array.isArray(data.login_roles) && data.login_roles.length
-          ? data.login_roles
-          : ['operations'];
-        await queryRun(
-          `INSERT OR IGNORE INTO users (email, name, roles, password_hash, active, department, designation, employee_id, mobile_number)
-           VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?)`,
-          [cleanEmail, empName, JSON.stringify(rolesArr), hash, data.department || 'Operations', data.designation || 'Staff', empId, data.phone || '']
-        );
+          : null;
+        const hash = tempPass ? bcrypt.hashSync(tempPass, bcrypt.genSaltSync(10)) : null;
+        const existingUser = await queryGet(`SELECT email FROM users WHERE LOWER(email) = ?`, [cleanEmail]);
+        if (existingUser) {
+          await queryRun(
+            `UPDATE users SET name = ?, invite_token = ?, department = ?, designation = ?, employee_id = ?, mobile_number = ?${hash ? ', password_hash = ?' : ''} WHERE LOWER(email) = ?`,
+            hash
+              ? [empName, inviteToken, data.department || 'Operations', data.designation || 'Staff', empId, data.phone || '', hash, cleanEmail]
+              : [empName, inviteToken, data.department || 'Operations', data.designation || 'Staff', empId, data.phone || '', cleanEmail]
+          );
+        } else {
+          await queryRun(
+            `INSERT INTO users (email, name, roles, invite_token, password_hash, active, department, designation, employee_id, mobile_number)
+             VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?)`,
+            [cleanEmail, empName, JSON.stringify(rolesArr), inviteToken, hash, data.department || 'Operations', data.designation || 'Staff', empId, data.phone || '']
+          );
+        }
       } catch (e) {}
+
+      if (data.send_invite !== false) {
+        try {
+          const baseUrl = (process.env.NEXT_PUBLIC_APP_URL || 'https://lwa-iota.vercel.app').replace(/\/$/, '');
+          await sendInviteEmail({
+            toEmail: cleanEmail,
+            toName: empName,
+            inviteUrl: `${baseUrl}/?invite=${inviteToken}`,
+            roles: rolesArr
+          });
+          inviteEmailSent = true;
+        } catch (emailErr) {
+          inviteError = emailErr.message;
+          console.error('HRMS employee invite email failed:', emailErr.message);
+        }
+      }
     }
 
     await recordAuditLog(session.user, 'CREATE_HRMS_EMPLOYEE', `Created new employee ${empId} (${empName})`);
@@ -1367,7 +1393,50 @@ export async function saveHrmsEmployee(params, session) {
     }
   }
 
-  return { success: true, employee_id: empId };
+  return {
+    success: true,
+    employee_id: empId,
+    inviteEmailSent: typeof inviteEmailSent !== 'undefined' ? inviteEmailSent : false,
+    inviteError: typeof inviteError !== 'undefined' ? inviteError : null
+  };
+}
+
+export async function deleteHrmsEmployee(params, session) {
+  requireHRAuthorized(session);
+  await initHrmsTables();
+  const { employee_id } = unwrap(params);
+  if (!employee_id) throw new Error('employee_id is required');
+
+  return withWriteTransaction(async () => {
+    const emp = await queryGet(`SELECT employee_id, name, email, user_email FROM site_employees WHERE employee_id = ?`, [employee_id]);
+    if (!emp) throw new Error('Employee not found');
+
+    const cleanupTables = [
+      'site_project_allocations',
+      'hrms_leave_balances',
+      'hrms_leave_requests',
+      'hrms_comp_off_requests',
+      'hrms_onboarding_tasks',
+      'hrms_documents',
+      'hrms_salary_structures',
+      'hrms_payslips',
+      'site_attendance_regularisations',
+      'site_attendance_records',
+      'hrms_notification_logs'
+    ];
+    for (const tbl of cleanupTables) {
+      await queryRun(`DELETE FROM ${tbl} WHERE employee_id = ?`, [employee_id]).catch(() => {});
+    }
+    await queryRun(`DELETE FROM site_employees WHERE employee_id = ?`, [employee_id]);
+
+    const emailToDeactivate = emp.user_email || emp.email;
+    if (emailToDeactivate) {
+      await queryRun(`UPDATE users SET active = 0 WHERE LOWER(email) = LOWER(?)`, [emailToDeactivate]).catch(() => {});
+    }
+
+    await recordAuditLog(session.user, 'DELETE_HRMS_EMPLOYEE', `Deleted employee ${employee_id} (${emp.name})`);
+    return { success: true, employee_id };
+  });
 }
 
 export async function updateEmployeeLifecycle(params, session) {
@@ -1443,6 +1512,10 @@ export async function updateEmployeeLifecycle(params, session) {
 export async function getLeaveTypes(params, session) {
   requireAuth(session);
   await initHrmsTables();
+  const filter = unwrap(params);
+  if (filter.includeInactive) {
+    return await queryAll(`SELECT * FROM hrms_leave_types ORDER BY id ASC`);
+  }
   return await queryAll(`SELECT * FROM hrms_leave_types WHERE is_active = 1 ORDER BY id ASC`);
 }
 
@@ -1451,21 +1524,51 @@ export async function saveLeaveType(params, session) {
   await initHrmsTables();
   const data = unwrap(params);
   if (!data.code || !data.name) throw new Error('Code and Name are required');
+  const code = String(data.code).trim().toUpperCase();
+  const quota = Number(data.default_quota_annual || 0);
+  const isPaid = data.is_paid ? 1 : 0;
+  const carryMax = Number(data.carry_forward_max || 0);
+  const reqDoc = data.requires_doc ? 1 : 0;
+  const isActive = data.is_active != null ? (data.is_active ? 1 : 0) : 1;
 
-  const existing = await queryGet(`SELECT id FROM hrms_leave_types WHERE code = ?`, [data.code]);
+  const existing = await queryGet(`SELECT id FROM hrms_leave_types WHERE code = ?`, [code]);
   if (existing) {
     await queryRun(`
       UPDATE hrms_leave_types SET 
         name = ?, default_quota_annual = ?, is_paid = ?, carry_forward_max = ?, requires_doc = ?, is_active = ?
       WHERE code = ?
-    `, [data.name, Number(data.default_quota_annual || 0), data.is_paid ? 1 : 0, Number(data.carry_forward_max || 0), data.requires_doc ? 1 : 0, data.is_active != null ? (data.is_active ? 1 : 0) : 1, data.code]);
+    `, [data.name.trim(), quota, isPaid, carryMax, reqDoc, isActive, code]);
   } else {
     await queryRun(`
       INSERT INTO hrms_leave_types (code, name, default_quota_annual, is_paid, carry_forward_max, requires_doc, is_active)
       VALUES (?, ?, ?, ?, ?, ?, ?)
-    `, [data.code.toUpperCase(), data.name, Number(data.default_quota_annual || 0), data.is_paid ? 1 : 0, Number(data.carry_forward_max || 0), data.requires_doc ? 1 : 0, 1]);
+    `, [code, data.name.trim(), quota, isPaid, carryMax, reqDoc, isActive]);
   }
-  return { success: true };
+
+  let appliedCount = 0;
+  if (isActive && (data.apply_to_employees || !existing)) {
+    const year = Number(data.year || new Date().getUTCFullYear());
+    const emps = (await queryAll(`SELECT employee_id FROM site_employees WHERE status IN ('active', 'on_leave', 'on_notice')`)) || [];
+    for (const emp of emps) {
+      await queryRun(
+        `INSERT OR IGNORE INTO hrms_leave_balances (employee_id, leave_type_code, year, total_allocated, balance)
+         VALUES (?, ?, ?, ?, ?)`,
+        [emp.employee_id, code, year, quota, quota]
+      );
+      if (data.sync_existing_quota) {
+        await queryRun(
+          `UPDATE hrms_leave_balances
+           SET total_allocated = ?, balance = MAX(0, ? - COALESCE(used, 0)), updated_at = CURRENT_TIMESTAMP
+           WHERE employee_id = ? AND leave_type_code = ? AND year = ?`,
+          [quota, quota, emp.employee_id, code, year]
+        );
+      }
+      appliedCount++;
+    }
+  }
+
+  await recordAuditLog(session.user, 'SAVE_LEAVE_TYPE', `Saved leave type ${code} (${data.name.trim()}, quota ${quota}d)${appliedCount ? `, applied to ${appliedCount} employees` : ''}`);
+  return { success: true, code, appliedCount };
 }
 
 async function syncEmployeeOnboardingStatus(employeeId) {
@@ -1524,11 +1627,13 @@ export async function getEmployeeLeaveBalances(params, session) {
 
   // Ensure all active leave types exist for this employee & year
   const leaveTypes = (await queryAll(`SELECT code, default_quota_annual FROM hrms_leave_types WHERE is_active = 1`)) || [];
-  for (const lt of leaveTypes) {
-    await queryRun(`
-      INSERT OR IGNORE INTO hrms_leave_balances (employee_id, leave_type_code, year, total_allocated, balance)
-      VALUES (?, ?, ?, ?, ?)
-    `, [employee_id, lt.code, targetYear, lt.default_quota_annual, lt.default_quota_annual]);
+  if (leaveTypes.length > 0) {
+    await Promise.all(leaveTypes.map(lt =>
+      queryRun(`
+        INSERT OR IGNORE INTO hrms_leave_balances (employee_id, leave_type_code, year, total_allocated, balance)
+        VALUES (?, ?, ?, ?, ?)
+      `, [employee_id, lt.code, targetYear, lt.default_quota_annual, lt.default_quota_annual])
+    ));
   }
 
   const balances = await queryAll(`
@@ -2088,7 +2193,7 @@ export async function getPendingApprovalsSummary(params, session) {
   `;
   const leaveArgs = [];
   if (!isHR) {
-    leaveQuery += ` AND LOWER(TRIM(COALESCE(e.reporting_manager, ''))) = LOWER(TRIM(?))`;
+    leaveQuery += ` AND COALESCE(r.current_level, 1) = 1 AND LOWER(TRIM(COALESCE(e.reporting_manager, ''))) = LOWER(TRIM(?))`;
     leaveArgs.push(mgrEmail);
   }
   leaveQuery += ` ORDER BY r.created_at ASC`;
@@ -2514,13 +2619,13 @@ async function calculatePayroll(params, session, captureLegacy = false) {
   empQuery += ` ORDER BY e.name ASC`;
   const employees = await queryAll(empQuery, empArgs);
 
-  // Generate date list between startDate and endDate
+  // Generate date list between startDate and endDate in UTC
   const dateList = [];
-  let dCur = new Date(startDate);
-  const dEnd = new Date(endDate);
+  let dCur = new Date(`${startDate}T00:00:00Z`);
+  const dEnd = new Date(`${endDate}T00:00:00Z`);
   while (dCur <= dEnd) {
     dateList.push(dCur.toISOString().split('T')[0]);
-    dCur.setDate(dCur.getDate() + 1);
+    dCur.setUTCDate(dCur.getUTCDate() + 1);
   }
   const calendarDays = dateList.length;
 
@@ -2546,15 +2651,15 @@ async function calculatePayroll(params, session, captureLegacy = false) {
 
   const leavesByEmpAndDate = {};
   approvedLeaves.forEach(lv => {
-    let lCur = new Date(lv.start_date);
-    const lEnd = new Date(lv.end_date);
+    let lCur = new Date(`${lv.start_date}T00:00:00Z`);
+    const lEnd = new Date(`${lv.end_date}T00:00:00Z`);
     while (lCur <= lEnd) {
       const ds = lCur.toISOString().split('T')[0];
       if (ds >= startDate && ds <= endDate) {
         if (!leavesByEmpAndDate[lv.employee_id]) leavesByEmpAndDate[lv.employee_id] = {};
         leavesByEmpAndDate[lv.employee_id][ds] = lv;
       }
-      lCur.setDate(lCur.getDate() + 1);
+      lCur.setUTCDate(lCur.getUTCDate() + 1);
     }
   });
 
@@ -2595,7 +2700,7 @@ async function calculatePayroll(params, session, captureLegacy = false) {
 
       eligibleDays++;
 
-      const dayOfWeek = new Date(dt).toLocaleDateString('en-US', { weekday: 'long' });
+      const dayOfWeek = new Date(`${dt}T00:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
       const isWeeklyOff = dayOfWeek.toLowerCase() === weeklyOffDayName.toLowerCase();
       const site = attByEmpAndDate[emp.employee_id]?.[dt]?.project || emp.primary_project || '';
       const holiday = holidayMap.get(dt)?.find(h => !h.location || h.location.toLowerCase() === 'all' ||
@@ -2630,7 +2735,7 @@ async function calculatePayroll(params, session, captureLegacy = false) {
           dailyMatrix[emp.employee_id][dt] = { code: 'P', status: 'Present', hours: att.total_hours };
         }
 
-        if (emp.shift_start && emp.shift_end && !lv?.is_half_day) {
+        if (emp.shift_start && emp.shift_end && !isWeeklyOff && !holiday && att.status !== 'on_leave' && !lv?.is_half_day) {
           const shiftStart = Date.parse(`${dt}T${emp.shift_start}+05:30`);
           let shiftEnd = Date.parse(`${dt}T${emp.shift_end}+05:30`);
           if (shiftEnd <= shiftStart) shiftEnd += 86400000;
@@ -3825,7 +3930,7 @@ async function settlePayslipFinancialsOnPublish(pid, slip) {
         `INSERT OR IGNORE INTO hrms_loan_repayments (loan_id, employee_id, month, year, payslip_id, amount) VALUES (?, ?, ?, ?, ?, ?)`,
         [loan.id, slip.employee_id, Number(slip.month), Number(slip.year), pid, take]
       );
-      if (ins?.changes > 0) {
+      if ((ins?.rowsAffected ?? ins?.changes ?? 0) > 0) {
         const nextRem = Math.max(0, Math.round((Number(loan.remaining_amount) - take) * 100) / 100);
         await queryRun(
           `UPDATE hrms_loans_advances SET paid_amount = paid_amount + ?, remaining_amount = ?, paid_installments = paid_installments + 1,
@@ -3937,29 +4042,27 @@ export async function getEmployeeSelfDashboard(params, session) {
   const currentMonth = Number(today.slice(5, 7)) || (new Date().getMonth() + 1);
   const monthPrefix = today.slice(0, 7);
 
-  const emp = await queryGet(
-    `SELECT e.*, s.name as shift_name, s.start_time as shift_start, s.end_time as shift_end,
-            s.grace_minutes as shift_grace, s.full_day_hours as shift_full_day_hours,
-            (SELECT a.project FROM site_project_allocations a WHERE a.employee_id = e.employee_id AND a.is_primary = 1 AND a.status = 'active' LIMIT 1) as primary_project
-     FROM site_employees e
-     LEFT JOIN hrms_shifts s ON s.id = e.shift_id
-     WHERE LOWER(e.email) = LOWER(?) OR LOWER(e.user_email) = LOWER(?)
-     LIMIT 1`,
-    [user.email, user.email]
-  );
-
-  // Upcoming Holidays
-  const upcomingHolidays = (await queryAll(
-    `SELECT id, title, date, type, location, description FROM hrms_holidays WHERE date >= ? ORDER BY date ASC LIMIT 5`,
-    [today]
-  )) || [];
-
-  // Team & Colleague Birthdays (next 30 days, non-sensitive display fields only)
-  const bdaySource = (await queryAll(
-    `SELECT employee_id, name, department, designation, date_of_birth
-     FROM site_employees
-     WHERE status IN ('active', 'on_leave', 'on_notice') AND date_of_birth IS NOT NULL AND date_of_birth <> ''`
-  )) || [];
+  const [emp, upcomingHolidays, bdaySource] = await Promise.all([
+    queryGet(
+      `SELECT e.*, s.name as shift_name, s.start_time as shift_start, s.end_time as shift_end,
+              s.grace_minutes as shift_grace, s.full_day_hours as shift_full_day_hours,
+              (SELECT a.project FROM site_project_allocations a WHERE a.employee_id = e.employee_id AND a.is_primary = 1 AND a.status = 'active' LIMIT 1) as primary_project
+       FROM site_employees e
+       LEFT JOIN hrms_shifts s ON s.id = e.shift_id
+       WHERE LOWER(e.email) = LOWER(?) OR LOWER(e.user_email) = LOWER(?)
+       LIMIT 1`,
+      [user.email, user.email]
+    ),
+    queryAll(
+      `SELECT id, title, date, type, location, description FROM hrms_holidays WHERE date >= ? ORDER BY date ASC LIMIT 5`,
+      [today]
+    ).then(r => r || []),
+    queryAll(
+      `SELECT employee_id, name, department, designation, date_of_birth
+       FROM site_employees
+       WHERE status IN ('active', 'on_leave', 'on_notice') AND date_of_birth IS NOT NULL AND date_of_birth <> ''`
+    ).then(r => r || [])
+  ]);
   const upcomingBirthdays = [];
   const todayMmDd = today.slice(5, 10);
   const [ty, tm, td] = today.split('-').map(Number);
@@ -3999,12 +4102,36 @@ export async function getEmployeeSelfDashboard(params, session) {
     };
   }
 
-  // Current month attendance metrics
-  const monthAtt = (await queryAll(
-    `SELECT date, status, total_hours, punch_in_time FROM site_attendance_records
-     WHERE employee_id = ? AND substr(date, 1, 7) = ?`,
-    [emp.employee_id, monthPrefix]
-  )) || [];
+  // Fetch remaining self-dashboard metrics concurrently while preserving exact queryGet/queryAll call order
+  await ensureOnboardingChecklistForEmployee(emp.employee_id);
+  const [monthAtt, latestPayslip, obTasks, leaveBalances] = await Promise.all([
+    queryAll(
+      `SELECT date, status, total_hours, punch_in_time FROM site_attendance_records
+       WHERE employee_id = ? AND substr(date, 1, 7) = ?`,
+      [emp.employee_id, monthPrefix]
+    ).then(r => r || []),
+    queryGet(
+      `SELECT p.*, e.name as employee_name, e.department, e.designation, e.joining_date,
+              e.bank_name, e.bank_account_no, e.bank_ifsc, e.pan_no, e.uan_no, e.email as employee_email
+       FROM hrms_payslips p
+       JOIN site_employees e ON e.employee_id = p.employee_id
+       WHERE p.employee_id = ? AND p.status = 'published'
+       ORDER BY p.year DESC, p.month DESC LIMIT 1`,
+      [emp.employee_id]
+    ),
+    queryAll(
+      `SELECT is_mandatory, status FROM hrms_onboarding_tasks WHERE employee_id = ?`,
+      [emp.employee_id]
+    ).then(r => r || []),
+    queryAll(
+      `SELECT b.*, t.name as leave_type_name FROM hrms_leave_balances b
+       LEFT JOIN hrms_leave_types t ON t.code = b.leave_type_code
+       WHERE b.employee_id = ? AND b.year = ?`,
+      [emp.employee_id, currentYear]
+    ).then(r => r || []),
+    expireCompOffCreditsForEmployee(emp.employee_id)
+  ]);
+
   let presentDays = 0;
   let halfDays = 0;
   let onLeaveDays = 0;
@@ -4016,36 +4143,10 @@ export async function getEmployeeSelfDashboard(params, session) {
     totalHours += Number(a.total_hours || 0);
   });
 
-  // Onboarding progress
-  await ensureOnboardingChecklistForEmployee(emp.employee_id);
-  const obTasks = (await queryAll(
-    `SELECT is_mandatory, status FROM hrms_onboarding_tasks WHERE employee_id = ?`,
-    [emp.employee_id]
-  )) || [];
   const obTotal = obTasks.length;
   const obCompleted = obTasks.filter(t => t.status === 'completed').length;
   const obMandatoryPending = obTasks.filter(t => Number(t.is_mandatory) === 1 && t.status !== 'completed').length;
 
-  // Latest published payslip
-  const latestPayslip = await queryGet(
-    `SELECT p.*, e.name as employee_name, e.department, e.designation, e.joining_date,
-            e.bank_name, e.bank_account_no, e.bank_ifsc, e.pan_no, e.uan_no, e.email as employee_email
-     FROM hrms_payslips p
-     JOIN site_employees e ON e.employee_id = p.employee_id
-     WHERE p.employee_id = ? AND p.status = 'published'
-     ORDER BY p.year DESC, p.month DESC LIMIT 1`,
-    [emp.employee_id]
-  );
-
-  // Leave balances + Comp-Off available
-  const leaveBalances = (await queryAll(
-    `SELECT b.*, t.name as leave_type_name FROM hrms_leave_balances b
-     LEFT JOIN hrms_leave_types t ON t.code = b.leave_type_code
-     WHERE b.employee_id = ? AND b.year = ?`,
-    [emp.employee_id, currentYear]
-  )) || [];
-
-  await expireCompOffCreditsForEmployee(emp.employee_id);
   const compRow = await queryGet(
     `SELECT COALESCE(SUM(credit_days - COALESCE(used_days, 0)), 0) as available
      FROM hrms_comp_off_requests

@@ -226,7 +226,7 @@ export default function HrmsStandaloneShell() {
     } catch {}
   };
 
-  // Load pending approvals count for sidebar badges
+  // Load pending approvals count for sidebar badges (receives pushed updates from active views to avoid duplicate RPCs)
   const loadPendingSummary = useCallback(async () => {
     try {
       const res = await callRpc('getPendingApprovalsSummary');
@@ -235,15 +235,28 @@ export default function HrmsStandaloneShell() {
   }, [callRpc]);
 
   useEffect(() => {
-    if (user) loadPendingSummary();
-  }, [user, hrTab, selfTab, loadPendingSummary]);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (!user) return;
+    let cancelled = false;
+    const onPushCount = (e) => {
+      cancelled = true;
+      if (typeof e?.detail === 'number') setPendingCounts({ totalPending: e.detail });
+    };
     const onRefresh = () => loadPendingSummary();
+    window.addEventListener('hrms:pending-count', onPushCount);
     window.addEventListener('hrms:approvals-updated', onRefresh);
-    return () => window.removeEventListener('hrms:approvals-updated', onRefresh);
-  }, [loadPendingSummary]);
+
+    // Fallback fetch if the active sub-tab doesn't push pending counts within 350ms
+    const timer = setTimeout(() => {
+      if (!cancelled) loadPendingSummary();
+    }, 350);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      window.removeEventListener('hrms:pending-count', onPushCount);
+      window.removeEventListener('hrms:approvals-updated', onRefresh);
+    };
+  }, [user, loadPendingSummary]);
 
   const handleCopyHrmsLink = async () => {
     try {
