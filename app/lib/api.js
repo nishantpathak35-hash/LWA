@@ -76,13 +76,27 @@ export {
   listEmployeeDocuments,
   uploadEmployeeDocument,
   verifyEmployeeDocument,
+  deleteEmployeeDocument,
   getHrmsAnnouncements,
   saveHrmsAnnouncement,
   deleteHrmsAnnouncement,
   getHrmsSettings,
   saveHrmsSettings,
   getMonthlyPayrollAttendance,
-  lockMonthlyAttendance
+  lockMonthlyAttendance,
+  getOnboardingChecklist,
+  updateOnboardingTask,
+  getCompOffSummary,
+  applyCompOffCredit,
+  listCompOffRequests,
+  reviewCompOffRequest,
+  runHrmsAutomatedReminders,
+  getHrmsNotificationLogs,
+  listSalaryStructures,
+  saveSalaryStructure,
+  generateMonthlyPayslips,
+  listPayslips,
+  updatePayslip
 } from './api/hrms.js';
 
 export {

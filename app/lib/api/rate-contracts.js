@@ -96,9 +96,13 @@ export async function saveRateContract(payload, session) {
     throw new Error('Valid From and Valid Until dates are required');
   }
 
+  const validDate = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
+    && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().startsWith(value);
+  if (!validDate(data.valid_from) || !validDate(data.valid_until) || data.valid_until < data.valid_from) {
+    throw new Error('Contract validity requires real dates and an end date on or after the start date');
+  }
   const now = new Date().toISOString();
   const contractId = data.id || crypto.randomUUID();
-  const contractNo = data.contract_no || `RC-${new Date().getFullYear()}-${Date.now().toString().slice(-4)}`;
   const title = data.title || `Rate Contract: ${data.vendor_name}`;
   const vendorName = data.vendor_name.trim();
   const vendorKey = data.vendor_key || vendorName.toLowerCase().replace(/\s+/g, '-');
@@ -114,12 +118,19 @@ export async function saveRateContract(payload, session) {
   const items = Array.isArray(data.items) ? data.items : [];
   let totalContractValue = 0;
   items.forEach(it => {
+    if (!it || [it.agreed_rate, it.min_qty, it.max_qty, it.tax_pct].some(value => value != null && (!Number.isFinite(Number(value)) || Number(value) < 0))
+        || (it.max_qty != null && it.max_qty !== '' && Number(it.max_qty) < Number(it.min_qty || 0)) || Number(it.tax_pct) > 100) {
+      throw new Error('Invalid contract rate, tax percentage or quantity range');
+    }
     const rate = Number(it.agreed_rate) || 0;
     const maxQty = Number(it.max_qty) || 0;
     if (maxQty > 0) totalContractValue += (rate * maxQty);
   });
 
   return withWriteTransaction(async () => {
+    const previous = data.id && await queryGet('SELECT contract_no FROM rate_contracts WHERE id = ?', [contractId]);
+    if (data.id && !previous) throw new Error('Rate contract not found');
+    const contractNo = data.contract_no || previous?.contract_no || `RC-${new Date().getFullYear()}-${contractId}`;
     if (data.id) {
       const updated = await queryRun(
         `UPDATE rate_contracts
@@ -171,7 +182,7 @@ export async function saveRateContract(payload, session) {
       await queryBatch(itemStatements);
     }
 
-    await logAudit('rate_contracts', contractId, data.id ? 'UPDATE_RATE_CONTRACT' : 'CREATE_RATE_CONTRACT', session?.email || 'admin', { contractNo, vendorName });
+    await logAudit(session.email, data.id ? 'Update Rate Contract' : 'Create Rate Contract', `${contractNo} (${contractId}) for ${vendorName}`, 'Procurement');
     return { success: true, id: contractId, contract_no: contractNo };
   });
 }
@@ -188,7 +199,7 @@ export async function approveRateContract(id, session) {
       [session.email, contractId, session.email, session.email]
     );
     if (!result.rowsAffected) throw new Error('A draft from a different editor is required');
-    await logAudit('rate_contracts', contractId, 'APPROVE_RATE_CONTRACT', session.email, {});
+    await logAudit(session.email, 'Approve Rate Contract', String(contractId), 'Procurement');
     return { success: true };
   });
 }

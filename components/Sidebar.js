@@ -62,7 +62,7 @@ export default function Sidebar({ mobileOpen, setMobileOpen, collapsed = false, 
     { id: 'projects', label: 'Projects', icon: FolderKanban, feature: 'projects' },
     { id: 'vendors', label: 'Vendors', icon: Users, feature: 'vendors' },
     { id: 'pos', label: 'Purchase Orders', icon: ScrollText, feature: 'purchase_orders' },
-    { id: 'hrms', label: 'HRMS Portal', icon: HardHat, roles: ['admin', 'director', 'operations', 'hr', 'pm', 'site_supervisor', 'manager'] },
+    { id: 'hrms', label: 'HRMS Portal', icon: HardHat, roles: ['admin', 'director', 'operations', 'hr', 'hr_admin', 'finance', 'accountant', 'pm', 'site_supervisor', 'manager'] },
     { id: 'my_attendance', label: 'My Attendance', icon: UserCheck },
     { id: 'invoices', label: 'Invoices', icon: Receipt, feature: 'payments' },
     { 

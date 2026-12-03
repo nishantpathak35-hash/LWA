@@ -173,6 +173,8 @@ describe('HRMS Module & Payroll Attendance Engine Unit Tests', () => {
         .mockResolvedValueOnce(null) // existing att day 1
         .mockResolvedValueOnce(null); // existing att day 2
 
+      vi.mocked(db.queryAll).mockResolvedValueOnce([]); // holidays
+
       const reviewRes = await reviewLeaveRequest({
         request_id: 42,
         action: 'approve',

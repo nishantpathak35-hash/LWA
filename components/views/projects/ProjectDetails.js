@@ -9,6 +9,7 @@ import {
   Layers, Search, AlertTriangle, Edit2, ShieldAlert, Sparkles, MapPin, Receipt,
   HardHat, Users, Camera, ShieldCheck, FileSpreadsheet
 } from 'lucide-react';
+import { hasSiteManagementRole } from '../../../app/lib/siteRoles';
 import { useAppState } from '../../StateProvider';
 import { toast } from '../../ui/Toast';
 import SortableHeader from '../../ui/SortableHeader';
@@ -18,7 +19,8 @@ import ProjectBOQModule from './ProjectBOQModule';
 import ProjectSchedule from './ProjectSchedule';
 
 export default function ProjectDetails({ selectedProject, projectPOs, onBack, onUpdateProject }) {
-  const { call, payments = [] } = useAppState();
+  const { call, payments = [], user } = useAppState();
+  const canViewWorkforce = hasSiteManagementRole(user?.roles);
   const [activeTab, setActiveTab] = useState('pos'); // 'pos' | 'payments' | 'site'
   const [poSearch, setPoSearch] = useState('');
   
@@ -68,7 +70,7 @@ export default function ProjectDetails({ selectedProject, projectPOs, onBack, on
 
   // Load project workforce summary
   const loadWorkforce = useCallback(async () => {
-    if (!selectedProject?.project) return;
+    if (!selectedProject?.project || !canViewWorkforce) return;
     setWorkforceLoading(true);
     try {
       const summary = await call('getProjectWorkforceSummary', selectedProject.project);
@@ -83,10 +85,7 @@ export default function ProjectDetails({ selectedProject, projectPOs, onBack, on
             is_mandatory: summary.geofence.is_mandatory ?? 1
           });
         } else {
-          setGeofenceForm(prev => ({
-            ...prev,
-            site_address: selectedProject.site_address || ''
-          }));
+          setGeofenceForm({ site_address: selectedProject.site_address || '', latitude: '', longitude: '', radius_meters: 200, is_mandatory: 1 });
         }
       }
     } catch (err) {
@@ -94,7 +93,7 @@ export default function ProjectDetails({ selectedProject, projectPOs, onBack, on
     } finally {
       setWorkforceLoading(false);
     }
-  }, [call, selectedProject]);
+  }, [call, selectedProject, canViewWorkforce]);
 
   useEffect(() => {
     if (selectedProject?.project) {
@@ -591,7 +590,7 @@ export default function ProjectDetails({ selectedProject, projectPOs, onBack, on
         >
           <MapPin className="w-3.5 h-3.5" /> Site & Contract Information
         </button>
-        <button
+        {canViewWorkforce && <button
           onClick={() => setActiveTab('workforce')}
           className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
             activeTab === 'workforce' 
@@ -600,7 +599,7 @@ export default function ProjectDetails({ selectedProject, projectPOs, onBack, on
           }`}
         >
           <HardHat className="w-3.5 h-3.5" /> Site Workforce ({workforceSummary?.totalAllocated ?? 0})
-        </button>
+        </button>}
       </div>
 
       {/* ── Tab 1: Purchase Orders Ledger ── */}
@@ -916,7 +915,7 @@ export default function ProjectDetails({ selectedProject, projectPOs, onBack, on
       )}
 
       {/* ── Tab 4: Site Workforce & Attendance ── */}
-      {activeTab === 'workforce' && (
+      {canViewWorkforce && activeTab === 'workforce' && (
         <div className="space-y-6">
           {/* Workforce Summary KPIs */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">

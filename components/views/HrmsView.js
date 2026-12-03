@@ -12,14 +12,16 @@ import {
   FileSpreadsheet, ShieldCheck, Download, Plus, Search, Filter, Lock, Unlock,
   RefreshCw, Briefcase, ChevronRight, Eye, Edit3, Trash2, Check, Send,
   FileText, Bell, Award, UserPlus, UserMinus, Settings, TrendingUp, MapPin,
-  Camera, AlertCircle, Sparkles, Building2, ExternalLink
+  Camera, AlertCircle, Sparkles, Building2, ExternalLink, IndianRupee, Cake, Mail, ClipboardCheck
 } from 'lucide-react';
 import { cn } from '../../app/lib/utils';
 import { exportToCSV, exportToMultiSheetExcel, sortData } from '../../app/lib/exportUtils';
 import SortableHeader from '../ui/SortableHeader';
 import { isSuperAdmin } from '../../app/lib/config';
+import { HrmsDocumentsSection, HrmsOnboardingChecklistSection } from './hrms/HrmsDocumentsOnboarding';
+import { HrmsCompOffSection, HrmsSalaryPayslipsSection } from './hrms/HrmsCompOffSalary';
 
-// 15 Submodules
+// Submodules
 const SUBMODULES = [
   { id: 'dashboard', label: 'HR Dashboard', icon: TrendingUp },
   { id: 'directory', label: 'Employee Directory', icon: Users },
@@ -27,19 +29,21 @@ const SUBMODULES = [
   { id: 'attendance', label: 'Attendance Management', icon: Clock },
   { id: 'live_tracking', label: 'Live Attendance & Tracking', icon: MapPin },
   { id: 'leave', label: 'Leave Management', icon: Calendar },
+  { id: 'comp_off', label: 'Compensatory Off', icon: Calendar },
   { id: 'shifts', label: 'Shifts & Hours', icon: Briefcase },
-  { id: 'holidays', label: 'Holidays & Offs', icon: Award },
+  { id: 'holidays', label: 'Holiday Calendar', icon: Award },
   { id: 'approvals', label: 'Approvals Center', icon: CheckCircle2, badgeKey: 'approvals' },
   { id: 'documents', label: 'Employee Documents', icon: FileText },
   { id: 'policies', label: 'Policies & Announcements', icon: Bell },
-  { id: 'onboarding_exit', label: 'Onboarding & Exit', icon: UserPlus },
+  { id: 'onboarding_exit', label: 'Onboarding & Exit', icon: ClipboardCheck },
+  { id: 'salary_payslips', label: 'Salary & Payslips', icon: IndianRupee, payrollOnly: true },
   { id: 'analytics', label: 'Reports & Analytics', icon: Sparkles },
-  { id: 'payroll_export', label: 'Payroll Attendance Export', icon: FileSpreadsheet },
+  { id: 'payroll_export', label: 'Payroll Attendance Export', icon: FileSpreadsheet, payrollOnly: true },
   { id: 'settings', label: 'HRMS Settings', icon: Settings }
 ];
 
 export default function HrmsView({ initialTab = 'dashboard' }) {
-  const { user, projects: rawProjects, callRpc } = useAppState();
+  const { user, projects: rawProjects, companySettings, callRpc } = useAppState();
 
   const isHR = useMemo(() => {
     if (!user) return false;
@@ -47,6 +51,12 @@ export default function HrmsView({ initialTab = 'dashboard' }) {
     const roles = user.roles || [];
     return roles.some(r => ['admin', 'director', 'hr', 'hr_admin', 'operations'].includes(r));
   }, [user]);
+
+  const canAccessPayroll = useMemo(() => {
+    if (isHR) return true;
+    const roles = user?.roles || [];
+    return roles.some(r => ['finance', 'accountant'].includes(r));
+  }, [isHR, user]);
 
   const [activeTab, setActiveTab] = useState(initialTab);
   const [loading, setLoading] = useState(true);
@@ -93,9 +103,11 @@ export default function HrmsView({ initialTab = 'dashboard' }) {
   const [leaveTypes, setLeaveTypes] = useState([]);
   const [shifts, setShifts] = useState([]);
   const [holidays, setHolidays] = useState([]);
-  const [approvalsSummary, setApprovalsSummary] = useState({ leaves: [], regularisations: [], totalPending: 0 });
+  const [approvalsSummary, setApprovalsSummary] = useState({ leaves: [], regularisations: [], compOffs: [], totalPending: 0 });
   const [announcements, setAnnouncements] = useState([]);
   const [hrmsSettings, setHrmsSettings] = useState({});
+  const [notificationLogs, setNotificationLogs] = useState([]);
+  const [runningReminders, setRunningReminders] = useState(false);
   const [payrollData, setPayrollData] = useState(null);
 
   // Filters
@@ -103,6 +115,10 @@ export default function HrmsView({ initialTab = 'dashboard' }) {
   const [deptFilter, setDeptFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [projectFilter, setProjectFilter] = useState('all');
+  const [leaveStatusFilter, setLeaveStatusFilter] = useState('all');
+  const [holidayYear, setHolidayYear] = useState(new Date().getFullYear());
+  const [holidayCategoryFilter, setHolidayCategoryFilter] = useState('all');
+  const [holidayViewMode, setHolidayViewMode] = useState('table'); // 'table' | 'calendar'
   const [attendanceDate, setAttendanceDate] = useState(new Date().toISOString().split('T')[0]);
   const [payrollMonth, setPayrollMonth] = useState(new Date().getMonth() + 1);
   const [payrollYear, setPayrollYear] = useState(new Date().getFullYear());
@@ -118,6 +134,7 @@ export default function HrmsView({ initialTab = 'dashboard' }) {
     department: 'Site Operations',
     phone: '',
     email: '',
+    date_of_birth: '',
     reporting_manager: '',
     status: 'active',
     primary_project: '',
@@ -132,9 +149,12 @@ export default function HrmsView({ initialTab = 'dashboard' }) {
     bank_ifsc: '',
     pan_no: '',
     aadhaar_no: '',
+    uan_no: '',
     shift_id: 1,
     weekly_off: 'Sunday',
-    notice_period_days: 30
+    notice_period_days: 30,
+    create_login: false,
+    login_password: 'ChangeMe123!'
   });
 
   const [leaveReviewModalOpen, setLeaveReviewModalOpen] = useState(false);
@@ -259,19 +279,19 @@ export default function HrmsView({ initialTab = 'dashboard' }) {
     try {
       const [sList, hList] = await Promise.all([
         callRpc('getHrmsShifts'),
-        callRpc('getHrmsHolidays', { year: payrollYear })
+        callRpc('getHrmsHolidays', { year: holidayYear, category: holidayCategoryFilter })
       ]);
       if (Array.isArray(sList)) setShifts(sList);
       if (Array.isArray(hList)) setHolidays(hList);
     } catch (err) {
       console.error('Failed to load shifts/holidays:', err);
     }
-  }, [callRpc, payrollYear]);
+  }, [callRpc, holidayYear, holidayCategoryFilter]);
 
   const loadApprovals = useCallback(async () => {
     try {
       const res = await callRpc('getPendingApprovalsSummary');
-      if (res) setApprovalsSummary(res);
+      if (res) setApprovalsSummary({ compOffs: [], leaves: [], regularisations: [], ...res });
     } catch (err) {
       console.error('Failed to load approvals:', err);
     }
@@ -279,16 +299,18 @@ export default function HrmsView({ initialTab = 'dashboard' }) {
 
   const loadAnnouncementsAndSettings = useCallback(async () => {
     try {
-      const [ann, setts] = await Promise.all([
+      const [ann, setts, logs] = await Promise.all([
         callRpc('getHrmsAnnouncements'),
-        callRpc('getHrmsSettings')
+        callRpc('getHrmsSettings'),
+        isHR ? callRpc('getHrmsNotificationLogs', { limit: 30 }).catch(() => []) : Promise.resolve([])
       ]);
       if (Array.isArray(ann)) setAnnouncements(ann);
       if (setts) setHrmsSettings(setts);
+      if (Array.isArray(logs)) setNotificationLogs(logs);
     } catch (err) {
       console.error('Failed to load announcements/settings:', err);
     }
-  }, [callRpc]);
+  }, [callRpc, isHR]);
 
   const loadPayrollExport = useCallback(async () => {
     try {
@@ -339,6 +361,7 @@ export default function HrmsView({ initialTab = 'dashboard' }) {
       department: 'Site Operations',
       phone: '',
       email: '',
+      date_of_birth: '',
       reporting_manager: user?.email || '',
       status: 'active',
       primary_project: projectList[0] || '',
@@ -353,9 +376,12 @@ export default function HrmsView({ initialTab = 'dashboard' }) {
       bank_ifsc: '',
       pan_no: '',
       aadhaar_no: '',
+      uan_no: '',
       shift_id: shifts[0]?.id || 1,
       weekly_off: 'Sunday',
-      notice_period_days: 30
+      notice_period_days: 30,
+      create_login: false,
+      login_password: 'ChangeMe123!'
     });
     setEmployeeModalOpen(true);
   };
@@ -369,11 +395,12 @@ export default function HrmsView({ initialTab = 'dashboard' }) {
       department: emp.department || 'Operations',
       phone: emp.phone || '',
       email: emp.email || '',
+      date_of_birth: emp.date_of_birth || '',
       reporting_manager: emp.reporting_manager || '',
       status: emp.status || 'active',
       primary_project: emp.primary_project || '',
       joining_date: emp.joining_date || '',
-      probation_months: emp.probation_months || 3,
+      probation_months: emp.probation_months ?? 3,
       employment_type: emp.employment_type || 'full_time',
       blood_group: emp.blood_group || '',
       emergency_contact_name: emp.emergency_contact_name || '',
@@ -383,9 +410,12 @@ export default function HrmsView({ initialTab = 'dashboard' }) {
       bank_ifsc: emp.bank_ifsc || '',
       pan_no: emp.pan_no || '',
       aadhaar_no: emp.aadhaar_no || '',
+      uan_no: emp.uan_no || '',
       shift_id: emp.shift_id || 1,
       weekly_off: emp.weekly_off || 'Sunday',
-      notice_period_days: emp.notice_period_days || 30
+      notice_period_days: emp.notice_period_days || 30,
+      create_login: false,
+      login_password: ''
     });
     setEmployeeModalOpen(true);
   };
@@ -668,7 +698,7 @@ export default function HrmsView({ initialTab = 'dashboard' }) {
 
       {/* Submodule Navigation Tabs */}
       <div className="border-b border-border bg-muted/30 px-6 py-2 overflow-x-auto scrollbar-none flex items-center gap-1.5">
-        {SUBMODULES.map(tab => {
+        {SUBMODULES.filter(t => !t.payrollOnly || canAccessPayroll).map(tab => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
           const badgeCount = tab.badgeKey === 'approvals' ? approvalsSummary.totalPending : 0;
@@ -710,8 +740,8 @@ export default function HrmsView({ initialTab = 'dashboard' }) {
                 <CardContent className="p-4">
                   <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Total Workforce</span>
                   <div className="text-2xl font-bold mt-1 text-foreground">{dashboardData?.workforce?.total ?? 0}</div>
-                  <span className="text-[11px] text-emerald-500 font-medium">
-                    {dashboardData?.workforce?.active ?? 0} Active
+                  <span className="text-[10px] text-emerald-500 font-medium block">
+                    {dashboardData?.workforce?.active ?? 0} Active · {(dashboardData?.workforce?.inactive ?? 0) + (dashboardData?.workforce?.terminated ?? 0)} Inactive/Exit
                   </span>
                 </CardContent>
               </Card>
@@ -730,15 +760,19 @@ export default function HrmsView({ initialTab = 'dashboard' }) {
                 <CardContent className="p-4">
                   <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Absent Today</span>
                   <div className="text-2xl font-bold mt-1 text-rose-500">{dashboardData?.workforce?.absentToday ?? 0}</div>
-                  <span className="text-[11px] text-muted-foreground">Unscheduled</span>
+                  <span className="text-[11px] text-muted-foreground">
+                    {dashboardData?.holidayToday ? `Holiday: ${dashboardData.holidayToday.title}` : 'Unscheduled'}
+                  </span>
                 </CardContent>
               </Card>
 
               <Card className="bg-card border-border shadow-xs">
                 <CardContent className="p-4">
-                  <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">On Leave</span>
+                  <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">On Leave Today</span>
                   <div className="text-2xl font-bold mt-1 text-amber-500">{dashboardData?.workforce?.onLeaveToday ?? 0}</div>
-                  <span className="text-[11px] text-muted-foreground">Approved Leaves</span>
+                  <span className="text-[10px] text-muted-foreground block">
+                    YTD: {dashboardData?.leaveStats?.approved ?? 0} Approved · {dashboardData?.leaveStats?.pending ?? 0} Pending
+                  </span>
                 </CardContent>
               </Card>
 
@@ -754,17 +788,113 @@ export default function HrmsView({ initialTab = 'dashboard' }) {
                 <CardContent className="p-4">
                   <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Missing Punch-out</span>
                   <div className="text-2xl font-bold mt-1 text-amber-400">{dashboardData?.workforce?.missingPunchOutToday ?? 0}</div>
-                  <span className="text-[11px] text-muted-foreground">Active on site</span>
+                  <span className="text-[11px] text-muted-foreground">Open shifts today</span>
+                </CardContent>
+              </Card>
+
+              <Card className="bg-card border-border shadow-xs cursor-pointer hover:border-primary/40" onClick={() => setActiveTab('approvals')}>
+                <CardContent className="p-4">
+                  <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Pending Approvals</span>
+                  <div className="text-2xl font-bold mt-1 text-purple-400">{dashboardData?.pendingApprovals?.total ?? 0}</div>
+                  <span className="text-[10px] text-muted-foreground block">
+                    {dashboardData?.pendingApprovals?.leave ?? 0} Lv · {dashboardData?.pendingApprovals?.compOff ?? 0} CO · {dashboardData?.pendingApprovals?.regularisation ?? 0} Reg
+                  </span>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Workforce Classification & Leave Stats Summary */}
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-3 text-xs">
+              <div className="p-3 rounded-lg border border-border bg-card flex items-center justify-between">
+                <span className="text-muted-foreground">Strictly Active</span>
+                <span className="font-bold text-emerald-500">{dashboardData?.workforce?.strictlyActive ?? 0}</span>
+              </div>
+              <div className="p-3 rounded-lg border border-border bg-card flex items-center justify-between">
+                <span className="text-muted-foreground">On Notice</span>
+                <span className="font-bold text-purple-500">{dashboardData?.workforce?.onNotice ?? 0}</span>
+              </div>
+              <div className="p-3 rounded-lg border border-border bg-card flex items-center justify-between">
+                <span className="text-muted-foreground">Inactive / Relieved</span>
+                <span className="font-bold text-slate-500">{dashboardData?.workforce?.inactive ?? 0}</span>
+              </div>
+              <div className="p-3 rounded-lg border border-border bg-card flex items-center justify-between">
+                <span className="text-muted-foreground">Terminated</span>
+                <span className="font-bold text-rose-500">{dashboardData?.workforce?.terminated ?? 0}</span>
+              </div>
+              <div className="p-3 rounded-lg border border-border bg-card flex items-center justify-between cursor-pointer" onClick={() => setActiveTab('onboarding_exit')}>
+                <span className="text-muted-foreground">Onboarding Pending</span>
+                <span className="font-bold text-amber-500">{dashboardData?.workforce?.onboardingPending ?? 0}</span>
+              </div>
+            </div>
+
+            {/* Birthdays & Upcoming Holidays Row */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <Card className="bg-card border-border shadow-xs">
+                <CardHeader className="p-4 border-b border-border flex flex-row items-center justify-between">
+                  <CardTitle className="text-xs font-bold flex items-center gap-2">
+                    <Cake className="w-4 h-4 text-pink-500" />
+                    Upcoming Employee Birthdays (Next 30 Days)
+                  </CardTitle>
+                  <Badge variant="outline" className="text-[10px]">
+                    {dashboardData?.upcomingBirthdays?.length ?? 0} Upcoming
+                  </Badge>
+                </CardHeader>
+                <CardContent className="p-4">
+                  {(!dashboardData?.upcomingBirthdays || dashboardData.upcomingBirthdays.length === 0) ? (
+                    <p className="text-xs text-muted-foreground text-center py-3">
+                      No upcoming birthdays in the next 30 days (add Date of Birth in Employee Directory).
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {dashboardData.upcomingBirthdays.map(b => (
+                        <div key={b.employee_id} className="flex items-center justify-between p-2.5 rounded-lg bg-muted/30 border border-border text-xs">
+                          <div>
+                            <div className="font-bold text-foreground">{b.name}</div>
+                            <div className="text-[11px] text-muted-foreground">{b.department} · {b.designation}</div>
+                          </div>
+                          <div className="text-right">
+                            <Badge variant="outline" className={cn(
+                              'text-[10px] font-bold',
+                              b.is_today ? 'text-pink-500 border-pink-500/40 bg-pink-500/10' : 'text-foreground'
+                            )}>
+                              {b.is_today ? 'Today!' : `In ${b.days_away}d (${b.date_of_birth})`}
+                            </Badge>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </CardContent>
               </Card>
 
               <Card className="bg-card border-border shadow-xs">
+                <CardHeader className="p-4 border-b border-border flex flex-row items-center justify-between">
+                  <CardTitle className="text-xs font-bold flex items-center gap-2">
+                    <Award className="w-4 h-4 text-amber-500" />
+                    Upcoming Company Holidays
+                  </CardTitle>
+                  <Button variant="ghost" size="sm" onClick={() => setActiveTab('holidays')} className="text-xs h-7">
+                    Full Calendar &rarr;
+                  </Button>
+                </CardHeader>
                 <CardContent className="p-4">
-                  <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Pending Approvals</span>
-                  <div className="text-2xl font-bold mt-1 text-purple-400">{dashboardData?.pendingApprovals?.total ?? 0}</div>
-                  <span className="text-[11px] text-muted-foreground">
-                    {dashboardData?.pendingApprovals?.leave ?? 0} Leaves
-                  </span>
+                  {(!dashboardData?.upcomingHolidays || dashboardData.upcomingHolidays.length === 0) ? (
+                    <p className="text-xs text-muted-foreground text-center py-3">
+                      No remaining holidays scheduled this year.
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {dashboardData.upcomingHolidays.map(h => (
+                        <div key={h.id} className="flex items-center justify-between p-2.5 rounded-lg bg-muted/30 border border-border text-xs">
+                          <div>
+                            <div className="font-bold text-foreground">{h.title}</div>
+                            <div className="text-[11px] text-muted-foreground capitalize">{h.type} · {h.location || 'All'}</div>
+                          </div>
+                          <span className="font-mono font-semibold text-primary">{h.date}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             </div>
@@ -914,12 +1044,13 @@ export default function HrmsView({ initialTab = 'dashboard' }) {
                   {departmentsList.map(d => <option key={d} value={d}>{d}</option>)}
                 </Select>
 
-                <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="h-9 text-xs w-32">
+                <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="h-9 text-xs w-36">
                   <option value="all">All Statuses</option>
                   <option value="active">Active</option>
                   <option value="on_leave">On Leave</option>
                   <option value="on_notice">On Notice</option>
-                  <option value="inactive">Inactive</option>
+                  <option value="inactive">Inactive / Relieved</option>
+                  <option value="terminated">Terminated</option>
                 </Select>
 
                 <Select value={projectFilter} onChange={(e) => setProjectFilter(e.target.value)} className="h-9 text-xs w-36">
@@ -1275,15 +1406,44 @@ export default function HrmsView({ initialTab = 'dashboard' }) {
         {/* ───────────────────────────────────────────────────────── */}
         {activeTab === 'leave' && (
           <div className="space-y-6">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="text-sm font-bold text-foreground">Leave Requests & Allocations</h3>
-                <p className="text-xs text-muted-foreground">Manage employee leave applications, quota balances and approval reviews</p>
+                <p className="text-xs text-muted-foreground">Manage employee leave applications, working-day calculations (excluding holidays/weekly-offs), and approvals</p>
               </div>
-              <Button size="sm" onClick={() => setApplyLeaveModalOpen(true)} className="gap-1.5 text-xs shadow-xs">
-                <Plus className="w-4 h-4" />
-                Apply Leave
-              </Button>
+              <div className="flex items-center gap-2">
+                <Select value={leaveStatusFilter} onChange={(e) => setLeaveStatusFilter(e.target.value)} className="h-8 text-xs w-36">
+                  <option value="all">All Statuses</option>
+                  <option value="pending">Pending ({leaveRequests.filter(r => r.status === 'pending').length})</option>
+                  <option value="approved">Approved ({leaveRequests.filter(r => r.status === 'approved').length})</option>
+                  <option value="rejected">Rejected ({leaveRequests.filter(r => r.status === 'rejected').length})</option>
+                  <option value="cancelled">Cancelled</option>
+                </Select>
+                <Button size="sm" onClick={() => setApplyLeaveModalOpen(true)} className="gap-1.5 text-xs shadow-xs">
+                  <Plus className="w-4 h-4" />
+                  Apply Leave
+                </Button>
+              </div>
+            </div>
+
+            {/* Summary Strip */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+              <div className="p-3 rounded-lg border border-border bg-card flex items-center justify-between">
+                <span className="text-muted-foreground">Pending Approval</span>
+                <span className="font-bold text-amber-500">{leaveRequests.filter(r => r.status === 'pending').length}</span>
+              </div>
+              <div className="p-3 rounded-lg border border-border bg-card flex items-center justify-between">
+                <span className="text-muted-foreground">Approved</span>
+                <span className="font-bold text-emerald-500">{leaveRequests.filter(r => r.status === 'approved').length}</span>
+              </div>
+              <div className="p-3 rounded-lg border border-border bg-card flex items-center justify-between">
+                <span className="text-muted-foreground">Rejected</span>
+                <span className="font-bold text-rose-500">{leaveRequests.filter(r => r.status === 'rejected').length}</span>
+              </div>
+              <div className="p-3 rounded-lg border border-border bg-card flex items-center justify-between">
+                <span className="text-muted-foreground">Total Applications</span>
+                <span className="font-bold text-foreground">{leaveRequests.length}</span>
+              </div>
             </div>
 
             {/* Leave Requests Table */}
@@ -1295,64 +1455,78 @@ export default function HrmsView({ initialTab = 'dashboard' }) {
                       <TableHead className="text-xs">Employee</TableHead>
                       <TableHead className="text-xs">Leave Type</TableHead>
                       <TableHead className="text-xs">Date Range</TableHead>
-                      <TableHead className="text-xs">Days</TableHead>
+                      <TableHead className="text-xs">Working Days</TableHead>
+                      <TableHead className="text-xs">Applied On</TableHead>
                       <TableHead className="text-xs">Reason</TableHead>
                       <TableHead className="text-xs">Status</TableHead>
                       <TableHead className="text-xs text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {leaveRequests.length === 0 ? (
+                    {leaveRequests.filter(r => leaveStatusFilter === 'all' || r.status === leaveStatusFilter).length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={7} className="text-center py-10 text-xs text-muted-foreground">
-                          No leave requests recorded.
+                        <TableCell colSpan={8} className="text-center py-10 text-xs text-muted-foreground">
+                          No leave requests match the selected filter.
                         </TableCell>
                       </TableRow>
                     ) : (
-                      leaveRequests.map(req => (
-                        <TableRow key={req.id}>
-                          <TableCell>
-                            <div className="text-xs font-bold text-foreground">{req.employee_name}</div>
-                            <div className="text-[11px] text-muted-foreground font-mono">{req.employee_id}</div>
-                          </TableCell>
-                          <TableCell>
-                            <Badge variant="outline" className="text-[10px] font-semibold">
-                              {req.leave_type_name || req.leave_type_code}
-                            </Badge>
-                          </TableCell>
-                          <TableCell className="text-xs text-foreground">
-                            {req.start_date} to {req.end_date}
-                          </TableCell>
-                          <TableCell className="text-xs font-semibold text-foreground">
-                            {req.total_days} {req.total_days === 1 ? 'day' : 'days'}
-                          </TableCell>
-                          <TableCell className="text-xs text-muted-foreground max-w-xs truncate" title={req.reason}>
-                            {req.reason}
-                          </TableCell>
-                          <TableCell>
-                            <Badge variant="outline" className={cn(
-                              'text-[10px] font-bold capitalize',
-                              req.status === 'approved' ? 'text-emerald-500 border-emerald-500/30' :
-                              req.status === 'pending' ? 'text-amber-500 border-amber-500/30' : 'text-rose-500 border-rose-500/30'
-                            )}>
-                              {req.status}
-                            </Badge>
-                          </TableCell>
-                          <TableCell className="text-right">
-                            {isHR && req.status === 'pending' && (
-                              <Button variant="outline" size="sm" onClick={() => handleOpenReviewLeave(req)} className="text-xs h-7">
-                                Review
-                              </Button>
-                            )}
-                          </TableCell>
-                        </TableRow>
-                      ))
+                      leaveRequests.filter(r => leaveStatusFilter === 'all' || r.status === leaveStatusFilter).map(req => {
+                        const isReportingMgr = req.reporting_manager && user?.email && req.reporting_manager.trim().toLowerCase() === user.email.trim().toLowerCase();
+                        return (
+                          <TableRow key={req.id}>
+                            <TableCell>
+                              <div className="text-xs font-bold text-foreground">{req.employee_name}</div>
+                              <div className="text-[11px] text-muted-foreground font-mono">{req.employee_id}</div>
+                            </TableCell>
+                            <TableCell>
+                              <Badge variant="outline" className="text-[10px] font-semibold">
+                                {req.leave_type_name || req.leave_type_code}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="text-xs text-foreground">
+                              {req.start_date} to {req.end_date}
+                            </TableCell>
+                            <TableCell className="text-xs font-semibold text-foreground">
+                              {req.total_days} {req.total_days === 1 ? 'day' : 'days'}
+                            </TableCell>
+                            <TableCell className="text-xs text-muted-foreground">
+                              {req.created_at ? new Date(req.created_at).toLocaleDateString('en-IN') : '—'}
+                            </TableCell>
+                            <TableCell className="text-xs text-muted-foreground max-w-xs truncate" title={req.reason}>
+                              {req.reason}
+                            </TableCell>
+                            <TableCell>
+                              <Badge variant="outline" className={cn(
+                                'text-[10px] font-bold capitalize',
+                                req.status === 'approved' ? 'text-emerald-500 border-emerald-500/30' :
+                                req.status === 'pending' ? 'text-amber-500 border-amber-500/30' : 'text-rose-500 border-rose-500/30'
+                              )}>
+                                {req.status}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="text-right">
+                              {(isHR || isReportingMgr) && req.status === 'pending' && (
+                                <Button variant="outline" size="sm" onClick={() => handleOpenReviewLeave(req)} className="text-xs h-7">
+                                  Review
+                                </Button>
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })
                     )}
                   </TableBody>
                 </Table>
               </CardContent>
             </Card>
           </div>
+        )}
+
+        {/* ───────────────────────────────────────────────────────── */}
+        {/* TAB 6B: COMPENSATORY OFF (COMP-OFF) */}
+        {/* ───────────────────────────────────────────────────────── */}
+        {activeTab === 'comp_off' && (
+          <HrmsCompOffSection employees={employees} callRpc={callRpc} isHR={isHR} showToast={showToast} />
         )}
 
         {/* ───────────────────────────────────────────────────────── */}
@@ -1412,72 +1586,181 @@ export default function HrmsView({ initialTab = 'dashboard' }) {
         )}
 
         {/* ───────────────────────────────────────────────────────── */}
-        {/* TAB 8: WEEKLY OFF & HOLIDAYS */}
+        {/* TAB 8: HOLIDAY CALENDAR & WEEKLY OFFS */}
         {/* ───────────────────────────────────────────────────────── */}
         {activeTab === 'holidays' && (
           <div className="space-y-6">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h3 className="text-sm font-bold text-foreground">Company Holidays & Weekly Off Master</h3>
-                <p className="text-xs text-muted-foreground">Official paid holidays and weekly off schedule for payroll reconciliation</p>
+                <h3 className="text-sm font-bold text-foreground">Annual Company Holiday Calendar ({holidayYear})</h3>
+                <p className="text-xs text-muted-foreground">Official paid holidays integrated automatically with Leave deduction & Payroll attendance</p>
               </div>
-              {isHR && (
-                <Button size="sm" onClick={() => setHolidayModalOpen(true)} className="gap-1.5 text-xs shadow-xs">
-                  <Plus className="w-4 h-4" />
-                  Add Holiday
+              <div className="flex flex-wrap items-center gap-2">
+                <Select value={holidayYear} onChange={(e) => setHolidayYear(Number(e.target.value))} className="h-8 text-xs w-24">
+                  <option value={2025}>2025</option>
+                  <option value={2026}>2026</option>
+                  <option value={2027}>2027</option>
+                </Select>
+                <Select value={holidayCategoryFilter} onChange={(e) => setHolidayCategoryFilter(e.target.value)} className="h-8 text-xs w-36">
+                  <option value="all">All Categories</option>
+                  <option value="national">National Holiday</option>
+                  <option value="gazetted">Gazetted / Festival</option>
+                  <option value="restricted">Restricted / Optional</option>
+                  <option value="company">Company Holiday</option>
+                </Select>
+                <Button
+                  variant={holidayViewMode === 'table' ? 'primary' : 'outline'}
+                  size="sm"
+                  onClick={() => setHolidayViewMode('table')}
+                  className="h-8 text-xs"
+                >
+                  List View
                 </Button>
-              )}
+                <Button
+                  variant={holidayViewMode === 'calendar' ? 'primary' : 'outline'}
+                  size="sm"
+                  onClick={() => setHolidayViewMode('calendar')}
+                  className="h-8 text-xs"
+                >
+                  Annual Grid
+                </Button>
+                {isHR && (
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      setHolidayFormData({
+                        id: null,
+                        title: '',
+                        date: `${holidayYear}-01-26`,
+                        type: 'national',
+                        location: 'All',
+                        description: ''
+                      });
+                      setHolidayModalOpen(true);
+                    }}
+                    className="gap-1.5 text-xs shadow-xs h-8"
+                  >
+                    <Plus className="w-4 h-4" />
+                    Add Holiday
+                  </Button>
+                )}
+              </div>
             </div>
 
-            <Card className="bg-card border-border shadow-xs">
-              <CardContent className="p-0">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="text-xs">Holiday Title</TableHead>
-                      <TableHead className="text-xs">Date</TableHead>
-                      <TableHead className="text-xs">Day</TableHead>
-                      <TableHead className="text-xs">Type</TableHead>
-                      <TableHead className="text-xs">Location</TableHead>
-                      <TableHead className="text-xs text-right">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {holidays.map(h => (
-                      <TableRow key={h.id}>
-                        <TableCell className="text-xs font-bold text-foreground">{h.title}</TableCell>
-                        <TableCell className="text-xs font-mono text-foreground">{h.date}</TableCell>
-                        <TableCell className="text-xs text-muted-foreground">
-                          {new Date(h.date).toLocaleDateString('en-US', { weekday: 'long' })}
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant="outline" className="text-[10px] font-semibold capitalize">
-                            {h.type}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-xs text-muted-foreground">{h.location}</TableCell>
-                        <TableCell className="text-right">
-                          {isHR && (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={async () => {
-                                if (confirm(`Delete holiday ${h.title}?`)) {
-                                  await callRpc('deleteHrmsHoliday', { id: h.id });
-                                  loadShiftsAndHolidays();
-                                }
-                              }}
-                            >
-                              <Trash2 className="w-3.5 h-3.5 text-destructive" />
-                            </Button>
-                          )}
-                        </TableCell>
+            {holidayViewMode === 'calendar' ? (
+              <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                {Array.from({ length: 12 }, (_, mIdx) => {
+                  const monthName = new Date(holidayYear, mIdx, 1).toLocaleString('en-US', { month: 'long' });
+                  const mPrefix = `${holidayYear}-${String(mIdx + 1).padStart(2, '0')}`;
+                  const monthHols = holidays.filter(h => String(h.date || '').startsWith(mPrefix));
+                  return (
+                    <Card key={mIdx} className="bg-card border-border shadow-xs">
+                      <CardHeader className="p-3 border-b border-border flex flex-row items-center justify-between">
+                        <span className="text-xs font-bold text-foreground">{monthName}</span>
+                        <Badge variant="outline" className="text-[10px]">{monthHols.length}</Badge>
+                      </CardHeader>
+                      <CardContent className="p-3 space-y-2">
+                        {monthHols.length === 0 ? (
+                          <p className="text-[11px] text-muted-foreground italic">No holidays</p>
+                        ) : (
+                          monthHols.map(h => (
+                            <div key={h.id} className="p-2 rounded bg-muted/40 border border-border text-xs">
+                              <div className="font-bold text-foreground">{h.title}</div>
+                              <div className="flex items-center justify-between text-[10px] text-muted-foreground mt-0.5">
+                                <span>{h.date} ({h.day_of_week || new Date(`${h.date}T00:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' })})</span>
+                                <span className="uppercase font-semibold text-primary">{h.type}</span>
+                              </div>
+                            </div>
+                          ))
+                        )}
+                      </CardContent>
+                    </Card>
+                  );
+                })}
+              </div>
+            ) : (
+              <Card className="bg-card border-border shadow-xs">
+                <CardContent className="p-0">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="text-xs">Holiday Name</TableHead>
+                        <TableHead className="text-xs">Date</TableHead>
+                        <TableHead className="text-xs">Day</TableHead>
+                        <TableHead className="text-xs">Category</TableHead>
+                        <TableHead className="text-xs">Location</TableHead>
+                        <TableHead className="text-xs">Description</TableHead>
+                        <TableHead className="text-xs text-right">Actions</TableHead>
                       </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
+                    </TableHeader>
+                    <TableBody>
+                      {holidays.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={7} className="text-center py-8 text-xs text-muted-foreground">
+                            No holidays configured for {holidayYear}.
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        holidays.map(h => (
+                          <TableRow key={h.id}>
+                            <TableCell className="text-xs font-bold text-foreground">{h.title}</TableCell>
+                            <TableCell className="text-xs font-mono text-foreground">{h.date}</TableCell>
+                            <TableCell className="text-xs text-muted-foreground">
+                              {h.day_of_week || new Date(`${h.date}T00:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })}
+                            </TableCell>
+                            <TableCell>
+                              <Badge variant="outline" className="text-[10px] font-semibold capitalize">
+                                {h.type}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="text-xs text-muted-foreground">{h.location || 'All'}</TableCell>
+                            <TableCell className="text-xs text-muted-foreground max-w-xs truncate">{h.description || '—'}</TableCell>
+                            <TableCell className="text-right">
+                              {isHR && (
+                                <div className="flex items-center justify-end gap-1">
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    title="Edit Holiday"
+                                    onClick={() => {
+                                      setHolidayFormData({
+                                        id: h.id,
+                                        title: h.title,
+                                        date: h.date,
+                                        type: h.type || 'national',
+                                        location: h.location || 'All',
+                                        description: h.description || ''
+                                      });
+                                      setHolidayModalOpen(true);
+                                    }}
+                                  >
+                                    <Edit3 className="w-3.5 h-3.5" />
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    title="Delete Holiday"
+                                    onClick={async () => {
+                                      if (confirm(`Delete holiday ${h.title}?`)) {
+                                        await callRpc('deleteHrmsHoliday', { id: h.id });
+                                        showToast('Holiday deleted');
+                                        loadShiftsAndHolidays();
+                                      }
+                                    }}
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5 text-destructive" />
+                                  </Button>
+                                </div>
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
+                </CardContent>
+              </Card>
+            )}
           </div>
         )}
 
@@ -1490,7 +1773,7 @@ export default function HrmsView({ initialTab = 'dashboard' }) {
               <div>
                 <h3 className="text-sm font-bold text-foreground">Unified Approvals Center</h3>
                 <p className="text-xs text-muted-foreground">
-                  Consolidated queue for pending leave applications, attendance regularisations and shift requests
+                  Consolidated queue for pending leave applications, Comp-Off requests, and attendance regularisations
                 </p>
               </div>
               <Badge variant="outline" className="text-xs font-bold text-purple-500 border-purple-500/30">
@@ -1512,15 +1795,17 @@ export default function HrmsView({ initialTab = 'dashboard' }) {
                     <TableRow>
                       <TableHead className="text-xs">Employee</TableHead>
                       <TableHead className="text-xs">Leave Type</TableHead>
-                      <TableHead className="text-xs">Duration</TableHead>
+                      <TableHead className="text-xs">Dates & Days</TableHead>
+                      <TableHead className="text-xs">Applied On</TableHead>
                       <TableHead className="text-xs">Reason</TableHead>
+                      <TableHead className="text-xs">Status</TableHead>
                       <TableHead className="text-xs text-right">Action</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {approvalsSummary.leaves.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={5} className="text-center py-6 text-xs text-muted-foreground">
+                        <TableCell colSpan={7} className="text-center py-6 text-xs text-muted-foreground">
                           No pending leave requests.
                         </TableCell>
                       </TableRow>
@@ -1535,11 +1820,94 @@ export default function HrmsView({ initialTab = 'dashboard' }) {
                           <TableCell className="text-xs text-foreground">
                             {req.start_date} to {req.end_date} ({req.total_days}d)
                           </TableCell>
+                          <TableCell className="text-xs text-muted-foreground">
+                            {req.created_at ? new Date(req.created_at).toLocaleDateString('en-IN') : '—'}
+                          </TableCell>
                           <TableCell className="text-xs text-muted-foreground max-w-xs truncate">{req.reason}</TableCell>
+                          <TableCell>
+                            <Badge variant="outline" className="text-[10px] font-bold text-amber-500 border-amber-500/30 capitalize">
+                              {req.status}
+                            </Badge>
+                          </TableCell>
                           <TableCell className="text-right">
-                            <Button variant="outline" size="sm" onClick={() => handleOpenReviewLeave(req)} className="text-xs h-7">
-                              Review
-                            </Button>
+                            <div className="flex justify-end gap-1.5">
+                              <Button variant="outline" size="sm" onClick={() => handleOpenReviewLeave(req)} className="text-xs h-7">
+                                Review
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+
+            {/* Pending Comp-Off Requests */}
+            <Card className="bg-card border-border shadow-xs">
+              <CardHeader className="p-4 border-b border-border">
+                <CardTitle className="text-xs font-bold flex items-center gap-2">
+                  <Award className="w-4 h-4 text-primary" />
+                  Pending Comp-Off Credit Requests ({(approvalsSummary.compOffs || []).length})
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-0">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="text-xs">Employee</TableHead>
+                      <TableHead className="text-xs">Worked Date</TableHead>
+                      <TableHead className="text-xs">Credit / Type</TableHead>
+                      <TableHead className="text-xs">Reason</TableHead>
+                      <TableHead className="text-xs text-right">Action</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {(!approvalsSummary.compOffs || approvalsSummary.compOffs.length === 0) ? (
+                      <TableRow>
+                        <TableCell colSpan={5} className="text-center py-6 text-xs text-muted-foreground">
+                          No pending Comp-Off requests.
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      approvalsSummary.compOffs.map(co => (
+                        <TableRow key={co.id}>
+                          <TableCell>
+                            <div className="text-xs font-bold text-foreground">{co.employee_name}</div>
+                            <div className="text-[11px] text-muted-foreground font-mono">{co.employee_id}</div>
+                          </TableCell>
+                          <TableCell className="text-xs font-mono">{co.worked_date}</TableCell>
+                          <TableCell className="text-xs capitalize">{co.credit_days}d · {co.work_type?.replace('_', ' ')}</TableCell>
+                          <TableCell className="text-xs text-muted-foreground max-w-xs truncate">{co.reason}</TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex items-center justify-end gap-1.5">
+                              <Button
+                                size="sm"
+                                onClick={async () => {
+                                  await callRpc('reviewCompOffRequest', { request_id: co.id, action: 'approve' });
+                                  showToast('Comp-Off approved');
+                                  loadApprovals();
+                                  loadDashboard();
+                                }}
+                                className="text-xs h-7 bg-emerald-600 hover:bg-emerald-700 text-white"
+                              >
+                                Approve
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={async () => {
+                                  await callRpc('reviewCompOffRequest', { request_id: co.id, action: 'reject' });
+                                  showToast('Comp-Off rejected');
+                                  loadApprovals();
+                                  loadDashboard();
+                                }}
+                                className="text-xs h-7 text-rose-500 border-rose-500/30"
+                              >
+                                Reject
+                              </Button>
+                            </div>
                           </TableCell>
                         </TableRow>
                       ))
@@ -1592,12 +1960,17 @@ export default function HrmsView({ initialTab = 'dashboard' }) {
                               <Button
                                 size="sm"
                                 onClick={async () => {
-                                  await callRpc('reviewAttendanceRegularisation', {
-                                    regularisation_id: reg.id,
-                                    action: 'approve'
-                                  });
-                                  showToast('Regularisation approved');
-                                  loadApprovals();
+                                  try {
+                                    await callRpc('reviewAttendanceRegularisation', {
+                                      id: reg.id,
+                                      decision: 'approved'
+                                    });
+                                    showToast('Regularisation approved');
+                                    loadApprovals();
+                                    loadDashboard();
+                                  } catch (err) {
+                                    alert(err.message || 'Approval failed');
+                                  }
                                 }}
                                 className="text-xs h-7 bg-emerald-600 hover:bg-emerald-700 text-white"
                               >
@@ -1607,12 +1980,17 @@ export default function HrmsView({ initialTab = 'dashboard' }) {
                                 variant="outline"
                                 size="sm"
                                 onClick={async () => {
-                                  await callRpc('reviewAttendanceRegularisation', {
-                                    regularisation_id: reg.id,
-                                    action: 'reject'
-                                  });
-                                  showToast('Regularisation rejected');
-                                  loadApprovals();
+                                  try {
+                                    await callRpc('reviewAttendanceRegularisation', {
+                                      id: reg.id,
+                                      decision: 'rejected'
+                                    });
+                                    showToast('Regularisation rejected');
+                                    loadApprovals();
+                                    loadDashboard();
+                                  } catch (err) {
+                                    alert(err.message || 'Rejection failed');
+                                  }
                                 }}
                                 className="text-xs h-7 text-rose-500 border-rose-500/30"
                               >
@@ -1634,28 +2012,7 @@ export default function HrmsView({ initialTab = 'dashboard' }) {
         {/* TAB 10: EMPLOYEE DOCUMENTS */}
         {/* ───────────────────────────────────────────────────────── */}
         {activeTab === 'documents' && (
-          <div className="space-y-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-sm font-bold text-foreground">Employee Statutory & Official Documents</h3>
-                <p className="text-xs text-muted-foreground">
-                  Aadhaar, PAN, Resume, Appointment Letter, Police Verification & Driving Licenses
-                </p>
-              </div>
-              {isHR && (
-                <Button size="sm" onClick={() => setDocUploadModalOpen(true)} className="gap-1.5 text-xs shadow-xs">
-                  <Plus className="w-4 h-4" />
-                  Upload Document
-                </Button>
-              )}
-            </div>
-
-            <Card className="bg-card border-border shadow-xs">
-              <CardContent className="p-6 text-center text-xs text-muted-foreground">
-                Select an employee from the Directory or use the Upload Document button to manage statutory and personal documentation.
-              </CardContent>
-            </Card>
-          </div>
+          <HrmsDocumentsSection employees={employees} callRpc={callRpc} isHR={isHR} showToast={showToast} />
         )}
 
         {/* ───────────────────────────────────────────────────────── */}
@@ -1706,6 +2063,12 @@ export default function HrmsView({ initialTab = 'dashboard' }) {
         {/* ───────────────────────────────────────────────────────── */}
         {activeTab === 'onboarding_exit' && (
           <div className="space-y-6">
+            <HrmsOnboardingChecklistSection
+              employees={employees}
+              callRpc={callRpc}
+              isHR={isHR}
+              showToast={showToast}
+            />
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {/* Probation Tracker */}
               <Card className="bg-card border-border shadow-xs">
@@ -1816,6 +2179,18 @@ export default function HrmsView({ initialTab = 'dashboard' }) {
         )}
 
         {/* ───────────────────────────────────────────────────────── */}
+        {/* TAB 12B: SALARY STRUCTURES & PAYSLIPS */}
+        {/* ───────────────────────────────────────────────────────── */}
+        {activeTab === 'salary_payslips' && canAccessPayroll && (
+          <HrmsSalaryPayslipsSection
+            callRpc={callRpc}
+            isHR={isHR}
+            showToast={showToast}
+            companyDetails={companySettings}
+          />
+        )}
+
+        {/* ───────────────────────────────────────────────────────── */}
         {/* TAB 13: REPORTS & ANALYTICS */}
         {/* ───────────────────────────────────────────────────────── */}
         {activeTab === 'analytics' && (
@@ -1880,9 +2255,9 @@ export default function HrmsView({ initialTab = 'dashboard' }) {
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-semibold text-muted-foreground">Year:</span>
                   <Select value={payrollYear} onChange={(e) => setPayrollYear(Number(e.target.value))} className="h-9 text-xs w-28">
-                    <option value={2025}>2025</option>
-                    <option value={2026}>2026</option>
-                    <option value={2027}>2027</option>
+                    {[new Date().getFullYear() - 1, new Date().getFullYear(), new Date().getFullYear() + 1].map(y => (
+                      <option key={y} value={y}>{y}</option>
+                    ))}
                   </Select>
                 </div>
 
@@ -2080,8 +2455,134 @@ export default function HrmsView({ initialTab = 'dashboard' }) {
                   </div>
                 </div>
 
+                {/* Automated Reminders & Comp-Off Rules */}
+                <div className="pt-4 border-t border-border space-y-4">
+                  <div className="text-xs font-bold uppercase tracking-wider text-primary flex items-center gap-2">
+                    <Mail className="w-3.5 h-3.5" />
+                    Automated Punch & Birthday Reminders
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+                    <div>
+                      <label className="font-semibold text-foreground">Punch Reminders</label>
+                      <Select
+                        value={String(hrmsSettings.enable_punch_reminders ?? '1') === 'false' || hrmsSettings.enable_punch_reminders === '0' ? '0' : '1'}
+                        onChange={(e) => setHrmsSettings({ ...hrmsSettings, enable_punch_reminders: e.target.value })}
+                        className="mt-1 h-9 text-xs"
+                      >
+                        <option value="1">Enabled</option>
+                        <option value="0">Disabled</option>
+                      </Select>
+                    </div>
+                    <div>
+                      <label className="font-semibold text-foreground">Punch-In Grace Reminder (Mins)</label>
+                      <Input
+                        type="number"
+                        value={hrmsSettings.punch_in_reminder_minutes || '30'}
+                        onChange={(e) => setHrmsSettings({ ...hrmsSettings, punch_in_reminder_minutes: e.target.value })}
+                        className="mt-1 h-9 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-semibold text-foreground">Punch-Out Grace Reminder (Mins)</label>
+                      <Input
+                        type="number"
+                        value={hrmsSettings.punch_out_reminder_minutes || '30'}
+                        onChange={(e) => setHrmsSettings({ ...hrmsSettings, punch_out_reminder_minutes: e.target.value })}
+                        className="mt-1 h-9 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-semibold text-foreground">Birthday Email Reminders</label>
+                      <Select
+                        value={String(hrmsSettings.enable_birthday_reminders ?? '1') === 'false' || hrmsSettings.enable_birthday_reminders === '0' ? '0' : '1'}
+                        onChange={(e) => setHrmsSettings({ ...hrmsSettings, enable_birthday_reminders: e.target.value })}
+                        className="mt-1 h-9 text-xs"
+                      >
+                        <option value="1">Enabled</option>
+                        <option value="0">Disabled</option>
+                      </Select>
+                    </div>
+                    <div>
+                      <label className="font-semibold text-foreground">Notify HR Team on Birthdays</label>
+                      <Select
+                        value={String(hrmsSettings.birthday_notify_hr ?? '1') === 'false' || hrmsSettings.birthday_notify_hr === '0' ? '0' : '1'}
+                        onChange={(e) => setHrmsSettings({ ...hrmsSettings, birthday_notify_hr: e.target.value })}
+                        className="mt-1 h-9 text-xs"
+                      >
+                        <option value="1">Yes</option>
+                        <option value="0">No</option>
+                      </Select>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="pt-4 border-t border-border space-y-4">
+                  <div className="text-xs font-bold uppercase tracking-wider text-primary flex items-center gap-2">
+                    <Calendar className="w-3.5 h-3.5" />
+                    Compensatory Off (Comp-Off) Rules
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+                    <div>
+                      <label className="font-semibold text-foreground">Comp-Off Validity (Days)</label>
+                      <Input
+                        type="number"
+                        value={hrmsSettings.comp_off_validity_days || '90'}
+                        onChange={(e) => setHrmsSettings({ ...hrmsSettings, comp_off_validity_days: e.target.value })}
+                        className="mt-1 h-9 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-semibold text-foreground">Min Hours (Full-Day Credit)</label>
+                      <Input
+                        type="number"
+                        step="0.5"
+                        value={hrmsSettings.comp_off_min_hours_full || '8'}
+                        onChange={(e) => setHrmsSettings({ ...hrmsSettings, comp_off_min_hours_full: e.target.value })}
+                        className="mt-1 h-9 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-semibold text-foreground">Min Hours (Half-Day Credit)</label>
+                      <Input
+                        type="number"
+                        step="0.5"
+                        value={hrmsSettings.comp_off_min_hours_half || '4'}
+                        onChange={(e) => setHrmsSettings({ ...hrmsSettings, comp_off_min_hours_half: e.target.value })}
+                        className="mt-1 h-9 text-xs"
+                      />
+                    </div>
+                  </div>
+                </div>
+
                 {isHR && (
-                  <div className="pt-4 border-t border-border flex justify-end">
+                  <div className="pt-4 border-t border-border flex flex-wrap items-center justify-between gap-3">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={runningReminders}
+                      onClick={async () => {
+                        setRunningReminders(true);
+                        try {
+                          const res = await callRpc('runHrmsAutomatedReminders', {});
+                          const sentList = Array.isArray(res?.sent) ? res.sent : [];
+                          const inCnt = sentList.filter(s => s.type === 'missed_punch_in').length;
+                          const outCnt = sentList.filter(s => s.type === 'missed_punch_out').length;
+                          const bdayCnt = sentList.filter(s => s.type?.startsWith('birthday')).length;
+                          showToast(
+                            `Reminders executed — Punch-In: ${inCnt}, Punch-Out: ${outCnt}, Birthday: ${bdayCnt}`
+                          );
+                          await loadAnnouncementsAndSettings();
+                        } catch (err) {
+                          alert(err.message || 'Failed to trigger reminders');
+                        } finally {
+                          setRunningReminders(false);
+                        }
+                      }}
+                      className="text-xs gap-1.5"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      {runningReminders ? 'Running Reminders...' : 'Send Automated Reminders Now'}
+                    </Button>
                     <Button
                       onClick={async () => {
                         await callRpc('saveHrmsSettings', hrmsSettings);
@@ -2095,6 +2596,59 @@ export default function HrmsView({ initialTab = 'dashboard' }) {
                 )}
               </CardContent>
             </Card>
+
+            {isHR && (
+              <Card className="bg-card border-border shadow-xs">
+                <CardHeader className="p-4 border-b border-border flex flex-row items-center justify-between">
+                  <CardTitle className="text-xs font-bold flex items-center gap-2">
+                    <Bell className="w-4 h-4 text-primary" />
+                    Automated Reminder Notification Logs ({notificationLogs.length})
+                  </CardTitle>
+                  <Button variant="ghost" size="sm" onClick={loadAnnouncementsAndSettings} className="h-7 px-2 text-xs">
+                    <RefreshCw className="w-3.5 h-3.5" />
+                  </Button>
+                </CardHeader>
+                <CardContent className="p-0 overflow-x-auto max-h-80 overflow-y-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="text-xs">Date / Sent At</TableHead>
+                        <TableHead className="text-xs">Type</TableHead>
+                        <TableHead className="text-xs">Employee</TableHead>
+                        <TableHead className="text-xs">Recipient</TableHead>
+                        <TableHead className="text-xs">Status</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {notificationLogs.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={5} className="text-center py-6 text-xs text-muted-foreground">
+                            No automated reminder logs recorded yet.
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        notificationLogs.map(log => (
+                          <TableRow key={log.id}>
+                            <TableCell className="text-xs font-mono">{log.target_date || log.created_at}</TableCell>
+                            <TableCell className="text-xs capitalize">{String(log.reminder_type || '').replace(/_/g, ' ')}</TableCell>
+                            <TableCell className="text-xs">{log.employee_name || log.employee_id || '—'}</TableCell>
+                            <TableCell className="text-xs text-muted-foreground">{log.recipient_email}</TableCell>
+                            <TableCell>
+                              <Badge variant="outline" className={cn(
+                                'text-[10px] font-bold uppercase',
+                                log.status === 'sent' ? 'text-emerald-500 border-emerald-500/30' : 'text-amber-500 border-amber-500/30'
+                              )}>
+                                {log.status}
+                              </Badge>
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
+                </CardContent>
+              </Card>
+            )}
           </div>
         )}
 
@@ -2171,6 +2725,47 @@ export default function HrmsView({ initialTab = 'dashboard' }) {
                     onChange={(e) => setEmployeeFormData({ ...employeeFormData, phone: e.target.value })}
                     className="mt-1 h-8 text-xs"
                   />
+                </div>
+
+                <div>
+                  <label className="font-medium text-foreground">Date of Birth</label>
+                  <Input
+                    type="date"
+                    value={employeeFormData.date_of_birth}
+                    onChange={(e) => setEmployeeFormData({ ...employeeFormData, date_of_birth: e.target.value })}
+                    className="mt-1 h-8 text-xs"
+                  />
+                </div>
+
+                <div>
+                  <label className="font-medium text-foreground">Employment Type</label>
+                  <Select
+                    value={employeeFormData.employment_type}
+                    onChange={(e) => setEmployeeFormData({ ...employeeFormData, employment_type: e.target.value })}
+                    className="mt-1 h-8 text-xs"
+                  >
+                    <option value="full_time">Full-Time</option>
+                    <option value="contract">Contract</option>
+                    <option value="intern">Intern / Trainee</option>
+                    <option value="consultant">Consultant</option>
+                  </Select>
+                </div>
+
+                <div>
+                  <label className="font-medium text-foreground">Assigned Shift</label>
+                  <Select
+                    value={employeeFormData.shift_id}
+                    onChange={(e) => setEmployeeFormData({ ...employeeFormData, shift_id: Number(e.target.value) })}
+                    className="mt-1 h-8 text-xs"
+                  >
+                    {shifts.length === 0 ? (
+                      <option value={1}>General Shift (Default)</option>
+                    ) : (
+                      shifts.map(s => (
+                        <option key={s.id} value={s.id}>{s.name} ({s.start_time} - {s.end_time})</option>
+                      ))
+                    )}
+                  </Select>
                 </div>
 
                 <div>
@@ -2290,8 +2885,44 @@ export default function HrmsView({ initialTab = 'dashboard' }) {
                       className="mt-1 h-8 text-xs"
                     />
                   </div>
+                  <div>
+                    <label className="font-medium text-foreground">UAN / PF Number</label>
+                    <Input
+                      value={employeeFormData.uan_no}
+                      onChange={(e) => setEmployeeFormData({ ...employeeFormData, uan_no: e.target.value })}
+                      className="mt-1 h-8 text-xs"
+                    />
+                  </div>
                 </div>
               </div>
+
+              {!editingEmployee && (
+                <div className="pt-3 border-t border-border space-y-3">
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      id="createHrmsLogin"
+                      checked={Boolean(employeeFormData.create_login)}
+                      onChange={(e) => setEmployeeFormData({ ...employeeFormData, create_login: e.target.checked })}
+                    />
+                    <label htmlFor="createHrmsLogin" className="font-medium text-foreground">
+                      Also create LWA portal user login (Option 2 direct onboarding)
+                    </label>
+                  </div>
+                  {employeeFormData.create_login && (
+                    <div>
+                      <label className="font-medium text-foreground">Initial Login Password</label>
+                      <Input
+                        type="text"
+                        value={employeeFormData.login_password}
+                        onChange={(e) => setEmployeeFormData({ ...employeeFormData, login_password: e.target.value })}
+                        placeholder="Min 6 characters"
+                        className="mt-1 h-8 text-xs"
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
 
               <div className="pt-4 border-t border-border flex items-center justify-end gap-2">
                 <Button type="button" variant="outline" size="sm" onClick={() => setEmployeeModalOpen(false)}>
@@ -2507,6 +3138,8 @@ export default function HrmsView({ initialTab = 'dashboard' }) {
                   <option value="extend_probation">Extend Probation</option>
                   <option value="resignation">Log Resignation & Start Notice Period</option>
                   <option value="relieve">Relieve Employee & Complete Clearance</option>
+                  <option value="terminate">Terminate Employment (Mark Inactive)</option>
+                  <option value="reactivate">Reactivate Employee Profile</option>
                 </Select>
               </div>
 
@@ -2632,12 +3265,14 @@ export default function HrmsView({ initialTab = 'dashboard' }) {
       {holidayModalOpen && (
         <Dialog open={holidayModalOpen} onClose={() => setHolidayModalOpen(false)}>
           <div className="p-6 max-w-md w-full bg-card border border-border rounded-xl shadow-xl space-y-4">
-            <h2 className="text-base font-bold text-foreground">Add Company Holiday</h2>
+            <h2 className="text-base font-bold text-foreground">
+              {holidayFormData.id ? 'Edit Company Holiday' : 'Add Company Holiday'}
+            </h2>
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
                 await callRpc('saveHrmsHoliday', holidayFormData);
-                showToast('Holiday added');
+                showToast(holidayFormData.id ? 'Holiday updated' : 'Holiday added');
                 setHolidayModalOpen(false);
                 loadShiftsAndHolidays();
               }}
@@ -2663,24 +3298,45 @@ export default function HrmsView({ initialTab = 'dashboard' }) {
                   className="mt-1 h-8 text-xs"
                 />
               </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="font-medium text-foreground">Category</label>
+                  <Select
+                    value={holidayFormData.type}
+                    onChange={(e) => setHolidayFormData({ ...holidayFormData, type: e.target.value })}
+                    className="mt-1 h-8 text-xs"
+                  >
+                    <option value="national">National Holiday</option>
+                    <option value="gazetted">Gazetted / Festival</option>
+                    <option value="restricted">Restricted / Optional</option>
+                    <option value="company">Company Specific</option>
+                  </Select>
+                </div>
+                <div>
+                  <label className="font-medium text-foreground">Location / Applicability</label>
+                  <Input
+                    value={holidayFormData.location || 'All'}
+                    onChange={(e) => setHolidayFormData({ ...holidayFormData, location: e.target.value })}
+                    placeholder="All Sites / HQ"
+                    className="mt-1 h-8 text-xs"
+                  />
+                </div>
+              </div>
               <div>
-                <label className="font-medium text-foreground">Type</label>
-                <Select
-                  value={holidayFormData.type}
-                  onChange={(e) => setHolidayFormData({ ...holidayFormData, type: e.target.value })}
-                  className="mt-1 h-8 text-xs"
-                >
-                  <option value="national">National Holiday</option>
-                  <option value="gazetted">Gazetted / Festival</option>
-                  <option value="restricted">Restricted / Optional</option>
-                </Select>
+                <label className="font-medium text-foreground">Description (Optional)</label>
+                <Textarea
+                  value={holidayFormData.description || ''}
+                  onChange={(e) => setHolidayFormData({ ...holidayFormData, description: e.target.value })}
+                  placeholder="Optional details or applicability notes..."
+                  className="mt-1 text-xs"
+                />
               </div>
               <div className="pt-2 border-t border-border flex items-center justify-end gap-2">
                 <Button type="button" variant="outline" size="sm" onClick={() => setHolidayModalOpen(false)}>
                   Cancel
                 </Button>
                 <Button type="submit" size="sm">
-                  Add Holiday
+                  {holidayFormData.id ? 'Update Holiday' : 'Add Holiday'}
                 </Button>
               </div>
             </form>

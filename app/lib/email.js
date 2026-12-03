@@ -644,3 +644,93 @@ export async function sendVendorPortalWelcomeEmail({ toEmail, vendorName, portal
   });
 }
 
+// ── HRMS: Missed Punch-In / Punch-Out Reminder Email ────────────────────────
+export async function sendPunchReminderEmail({ toEmail, employeeName, reminderType, date, shiftName, shiftStart, shiftEnd, project }) {
+  const isPunchIn = reminderType === 'missed_punch_in';
+  const title = isPunchIn ? 'Attendance Punch-In Reminder' : 'Attendance Punch-Out Reminder';
+  const badgeText = isPunchIn ? 'ACTION REQUIRED: MISSED PUNCH-IN' : 'ACTION REQUIRED: MISSED PUNCH-OUT';
+  const message = isPunchIn
+    ? `Our attendance records indicate that you have not punched in yet for today (${date})${shiftName ? ` (${shiftName}: ${shiftStart} – ${shiftEnd})` : ''}. Please mark your attendance or submit a regularisation request if you are on site or on approved duty.`
+    : `Our attendance records show that you punched in for ${date}, but have not punched out yet${shiftEnd ? ` after shift end (${shiftEnd})` : ''}. Please complete your Punch-Out or submit a regularisation request so your daily hours are recorded accurately.`;
+
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title></head>
+<body style="margin:0;padding:0;background:#f4f5f7;font-family:Arial,sans-serif">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f5f7;padding:32px 16px">
+    <tr><td align="center">
+      <table width="100%" style="max-width:560px;background:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 4px 20px rgba(0,0,0,0.08)">
+        <tr><td style="background:linear-gradient(135deg,#b8873f,#8a6020);padding:24px 32px;text-align:center">
+          <p style="margin:0 0 4px;color:rgba(255,255,255,0.8);font-size:11px;letter-spacing:1.5px;text-transform:uppercase;font-weight:700">${COMPANY}</p>
+          <h1 style="margin:0;color:#ffffff;font-size:20px">${title}</h1>
+        </td></tr>
+        <tr><td style="background:#fffbeb;border-bottom:2px solid #f59e0b;padding:10px 32px;text-align:center">
+          <p style="margin:0;color:#b45309;font-size:11px;font-weight:700;letter-spacing:0.6px">${badgeText}</p>
+        </td></tr>
+        <tr><td style="padding:28px 32px">
+          <p style="margin:0 0 12px;color:#111827;font-size:14px">Dear <strong>${employeeName || 'Team Member'}</strong>,</p>
+          <p style="margin:0 0 20px;color:#374151;font-size:13.5px;line-height:1.65">${message}</p>
+          <table width="100%" cellpadding="0" cellspacing="0" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:22px">
+            <tr><td style="padding:10px 14px;color:#64748b;font-size:12px;border-bottom:1px solid #e2e8f0">Date</td><td style="padding:10px 14px;color:#0f172a;font-size:12px;font-weight:700;border-bottom:1px solid #e2e8f0">${date}</td></tr>
+            <tr><td style="padding:10px 14px;color:#64748b;font-size:12px;border-bottom:1px solid #e2e8f0">Allocated Site</td><td style="padding:10px 14px;color:#0f172a;font-size:12px;font-weight:600;border-bottom:1px solid #e2e8f0">${project || 'General Project'}</td></tr>
+            ${shiftName ? `<tr><td style="padding:10px 14px;color:#64748b;font-size:12px">Shift Timing</td><td style="padding:10px 14px;color:#0f172a;font-size:12px">${shiftName} (${shiftStart} – ${shiftEnd})</td></tr>` : ''}
+          </table>
+          <div style="text-align:center;margin:24px 0 8px">
+            <a href="${APP_URL}" style="background:#b8873f;color:#ffffff;padding:12px 28px;border-radius:8px;text-decoration:none;font-size:13px;font-weight:700;display:inline-block">Open PTS Attendance</a>
+          </div>
+        </td></tr>
+        <tr><td style="background:#f8fafc;padding:16px 32px;text-align:center;border-top:1px solid #e2e8f0">
+          <p style="margin:0;color:#94a3b8;font-size:11px">${COMPANY} · Automated HRMS Attendance Reminder</p>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>`;
+
+  return sendEmailData({
+    toEmail,
+    subject: `${title} (${date}) — ${COMPANY}`,
+    html
+  });
+}
+
+// ── HRMS: Employee Birthday Reminder / Greeting Email ────────────────────────
+export async function sendBirthdayReminderEmail({ toEmail, employeeName, isHrDigest = false, birthdayList = [], date }) {
+  const subject = isHrDigest
+    ? `Birthday Reminder (${date}): ${birthdayList.map(b => b.name).join(', ')} — ${COMPANY}`
+    : `Happy Birthday ${employeeName}! — ${COMPANY}`;
+
+  const bodyHtml = isHrDigest
+    ? `<p style="margin:0 0 14px;color:#111827;font-size:14px">Hello HR / Team,</p>
+       <p style="margin:0 0 16px;color:#374151;font-size:13.5px;line-height:1.6">The following team member(s) are celebrating their birthday today (<strong>${date}</strong>):</p>
+       <ul style="margin:0 0 20px;padding-left:20px;color:#111827;font-size:13.5px;line-height:1.8">
+         ${birthdayList.map(b => `<li><strong>${b.name}</strong> (${b.employee_id}) — ${b.department || 'Operations'} · ${b.designation || 'Staff'}</li>`).join('')}
+       </ul>`
+    : `<p style="margin:0 0 14px;color:#111827;font-size:15px">Dear <strong>${employeeName}</strong>,</p>
+       <p style="margin:0 0 18px;color:#374151;font-size:14px;line-height:1.7">Wishing you a very Happy Birthday filled with good health, happiness, and continued success! Thank you for being a valued part of <strong>${COMPANY}</strong>.</p>`;
+
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${subject}</title></head>
+<body style="margin:0;padding:0;background:#f4f5f7;font-family:Arial,sans-serif">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f5f7;padding:32px 16px">
+    <tr><td align="center">
+      <table width="100%" style="max-width:560px;background:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 4px 20px rgba(0,0,0,0.08)">
+        <tr><td style="background:linear-gradient(135deg,#b8873f,#8a6020);padding:26px 32px;text-align:center">
+          <p style="margin:0 0 4px;color:rgba(255,255,255,0.8);font-size:11px;letter-spacing:1.5px;text-transform:uppercase;font-weight:700">${COMPANY}</p>
+          <h1 style="margin:0;color:#ffffff;font-size:21px">${isHrDigest ? 'Employee Birthday Reminder' : 'Happy Birthday!'}</h1>
+        </td></tr>
+        <tr><td style="padding:28px 32px">${bodyHtml}</td></tr>
+        <tr><td style="background:#f8fafc;padding:16px 32px;text-align:center;border-top:1px solid #e2e8f0">
+          <p style="margin:0;color:#94a3b8;font-size:11px">${COMPANY} · HRMS Celebrations</p>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>`;
+
+  return sendEmailData({ toEmail, subject, html });
+}
+

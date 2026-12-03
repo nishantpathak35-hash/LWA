@@ -264,46 +264,82 @@ export async function inviteUserAdmin(payload, session) {
     );
   }
 
-  // Synchronize employee record into site_employees master
+  // Synchronize employee record into site_employees master without creating duplicates
   try {
-    const empId = payload.employeeId || `EMP-${Date.now().toString().slice(-4)}`;
-    const empName = payload.name || normEmail.split('@')[0];
+    const empName = (payload.name || '').trim() || normEmail.split('@')[0];
     const empDept = payload.department || 'Site Operations';
     const empDesig = payload.designation || (payload.roles && payload.roles.length ? payload.roles[0] : 'Site Engineer');
     const empPhone = payload.mobileNumber || '';
     const nowIso = new Date().toISOString();
 
     const existingEmp = await queryGet(
-      `SELECT id FROM site_employees WHERE employee_id = ? OR LOWER(user_email) = ? OR LOWER(email) = ?`,
-      [empId, normEmail, normEmail]
+      `SELECT id, employee_id FROM site_employees WHERE LOWER(user_email) = ? OR LOWER(email) = ? OR (? <> '' AND employee_id = ?) LIMIT 1`,
+      [normEmail, normEmail, payload.employeeId || '', payload.employeeId || '']
     );
 
+    const empId = String(payload.employeeId || existingEmp?.employee_id || `EMP-${Date.now().toString().slice(-6)}`).trim();
+
     if (existingEmp) {
+      // Check employee_id conflict with a different row before changing
+      const idConflict = empId !== existingEmp.employee_id
+        ? await queryGet(`SELECT id FROM site_employees WHERE employee_id = ? AND id <> ?`, [empId, existingEmp.id])
+        : null;
+      const finalEmpId = idConflict ? existingEmp.employee_id : empId;
+
       await queryRun(
         `UPDATE site_employees
          SET employee_id = ?, user_email = ?, name = ?, designation = ?, department = ?, phone = ?, email = ?, status = 'active', updated_at = ?
          WHERE id = ?`,
-        [empId, normEmail, empName, empDesig, empDept, empPhone, normEmail, nowIso, existingEmp.id]
+        [finalEmpId, normEmail, empName, empDesig, empDept, empPhone, normEmail, nowIso, existingEmp.id]
       );
+      await queryRun(`UPDATE users SET employee_id = ? WHERE LOWER(email) = ?`, [finalEmpId, normEmail]);
     } else {
       await queryRun(
-        `INSERT INTO site_employees (employee_id, user_email, name, designation, department, phone, email, status, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)`,
-        [empId, normEmail, empName, empDesig, empDept, empPhone, normEmail, nowIso, nowIso]
+        `INSERT INTO site_employees (employee_id, user_email, name, designation, department, phone, email, status, joining_date, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)`,
+        [empId, normEmail, empName, empDesig, empDept, empPhone, normEmail, nowIso.split('T')[0], nowIso, nowIso]
       );
+      await queryRun(`UPDATE users SET employee_id = ? WHERE LOWER(email) = ?`, [empId, normEmail]);
+
+      // Seed current year leave balances if leave types table is present
+      try {
+        const currentYear = new Date().getFullYear();
+        const leaveTypes = await queryAll(`SELECT code, default_quota_annual FROM hrms_leave_types WHERE is_active = 1`);
+        for (const lt of leaveTypes) {
+          await queryRun(
+            `INSERT OR IGNORE INTO hrms_leave_balances (employee_id, leave_type_code, year, total_allocated, balance) VALUES (?, ?, ?, ?, ?)`,
+            [empId, lt.code, currentYear, lt.default_quota_annual, lt.default_quota_annual]
+          );
+        }
+      } catch (e) {}
     }
+
+    const syncedEmpId = existingEmp?.employee_id && empId !== existingEmp.employee_id
+      ? (await queryGet(`SELECT employee_id FROM site_employees WHERE id = ?`, [existingEmp.id]))?.employee_id || empId
+      : empId;
 
     // If primary project specified, allocate employee to that project
     if (payload.primaryProject) {
       await queryRun(
         `UPDATE site_project_allocations SET is_primary = 0 WHERE employee_id = ? AND status = 'active'`,
-        [empId]
+        [syncedEmpId]
       );
-      await queryRun(
-        `INSERT INTO site_project_allocations (employee_id, project, role_at_site, is_primary, status, start_date, allocated_by, created_at, updated_at)
-         VALUES (?, ?, ?, 1, 'active', ?, ?, ?, ?)`,
-        [empId, payload.primaryProject, empDesig, nowIso.split('T')[0], session?.email || 'admin', nowIso, nowIso]
+      const existingAlloc = await queryGet(
+        `SELECT id FROM site_project_allocations WHERE employee_id = ? AND project = ?`,
+        [syncedEmpId, payload.primaryProject]
       );
+      if (existingAlloc) {
+        await queryRun(
+          `UPDATE site_project_allocations SET is_primary = 1, status = 'active', updated_at = ? WHERE id = ?`,
+          [nowIso, existingAlloc.id]
+        );
+      } else {
+        await queryRun(
+          `INSERT INTO site_project_allocations (employee_id, project, role_at_site, is_primary, status, start_date, allocated_by, created_at, updated_at)
+           VALUES (?, ?, ?, 1, 'active', ?, ?, ?, ?)`,
+          [syncedEmpId, payload.primaryProject, empDesig, nowIso.split('T')[0], session?.email || 'admin', nowIso, nowIso]
+        );
+      }
     }
   } catch (syncErr) {
     console.warn('Sync to site_employees warning:', syncErr.message);

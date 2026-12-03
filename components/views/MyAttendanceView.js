@@ -11,11 +11,14 @@ import {
   Clock, MapPin, Camera, CheckCircle2, AlertTriangle, 
   XCircle, RotateCcw, Calendar, History, ShieldAlert,
   ArrowRight, ShieldCheck, User, Building2, Eye, ExternalLink,
-  ChevronRight, RefreshCw, Send, Check, Award, Bell, FileText, Plus, Upload, Smartphone, Monitor
+  ChevronRight, RefreshCw, Send, Check, Award, Bell, FileText, Plus, Upload, Smartphone, Monitor,
+  Download, IndianRupee
 } from 'lucide-react';
+import { HrmsDocumentsSection } from './hrms/HrmsDocumentsOnboarding';
+import { generatePayslipPdf } from '../../app/lib/payslipPdfGenerator';
 
 export default function MyAttendanceView() {
-  const { user, projects: rawProjects, callRpc } = useAppState();
+  const { user, projects: rawProjects, companySettings, callRpc } = useAppState();
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -36,7 +39,21 @@ export default function MyAttendanceView() {
   const [myLeaveRequests, setMyLeaveRequests] = useState([]);
   const [leaveTypes, setLeaveTypes] = useState([]);
   const [companyHolidays, setCompanyHolidays] = useState([]);
+  const [shifts, setShifts] = useState([]);
+  const [holidayYearFilter, setHolidayYearFilter] = useState(new Date().getFullYear());
   const [announcements, setAnnouncements] = useState([]);
+  const [compOffSummary, setCompOffSummary] = useState(null);
+  const [compOffModalOpen, setCompOffModalOpen] = useState(false);
+  const [submittingCompOff, setSubmittingCompOff] = useState(false);
+  const [compOffForm, setCompOffForm] = useState({
+    worked_date: new Date().toISOString().split('T')[0],
+    work_type: 'holiday',
+    hours_worked: 8.5,
+    credit_days: 1,
+    reason: ''
+  });
+  const [myPayslips, setMyPayslips] = useState([]);
+  const [teamApprovals, setTeamApprovals] = useState({ leaves: [], compOffs: [], regularisations: [], totalPending: 0 });
   const [applyLeaveModalOpen, setApplyLeaveModalOpen] = useState(false);
   const [applyLeaveForm, setApplyLeaveForm] = useState({
     leave_type_code: 'CL',
@@ -106,6 +123,9 @@ export default function MyAttendanceView() {
   const [gpsAddress, setGpsAddress] = useState('');
   const [gpsError, setGpsError] = useState(null);
   const gpsWatchIdRef = useRef(null);
+  const cameraRequest = useRef(0);
+  const gpsRequest = useRef(0);
+  const bestFix = useRef(null);
   const geoDebounceRef = useRef(null);
 
   // Regularisation modal state
@@ -151,18 +171,29 @@ export default function MyAttendanceView() {
     setLoading(true);
     setError(null);
     try {
-      const [todayData, historyData, regData, typesData, holidaysData, annData] = await Promise.all([
+      const [todayData, historyData, regData, typesData, holidaysData, annData, approvalsData, shiftsData] = await Promise.all([
         callRpc('getMyAttendanceToday'),
         callRpc('getMyAttendanceHistory', { limit: 30 }),
         callRpc('listAttendanceRegularisations', {}),
         callRpc('getLeaveTypes').catch(() => []),
-        callRpc('getHrmsHolidays', { year: new Date().getFullYear() }).catch(() => []),
-        callRpc('getHrmsAnnouncements').catch(() => [])
+        callRpc('getHrmsHolidays', { year: holidayYearFilter }).catch(() => []),
+        callRpc('getHrmsAnnouncements').catch(() => []),
+        callRpc('getPendingApprovalsSummary').catch(() => null),
+        callRpc('getHrmsShifts').catch(() => [])
       ]);
 
       if (Array.isArray(typesData)) setLeaveTypes(typesData);
       if (Array.isArray(holidaysData)) setCompanyHolidays(holidaysData);
       if (Array.isArray(annData)) setAnnouncements(annData);
+      if (Array.isArray(shiftsData)) setShifts(shiftsData);
+      if (approvalsData) {
+        setTeamApprovals({
+          leaves: approvalsData.leaves || [],
+          compOffs: approvalsData.compOffs || [],
+          regularisations: approvalsData.regularisations || [],
+          totalPending: approvalsData.totalPending || 0
+        });
+      }
 
       if (todayData) {
         setEmployeeProfile(todayData.employee);
@@ -175,12 +206,16 @@ export default function MyAttendanceView() {
 
         if (todayData.employee?.employee_id) {
           try {
-            const [bals, reqs] = await Promise.all([
+            const [bals, reqs, compSum, slips] = await Promise.all([
               callRpc('getEmployeeLeaveBalances', { employee_id: todayData.employee.employee_id }),
-              callRpc('listLeaveRequests', { employee_id: todayData.employee.employee_id })
+              callRpc('listLeaveRequests', { employee_id: todayData.employee.employee_id }),
+              callRpc('getCompOffSummary', { employee_id: todayData.employee.employee_id }).catch(() => null),
+              callRpc('listPayslips', { selfOnly: true }).catch(() => [])
             ]);
             if (Array.isArray(bals)) setLeaveBalances(bals);
             if (Array.isArray(reqs)) setMyLeaveRequests(reqs);
+            if (compSum) setCompOffSummary(compSum);
+            if (Array.isArray(slips)) setMyPayslips(slips);
           } catch (e) {}
         }
       }
@@ -201,7 +236,7 @@ export default function MyAttendanceView() {
     } finally {
       setLoading(false);
     }
-  }, [callRpc, projectList]);
+  }, [callRpc, projectList, holidayYearFilter]);
 
   useEffect(() => {
     loadAttendanceData();
@@ -211,6 +246,7 @@ export default function MyAttendanceView() {
   // Camera & GPS Handling
   // -------------------------------------------------------------
   const stopCamera = useCallback(() => {
+    cameraRequest.current++;
     if (streamRef.current) {
       streamRef.current.getTracks().forEach(track => {
         track.stop();
@@ -221,6 +257,8 @@ export default function MyAttendanceView() {
   }, []);
 
   const startCamera = useCallback(async () => {
+    stopCamera();
+    const request = cameraRequest.current;
     setCameraError(null);
     setSelfiePreview(null);
     try {
@@ -235,11 +273,16 @@ export default function MyAttendanceView() {
       let stream;
       try {
         stream = await navigator.mediaDevices.getUserMedia(constraints);
-      } catch {
-        // Fallback without specific constraints
+      } catch (error) {
+        if (request !== cameraRequest.current || error.name !== 'OverconstrainedError') throw error;
+        // Retry when the camera cannot satisfy the requested constraints.
         stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
       }
 
+      if (request !== cameraRequest.current) {
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
       streamRef.current = stream;
       setCameraActive(true);
 
@@ -248,21 +291,25 @@ export default function MyAttendanceView() {
         videoRef.current.play().catch(e => console.warn('Video play error:', e));
       }
     } catch (err) {
+      if (request !== cameraRequest.current) return;
       console.error('Camera access error:', err);
       setCameraError('Camera access denied. Please grant permission in your browser to verify selfie attendance.');
       setCameraActive(false);
     }
-  }, []);
+  }, [stopCamera]);
 
   // Native file upload / mobile camera capture fallback
   const handleFileCapture = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    stopCamera();
+    const request = cameraRequest.current;
     const reader = new FileReader();
     reader.onload = (readerEvent) => {
       const img = new Image();
       img.onload = () => {
+        if (request !== cameraRequest.current) return;
         const canvas = document.createElement('canvas');
         let width = img.width;
         let height = img.height;
@@ -295,8 +342,9 @@ export default function MyAttendanceView() {
     if (!videoRef.current) return;
     try {
       const video = videoRef.current;
+      if (!video.videoWidth || video.readyState < 2) { setCameraError('Camera is starting. Please try the selfie again.'); return; }
       const canvas = document.createElement('canvas');
-      canvas.width = video.videoWidth || 640;
+      canvas.width = video.videoWidth;
       canvas.height = video.videoHeight || 480;
       const ctx = canvas.getContext('2d');
       // Mirror image horizontally for standard selfie feel
@@ -313,6 +361,8 @@ export default function MyAttendanceView() {
   }, [stopCamera]);
 
   const stopGpsWatching = useCallback(() => {
+    gpsRequest.current++;
+    clearTimeout(geoDebounceRef.current);
     if (gpsWatchIdRef.current != null && typeof navigator !== 'undefined' && navigator.geolocation) {
       navigator.geolocation.clearWatch(gpsWatchIdRef.current);
       gpsWatchIdRef.current = null;
@@ -321,6 +371,11 @@ export default function MyAttendanceView() {
   }, []);
 
   const fetchGpsLocation = useCallback(() => {
+    stopGpsWatching();
+    const request = gpsRequest.current;
+    bestFix.current = null;
+    setGpsCoords(null);
+    setGpsAddress('');
     setGpsLoading(true);
     setGpsError(null);
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
@@ -329,67 +384,31 @@ export default function MyAttendanceView() {
       return;
     }
 
-    if (gpsWatchIdRef.current != null) {
-      navigator.geolocation.clearWatch(gpsWatchIdRef.current);
-      gpsWatchIdRef.current = null;
-    }
-
     const onPositionSuccess = (pos) => {
       const { latitude, longitude, accuracy } = pos.coords;
       const roundedAcc = Math.round(accuracy);
-      setGpsCoords(prev => {
-        // If we already have a significantly more accurate fix, do not degrade to coarse cell-tower
-        if (prev && prev.accuracy < roundedAcc && (roundedAcc - prev.accuracy > 30)) {
-          return prev;
-        }
-        return { latitude, longitude, accuracy: roundedAcc };
-      });
-      // Refine precision: stop spinner when high precision is confirmed
-      if (roundedAcc <= 60) {
-        setGpsLoading(false);
-      }
-
+      if (request !== gpsRequest.current || !Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
+      if (bestFix.current && roundedAcc > bestFix.current.accuracy + 30) return;
+      const fix = { latitude, longitude, accuracy: roundedAcc };
+      bestFix.current = fix;
+      setGpsCoords(fix);
+      setGpsError(null);
+      setGpsAddress('');
+      setGpsLoading(false);
       // Debounce reverse geocoding so rapid GPS fixes don't get 429 rate-limited
       if (geoDebounceRef.current) clearTimeout(geoDebounceRef.current);
       geoDebounceRef.current = setTimeout(async () => {
         try {
           const geoRes = await callRpc('reverseGeocodeLocation', { latitude, longitude });
-          if (geoRes && geoRes.address) {
-            setGpsAddress(geoRes.address);
-            return;
-          }
-        } catch { }
-
-        try {
-          const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&addressdetails=1`);
-          if (res.ok) {
-            const data = await res.json();
-            if (data && data.address) {
-              const a = data.address;
-              const street = a.road || a.pedestrian || a.path || a.amenity || a.building || a.commercial || a.industrial || a.residential || a.neighbourhood || '';
-              const locality = a.suburb || a.neighbourhood || a.residential || a.subdivision || a.quarter || a.village || '';
-              const city = a.city || a.town || a.city_district || a.municipality || '';
-              const state = a.state || '';
-              const pin = a.postcode || '';
-              const subdistrict = (!locality && !city) ? (a.subdistrict || a.county || '') : '';
-              const parts = [street, locality, subdistrict, city, state, pin].filter(Boolean);
-              if (parts.length >= 2) {
-                setGpsAddress(parts.join(', '));
-                return;
-              }
-            }
-            if (data && data.display_name) {
-              setGpsAddress(data.display_name);
-              return;
-            }
-          }
-        } catch { }
-
-        setGpsAddress(`${latitude.toFixed(6)}°, ${longitude.toFixed(6)}°`);
+          if (request === gpsRequest.current && bestFix.current === fix) setGpsAddress(geoRes?.address || '');
+        } catch {
+          // The server can resolve an address when the punch is submitted.
+        }
       }, 600);
     };
 
     const onPositionError = (err) => {
+      if (request !== gpsRequest.current || bestFix.current) return;
       setGpsLoading(false);
       let errMsg = 'Unable to retrieve GPS coordinates. Please enable location permissions.';
       if (err.code === 1) errMsg = 'Location permission denied. Please allow location access in your browser settings.';
@@ -405,11 +424,6 @@ export default function MyAttendanceView() {
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
     );
 
-    // Safety stop: do not leave spinner indefinitely
-    setTimeout(() => {
-      setGpsLoading(false);
-    }, 6000);
-
     // Continuous high-precision satellite tracking
     try {
       gpsWatchIdRef.current = navigator.geolocation.watchPosition(
@@ -420,7 +434,7 @@ export default function MyAttendanceView() {
     } catch (e) {
       console.warn('watchPosition error:', e);
     }
-  }, [callRpc]);
+  }, [callRpc, stopGpsWatching]);
 
   // Component unmount hardware cleanup
   useEffect(() => {
@@ -447,9 +461,7 @@ export default function MyAttendanceView() {
     setSelfiePreview(null);
     setOutOfSiteWarning(null);
     fetchGpsLocation();
-    setTimeout(() => {
-      startCamera();
-    }, 200);
+    startCamera();
   };
 
   const handleClosePunchModal = () => {
@@ -525,8 +537,8 @@ export default function MyAttendanceView() {
         employee_id: employeeProfile.employee_id,
         project: regFormData.project || activeProject || 'General Project',
         date: regFormData.date,
-        proposed_punch_in: regFormData.proposed_punch_in ? `${regFormData.date}T${regFormData.proposed_punch_in}:00` : null,
-        proposed_punch_out: regFormData.proposed_punch_out ? `${regFormData.date}T${regFormData.proposed_punch_out}:00` : null,
+        proposed_punch_in: regFormData.proposed_punch_in ? `${regFormData.date}T${regFormData.proposed_punch_in}:00+05:30` : null,
+        proposed_punch_out: regFormData.proposed_punch_out ? `${regFormData.date}T${regFormData.proposed_punch_out}:00+05:30` : null,
         reason: regFormData.reason.trim()
       });
 
@@ -880,6 +892,16 @@ export default function MyAttendanceView() {
           <Calendar className="w-3.5 h-3.5" /> Leaves & Balances ({myLeaveRequests.length})
         </button>
         <button
+          onClick={() => setActiveTab('comp_off')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+            activeTab === 'comp_off'
+              ? 'bg-amber-500 text-slate-950 shadow-sm'
+              : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
+          }`}
+        >
+          <Calendar className="w-3.5 h-3.5" /> Comp-Off ({compOffSummary?.balance?.available ?? 0})
+        </button>
+        <button
           onClick={() => setActiveTab('holidays')}
           className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
             activeTab === 'holidays'
@@ -889,6 +911,38 @@ export default function MyAttendanceView() {
         >
           <Award className="w-3.5 h-3.5" /> Shift & Holidays
         </button>
+        <button
+          onClick={() => setActiveTab('documents')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+            activeTab === 'documents'
+              ? 'bg-amber-500 text-slate-950 shadow-sm'
+              : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
+          }`}
+        >
+          <FileText className="w-3.5 h-3.5" /> My Documents
+        </button>
+        <button
+          onClick={() => setActiveTab('payslips')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+            activeTab === 'payslips'
+              ? 'bg-amber-500 text-slate-950 shadow-sm'
+              : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
+          }`}
+        >
+          <IndianRupee className="w-3.5 h-3.5" /> My Payslips ({myPayslips.length})
+        </button>
+        {teamApprovals.totalPending > 0 && (
+          <button
+            onClick={() => setActiveTab('team_approvals')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+              activeTab === 'team_approvals'
+                ? 'bg-amber-500 text-slate-950 shadow-sm'
+                : 'text-amber-500 hover:bg-amber-500/10'
+            }`}
+          >
+            <CheckCircle2 className="w-3.5 h-3.5" /> Team Approvals ({teamApprovals.totalPending})
+          </button>
+        )}
         <button
           onClick={() => setActiveTab('announcements')}
           className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
@@ -1647,8 +1701,9 @@ export default function MyAttendanceView() {
                     <TableHeader>
                       <TableRow>
                         <TableHead>Leave Type</TableHead>
-                        <TableHead>Duration</TableHead>
+                        <TableHead>Dates</TableHead>
                         <TableHead>Days</TableHead>
+                        <TableHead>Applied On</TableHead>
                         <TableHead>Reason</TableHead>
                         <TableHead>Status</TableHead>
                         <TableHead>Approver Remarks</TableHead>
@@ -1665,6 +1720,9 @@ export default function MyAttendanceView() {
                           </TableCell>
                           <TableCell className="text-xs font-bold">
                             {lv.total_days} {lv.total_days === 1 ? 'day' : 'days'}
+                          </TableCell>
+                          <TableCell className="text-xs text-muted-foreground font-mono">
+                            {lv.applied_at ? new Date(lv.applied_at).toLocaleDateString('en-IN') : '—'}
                           </TableCell>
                           <TableCell className="text-xs text-muted-foreground max-w-xs truncate">
                             {lv.reason}
@@ -1708,48 +1766,366 @@ export default function MyAttendanceView() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-4 space-y-3 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">Assigned Shift:</span>
-                  <span className="font-bold text-foreground">General Shift (09:30 - 18:30)</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">Standard Hours:</span>
-                  <span className="font-semibold text-foreground">8.5 hrs / day</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">Grace Period:</span>
-                  <span className="font-medium text-foreground">15 minutes</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">Weekly Off:</span>
-                  <span className="font-bold text-primary">{employeeProfile?.weekly_off || 'Sunday'}</span>
-                </div>
+                {(() => {
+                  const assignedShift =
+                    shifts.find(s => Number(s.id) === Number(employeeProfile?.shift_id)) ||
+                    shifts.find(s => Number(s.is_default) === 1) ||
+                    shifts[0];
+                  return (
+                    <>
+                      <div className="flex items-center justify-between">
+                        <span className="text-muted-foreground">Assigned Shift:</span>
+                        <span className="font-bold text-foreground">
+                          {assignedShift
+                            ? `${assignedShift.name} (${assignedShift.start_time} - ${assignedShift.end_time})`
+                            : 'General Shift (09:30 - 18:30)'}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-muted-foreground">Standard Hours:</span>
+                        <span className="font-semibold text-foreground">
+                          {assignedShift?.full_day_hours ?? 8.5} hrs / day
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-muted-foreground">Grace Period:</span>
+                        <span className="font-medium text-foreground">
+                          {assignedShift?.grace_minutes ?? 15} minutes
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-muted-foreground">Weekly Off:</span>
+                        <span className="font-bold text-primary">{employeeProfile?.weekly_off || 'Sunday'}</span>
+                      </div>
+                    </>
+                  );
+                })()}
               </CardContent>
             </Card>
 
             <Card className="bg-card border-border shadow-xs">
-              <CardHeader className="p-4 border-b border-border">
+              <CardHeader className="p-4 border-b border-border flex flex-row items-center justify-between">
                 <CardTitle className="text-xs font-bold uppercase tracking-wider flex items-center gap-2">
                   <Award className="w-4 h-4 text-amber-500" />
                   Official Company Holidays ({companyHolidays.length})
                 </CardTitle>
+                <Select
+                  value={holidayYearFilter}
+                  onChange={(e) => setHolidayYearFilter(Number(e.target.value))}
+                  className="h-7 text-xs w-24"
+                >
+                  {[new Date().getFullYear() - 1, new Date().getFullYear(), new Date().getFullYear() + 1].map(y => (
+                    <option key={y} value={y}>{y}</option>
+                  ))}
+                </Select>
               </CardHeader>
-              <CardContent className="p-0 max-h-72 overflow-y-auto">
+              <CardContent className="p-0 max-h-80 overflow-y-auto">
                 <Table>
                   <TableHeader>
                     <TableRow>
                       <TableHead>Holiday</TableHead>
+                      <TableHead>Category</TableHead>
                       <TableHead>Date</TableHead>
                       <TableHead>Day</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {companyHolidays.map(h => (
-                      <TableRow key={h.id}>
-                        <TableCell className="text-xs font-semibold text-foreground">{h.title}</TableCell>
-                        <TableCell className="text-xs font-mono">{h.date}</TableCell>
-                        <TableCell className="text-xs text-muted-foreground">
-                          {new Date(h.date).toLocaleDateString('en-US', { weekday: 'short' })}
+                    {companyHolidays.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={4} className="text-center py-6 text-xs text-muted-foreground">
+                          No holidays configured for {holidayYearFilter}.
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      companyHolidays.map(h => (
+                        <TableRow key={h.id}>
+                          <TableCell>
+                            <div className="text-xs font-semibold text-foreground">{h.title}</div>
+                            {h.description && <div className="text-[11px] text-muted-foreground">{h.description}</div>}
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant="outline" className="text-[10px] capitalize">{h.type || 'national'}</Badge>
+                          </TableCell>
+                          <TableCell className="text-xs font-mono">{h.date}</TableCell>
+                          <TableCell className="text-xs text-muted-foreground">
+                            {new Date(`${h.date}T00:00:00`).toLocaleDateString('en-US', { weekday: 'short' })}
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      )}
+
+      {/* ── TAB 5B: Compensatory Off (Comp-Off) ── */}
+      {activeTab === 'comp_off' && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3.5">
+            <Card className="bg-card border-border shadow-xs"><CardContent className="p-4">
+              <span className="text-[11px] font-semibold text-muted-foreground uppercase">Available Balance</span>
+              <div className="text-2xl font-bold mt-1 text-emerald-500">{compOffSummary?.balance?.available ?? 0}</div>
+            </CardContent></Card>
+            <Card className="bg-card border-border shadow-xs"><CardContent className="p-4">
+              <span className="text-[11px] font-semibold text-muted-foreground uppercase">Earned Total</span>
+              <div className="text-2xl font-bold mt-1 text-primary">{compOffSummary?.balance?.earned ?? 0}</div>
+            </CardContent></Card>
+            <Card className="bg-card border-border shadow-xs"><CardContent className="p-4">
+              <span className="text-[11px] font-semibold text-muted-foreground uppercase">Utilised</span>
+              <div className="text-2xl font-bold mt-1 text-blue-500">{compOffSummary?.balance?.utilised ?? 0}</div>
+            </CardContent></Card>
+            <Card className="bg-card border-border shadow-xs"><CardContent className="p-4">
+              <span className="text-[11px] font-semibold text-muted-foreground uppercase">Pending Approval</span>
+              <div className="text-2xl font-bold mt-1 text-amber-500">{compOffSummary?.balance?.pending ?? 0}</div>
+            </CardContent></Card>
+            <Card className="bg-card border-border shadow-xs"><CardContent className="p-4">
+              <span className="text-[11px] font-semibold text-muted-foreground uppercase">Expired</span>
+              <div className="text-2xl font-bold mt-1 text-muted-foreground">{compOffSummary?.balance?.expired ?? 0}</div>
+            </CardContent></Card>
+          </div>
+
+          <Card className="bg-card border-border shadow-xs">
+            <CardHeader className="border-b border-border py-3.5 px-6 flex flex-row items-center justify-between">
+              <CardTitle className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center gap-2">
+                <Calendar className="w-4 h-4 text-amber-500" />
+                My Compensatory Off Requests
+              </CardTitle>
+              <Button size="sm" onClick={() => setCompOffModalOpen(true)} className="text-xs">
+                + Request Comp-Off Credit
+              </Button>
+            </CardHeader>
+            <CardContent className="p-0 overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Worked Date</TableHead>
+                    <TableHead>Work Type</TableHead>
+                    <TableHead>Hours</TableHead>
+                    <TableHead>Credit Days</TableHead>
+                    <TableHead>Expires On</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Remarks</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {(compOffSummary?.requests || []).length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={7} className="text-center py-10 text-xs text-muted-foreground">
+                        No Comp-Off requests recorded yet.
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    compOffSummary.requests.map(req => (
+                      <TableRow key={req.id}>
+                        <TableCell className="text-xs font-mono">{req.worked_date}</TableCell>
+                        <TableCell className="text-xs capitalize">{String(req.work_type || '').replace(/_/g, ' ')}</TableCell>
+                        <TableCell className="text-xs font-mono">{req.hours_worked || '—'}</TableCell>
+                        <TableCell className="text-xs font-bold">{req.credit_days}d (Used: {req.used_days || 0}d)</TableCell>
+                        <TableCell className="text-xs font-mono text-muted-foreground">{req.expires_at || '—'}</TableCell>
+                        <TableCell>
+                          <Badge variant="outline" className={`text-[10px] font-bold uppercase ${
+                            req.status === 'approved' ? 'text-emerald-500 border-emerald-500/30' :
+                            req.status === 'rejected' ? 'text-rose-500 border-rose-500/30' :
+                            'text-amber-500 border-amber-500/30'
+                          }`}>{req.status}</Badge>
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground">{req.review_remarks || req.reason}</TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* ── TAB 5C: My Documents ── */}
+      {activeTab === 'documents' && employeeProfile?.employee_id && (
+        <HrmsDocumentsSection
+          callRpc={callRpc}
+          isHR={false}
+          selfEmployeeId={employeeProfile.employee_id}
+          showToast={(m) => { setSuccessToast(m); setTimeout(() => setSuccessToast(null), 4000); }}
+        />
+      )}
+
+      {/* ── TAB 5D: My Payslips ── */}
+      {activeTab === 'payslips' && (
+        <Card className="bg-card border-border shadow-xs">
+          <CardHeader className="border-b border-border py-3.5 px-6 flex flex-row items-center justify-between">
+            <CardTitle className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center gap-2">
+              <IndianRupee className="w-4 h-4 text-amber-500" />
+              My Monthly Payslips
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="p-0 overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Period</TableHead>
+                  <TableHead className="text-right">Payable Days</TableHead>
+                  <TableHead className="text-right">Gross Earnings</TableHead>
+                  <TableHead className="text-right">Total Deductions</TableHead>
+                  <TableHead className="text-right">Net Salary</TableHead>
+                  <TableHead className="text-right">Payslip PDF</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {myPayslips.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={6} className="text-center py-10 text-xs text-muted-foreground">
+                      No published payslips available for your profile yet.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  myPayslips.map(slip => (
+                    <TableRow key={slip.id}>
+                      <TableCell className="text-xs font-semibold">
+                        {new Date(slip.year, slip.month - 1).toLocaleString('default', { month: 'long' })} {slip.year}
+                      </TableCell>
+                      <TableCell className="text-xs text-right font-mono">{slip.payable_days} / {slip.calendar_days}</TableCell>
+                      <TableCell className="text-xs text-right font-mono">₹{Number(slip.gross_earnings || 0).toLocaleString('en-IN')}</TableCell>
+                      <TableCell className="text-xs text-right font-mono text-rose-500">₹{Number(slip.total_deductions || 0).toLocaleString('en-IN')}</TableCell>
+                      <TableCell className="text-xs text-right font-bold text-emerald-500">₹{Number(slip.net_salary || 0).toLocaleString('en-IN')}</TableCell>
+                      <TableCell className="text-right">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => generatePayslipPdf(slip, companySettings)}
+                          className="h-7 text-xs gap-1"
+                        >
+                          <Download className="w-3.5 h-3.5" /> Download PDF
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* ── TAB 5E: Team Approvals (Reporting Manager) ── */}
+      {activeTab === 'team_approvals' && (
+        <div className="space-y-6">
+          <Card className="bg-card border-border shadow-xs">
+            <CardHeader className="border-b border-border py-3.5 px-6">
+              <CardTitle className="text-xs font-bold text-foreground uppercase tracking-wider">
+                Pending Team Leave Approvals ({teamApprovals.leaves.length})
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="p-0 overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Employee</TableHead>
+                    <TableHead>Leave Type</TableHead>
+                    <TableHead>Dates</TableHead>
+                    <TableHead>Days</TableHead>
+                    <TableHead>Applied On</TableHead>
+                    <TableHead className="text-right">Decision</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {teamApprovals.leaves.length === 0 ? (
+                    <TableRow><TableCell colSpan={6} className="text-center py-6 text-xs text-muted-foreground">No pending team leave requests.</TableCell></TableRow>
+                  ) : (
+                    teamApprovals.leaves.map(lv => (
+                      <TableRow key={lv.id}>
+                        <TableCell className="text-xs font-bold">{lv.employee_name} <span className="font-mono text-muted-foreground">({lv.employee_id})</span></TableCell>
+                        <TableCell className="text-xs">{lv.leave_type_name || lv.leave_type_code}</TableCell>
+                        <TableCell className="text-xs font-mono">{lv.start_date} to {lv.end_date}</TableCell>
+                        <TableCell className="text-xs font-bold">{lv.total_days}d</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">{lv.applied_at ? new Date(lv.applied_at).toLocaleDateString('en-IN') : '—'}</TableCell>
+                        <TableCell className="text-right space-x-1.5">
+                          <Button
+                            size="sm"
+                            onClick={async () => {
+                              await callRpc('reviewLeaveRequest', { request_id: lv.id, action: 'approve', remarks: 'Approved by Manager' });
+                              setSuccessToast('Leave approved');
+                              await loadAttendanceData();
+                            }}
+                            className="h-7 px-2 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                          >
+                            Approve
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={async () => {
+                              const remarks = window.prompt('Rejection reason:') || '';
+                              await callRpc('reviewLeaveRequest', { request_id: lv.id, action: 'reject', remarks });
+                              setSuccessToast('Leave rejected');
+                              await loadAttendanceData();
+                            }}
+                            className="h-7 px-2 text-xs text-rose-500 border-rose-500/30"
+                          >
+                            Reject
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+
+          {teamApprovals.compOffs.length > 0 && (
+            <Card className="bg-card border-border shadow-xs">
+              <CardHeader className="border-b border-border py-3.5 px-6">
+                <CardTitle className="text-xs font-bold text-foreground uppercase tracking-wider">
+                  Pending Team Comp-Off Requests ({teamApprovals.compOffs.length})
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-0 overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Employee</TableHead>
+                      <TableHead>Worked Date</TableHead>
+                      <TableHead>Credit</TableHead>
+                      <TableHead>Reason</TableHead>
+                      <TableHead className="text-right">Decision</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {teamApprovals.compOffs.map(c => (
+                      <TableRow key={c.id}>
+                        <TableCell className="text-xs font-bold">{c.employee_name} ({c.employee_id})</TableCell>
+                        <TableCell className="text-xs font-mono">{c.worked_date}</TableCell>
+                        <TableCell className="text-xs font-bold">{c.credit_days}d</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">{c.reason}</TableCell>
+                        <TableCell className="text-right space-x-1.5">
+                          <Button
+                            size="sm"
+                            onClick={async () => {
+                              await callRpc('reviewCompOffRequest', { request_id: c.id, action: 'approve' });
+                              setSuccessToast('Comp-Off approved');
+                              await loadAttendanceData();
+                            }}
+                            className="h-7 px-2 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                          >
+                            Approve
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={async () => {
+                              const remarks = window.prompt('Rejection reason:') || '';
+                              await callRpc('reviewCompOffRequest', { request_id: c.id, action: 'reject', remarks });
+                              setSuccessToast('Comp-Off rejected');
+                              await loadAttendanceData();
+                            }}
+                            className="h-7 px-2 text-xs text-rose-500 border-rose-500/30"
+                          >
+                            Reject
+                          </Button>
                         </TableCell>
                       </TableRow>
                     ))}
@@ -1757,7 +2133,7 @@ export default function MyAttendanceView() {
                 </Table>
               </CardContent>
             </Card>
-          </div>
+          )}
         </div>
       )}
 
@@ -1792,6 +2168,103 @@ export default function MyAttendanceView() {
             )}
           </div>
         </div>
+      )}
+
+      {/* ── Modal: Request Comp-Off Credit ── */}
+      {compOffModalOpen && (
+        <Dialog
+          open={compOffModalOpen}
+          onClose={() => setCompOffModalOpen(false)}
+          title="Request Compensatory Off Credit"
+          maxWidth="max-w-md"
+        >
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setSubmittingCompOff(true);
+              try {
+                await callRpc('applyCompOffCredit', {
+                  ...compOffForm,
+                  employee_id: employeeProfile?.employee_id
+                });
+                setCompOffModalOpen(false);
+                setSuccessToast('Comp-Off credit request submitted for manager/HR approval.');
+                await loadAttendanceData();
+              } catch (err) {
+                alert(err.message || 'Failed to submit Comp-Off request');
+              } finally {
+                setSubmittingCompOff(false);
+              }
+            }}
+            className="space-y-3 text-xs"
+          >
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="font-semibold text-foreground">Date Worked *</label>
+                <Input
+                  type="date"
+                  required
+                  value={compOffForm.worked_date}
+                  onChange={(e) => setCompOffForm({ ...compOffForm, worked_date: e.target.value })}
+                  className="mt-1 h-8 text-xs"
+                />
+              </div>
+              <div>
+                <label className="font-semibold text-foreground">Work Type</label>
+                <Select
+                  value={compOffForm.work_type}
+                  onChange={(e) => setCompOffForm({ ...compOffForm, work_type: e.target.value })}
+                  className="mt-1 h-8 text-xs"
+                >
+                  <option value="holiday">Company Holiday</option>
+                  <option value="weekly_off">Weekly Off</option>
+                  <option value="extra_hours">Extra Working Day / Overtime</option>
+                </Select>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="font-semibold text-foreground">Hours Worked</label>
+                <Input
+                  type="number"
+                  step="0.5"
+                  required
+                  value={compOffForm.hours_worked}
+                  onChange={(e) => setCompOffForm({ ...compOffForm, hours_worked: Number(e.target.value) })}
+                  className="mt-1 h-8 text-xs"
+                />
+              </div>
+              <div>
+                <label className="font-semibold text-foreground">Credit Claimed (Days)</label>
+                <Select
+                  value={compOffForm.credit_days}
+                  onChange={(e) => setCompOffForm({ ...compOffForm, credit_days: Number(e.target.value) })}
+                  className="mt-1 h-8 text-xs"
+                >
+                  <option value={1}>1.0 Day (Full Day)</option>
+                  <option value={0.5}>0.5 Day (Half Day)</option>
+                </Select>
+              </div>
+            </div>
+            <div>
+              <label className="font-semibold text-foreground">Reason / Task Summary *</label>
+              <Textarea
+                required
+                rows={3}
+                value={compOffForm.reason}
+                onChange={(e) => setCompOffForm({ ...compOffForm, reason: e.target.value })}
+                placeholder="Describe work completed on holiday or weekly off..."
+                className="mt-1 text-xs"
+              />
+            </div>
+            <div className="pt-2 border-t border-border flex justify-end gap-2">
+              <Button type="button" variant="outline" size="sm" onClick={() => setCompOffModalOpen(false)}>Cancel</Button>
+              <Button type="submit" size="sm" disabled={submittingCompOff}>
+                {submittingCompOff ? 'Submitting...' : 'Submit Comp-Off Request'}
+              </Button>
+            </div>
+          </form>
+        </Dialog>
       )}
 
       {/* ── Modal: Apply Leave ── */}

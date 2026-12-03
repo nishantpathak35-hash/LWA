@@ -6,7 +6,7 @@ import { VendorRepository } from '../../vendors/repositories/VendorRepository.ts
 import { VendorPortalAuthService } from '../../vendor-portal/services/VendorPortalAuthService.ts';
 import { AuthService } from '../../core/services/AuthService.ts';
 import { logAudit } from '../../../../app/lib/api.js';
-import { uploadAttachment, deleteEntityAttachments } from '../../../../app/lib/api/attachments.js';
+import { uploadAttachment, deleteEntityAttachments, replaceInvoiceAttachment } from '../../../../app/lib/api/attachments.js';
 import { validateInvoiceFields, belongsToVendor } from './invoiceValidation.js';
 
 /**
@@ -526,23 +526,6 @@ export class InvoiceService {
       invoiceTotal: invoice_total
     }, { partial: true });
 
-    // Optional replacement attachment
-    if (updates.fileName && updates.fileData) {
-      try {
-        await deleteEntityAttachments('invoice', invoice.invoice_id);
-        await uploadAttachment({
-          entityType: 'invoice',
-          entityId: invoice.invoice_id,
-          fileName: updates.fileName,
-          fileType: updates.fileType || 'application/pdf',
-          fileSize: updates.fileSize || 0,
-          fileData: updates.fileData
-        }, session);
-      } catch (uploadErr: any) {
-        throw new Error(`Failed to upload updated attachment: ${uploadErr.message}`);
-      }
-    }
-
     const repoUpdates: Partial<IInvoice> = {
       invoice_number: newInvoiceNumber,
       invoice_date: updates.invoiceDate || invoice.invoice_date,
@@ -573,7 +556,15 @@ export class InvoiceService {
       repoUpdates.vendor_name = targetVendorName;
     }
 
-    await InvoiceRepository.update(invoice.invoice_id, repoUpdates);
+    const saveInvoice = () => InvoiceRepository.update(invoice.invoice_id, repoUpdates);
+    if (updates.fileName && updates.fileData) {
+      await replaceInvoiceAttachment({
+        entityType: 'invoice', entityId: invoice.invoice_id, fileName: updates.fileName,
+        fileType: updates.fileType || 'application/pdf', fileSize: updates.fileSize || 0, fileData: updates.fileData
+      }, session, saveInvoice);
+    } else {
+      await saveInvoice();
+    }
 
     if (session?.email) {
       const diffs: string[] = [];

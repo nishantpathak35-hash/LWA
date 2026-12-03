@@ -1,7 +1,9 @@
+import { hasSiteManagementRole } from '../siteRoles.js';
 // Domain: attendance & site employee management
 // Production-ready Site Employee Management & Geo-Tagged Attendance Module for PTS
 
-import { queryAll, queryGet, queryRun, queryBatch } from '../db.js';
+import { queryAll, queryGet, queryRun, queryBatch, withWriteTransaction } from '../db.js';
+import { randomUUID } from 'node:crypto';
 import { isSuperAdmin } from '../config.js';
 import { v2 as cloudinary } from 'cloudinary';
 
@@ -288,7 +290,7 @@ export async function initSiteAttendanceTables() {
     try {
       await queryRun(`
         INSERT OR IGNORE INTO site_employees (employee_id, user_email, name, designation, department, phone, email, status, created_at, updated_at)
-        SELECT 
+        SELECT
           COALESCE(u.employee_id, 'EMP-' || substr(hex(randomblob(4)), 1, 6)),
           u.email,
           u.name,
@@ -308,7 +310,7 @@ export async function initSiteAttendanceTables() {
     try {
       const today = getLocalDateString();
       await queryRun(`
-        UPDATE site_attendance_records 
+        UPDATE site_attendance_records
         SET punch_out_time = NULL,
             punch_out_geo_status = 'auto_closed',
             punch_out_address = 'Auto-closed due to missed punch out',
@@ -316,7 +318,7 @@ export async function initSiteAttendanceTables() {
             status = 'half_day',
             is_flagged = 1,
             flag_reason = 'Missed Punch Out (Auto-closed)'
-        WHERE date < ? AND punch_in_time IS NOT NULL AND punch_out_time IS NULL AND (punch_out_geo_status IS NULL OR punch_out_geo_status != 'auto_closed')
+        WHERE date < ? AND julianday(punch_in_time) < julianday('now', '-16 hours') AND punch_out_time IS NULL AND COALESCE(punch_out_geo_status, '') <> 'auto_closed'
       `, [today]);
     } catch (e) { }
 
@@ -425,7 +427,7 @@ export function formatISTDate(isoString) {
 // Helper: Authenticate session
 // -------------------------------------------------------------
 function requireAuth(session) {
-  if (!session || !session.email) {
+  if (!session?.email || session.active === false || session.user_type === 'vendor') {
     throw new Error('AUTH:Not signed in');
   }
 }
@@ -433,8 +435,7 @@ function requireAuth(session) {
 function isManager(session) {
   if (!session) return false;
   if (isSuperAdmin(session.email)) return true;
-  const roles = session.roles || [];
-  return roles.some(r => ['admin', 'director', 'pm', 'project_manager', 'site_supervisor', 'operations'].includes(r));
+  return hasSiteManagementRole(session.roles);
 }
 
 // -------------------------------------------------------------
@@ -450,13 +451,13 @@ export async function listSiteEmployees(filters = {}, session) {
 
   const { project, status, search } = unwrap(filters);
   let sql = `
-    SELECT e.*, 
+    SELECT e.*,
       a.project AS current_project,
       a.role_at_site,
       a.start_date AS allocation_start_date,
       a.status AS allocation_status
     FROM site_employees e
-    LEFT JOIN site_project_allocations a 
+    LEFT JOIN site_project_allocations a
       ON e.employee_id = a.employee_id AND a.status = 'active' AND a.is_primary = 1
     WHERE 1=1
   `;
@@ -489,7 +490,7 @@ export async function listSiteEmployees(filters = {}, session) {
 
   // Attach today's attendance state
   const attendanceToday = await queryAll(
-    `SELECT employee_id, punch_in_time, punch_out_time, status, is_flagged 
+    `SELECT employee_id, punch_in_time, punch_out_time, status, is_flagged
      FROM site_attendance_records WHERE date = ?`,
     [today]
   );
@@ -530,7 +531,9 @@ export async function getSiteEmployee(params, session) {
   if (!employeeId) throw new Error('Employee ID is required');
 
   const employee = await queryGet(`SELECT * FROM site_employees WHERE employee_id = ?`, [employeeId]);
-  if (!employee) throw new Error('Employee not found');
+  if (!employee || (!isManager(session) && ![employee.user_email, employee.email].some(email => email?.toLowerCase() === session.email.toLowerCase()))) {
+    throw new Error('AUTH: Employee profile unavailable');
+  }
 
   const allocations = await queryAll(
     `SELECT * FROM site_project_allocations WHERE employee_id = ? ORDER BY id DESC`,
@@ -554,6 +557,7 @@ export async function getSiteEmployee(params, session) {
  */
 export async function createOrUpdateSiteEmployee(data, session) {
   requireAuth(session);
+  if (!isManager(session)) throw new Error('AUTH: Site management access required');
   await initSiteAttendanceTables();
 
   const {
@@ -585,15 +589,15 @@ export async function createOrUpdateSiteEmployee(data, session) {
 
   if (existing) {
     await queryRun(
-      `UPDATE site_employees 
-       SET user_email = ?, name = ?, designation = ?, department = ?, phone = ?, 
+      `UPDATE site_employees
+       SET user_email = ?, name = ?, designation = ?, department = ?, phone = ?,
            email = ?, photo_url = ?, reporting_manager = ?, status = ?, updated_at = ?
        WHERE employee_id = ?`,
       [user_email || null, name, designation, department, phone, email || null, finalPhotoUrl, reporting_manager || null, status, now, employee_id]
     );
   } else {
     await queryRun(
-      `INSERT INTO site_employees 
+      `INSERT INTO site_employees
        (employee_id, user_email, name, designation, department, phone, email, photo_url, reporting_manager, status, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [employee_id, user_email || null, name, designation, department, phone, email || null, finalPhotoUrl, reporting_manager || null, status, now, now]
@@ -643,6 +647,7 @@ export async function createOrUpdateSiteEmployee(data, session) {
  */
 export async function allocateEmployeeToProject(data, session) {
   requireAuth(session);
+  if (!isManager(session)) throw new Error('AUTH: Site management access required');
   await initSiteAttendanceTables();
 
   const {
@@ -658,30 +663,32 @@ export async function allocateEmployeeToProject(data, session) {
     throw new Error('Employee ID and project are required');
   }
 
-  // If set to primary, clear existing primary flags for this employee
-  if (is_primary) {
+  return withWriteTransaction(async () => {
+    // If set to primary, clear existing primary flags for this employee
+    if (is_primary) {
+      await queryRun(
+        `UPDATE site_project_allocations SET is_primary = 0 WHERE employee_id = ? AND status = 'active'`,
+        [employee_id]
+      );
+    }
+
+    const now = new Date().toISOString();
     await queryRun(
-      `UPDATE site_project_allocations SET is_primary = 0 WHERE employee_id = ? AND status = 'active'`,
-      [employee_id]
+      `INSERT INTO site_project_allocations
+       (employee_id, project, role_at_site, is_primary, status, start_date, end_date, allocated_by, created_at, updated_at)
+       VALUES (?, ?, ?, ?, 'active', ?, ?, ?, ?, ?)`,
+      [employee_id, project, role_at_site, is_primary ? 1 : 0, start_date, end_date, session.email, now, now]
     );
-  }
 
-  const now = new Date().toISOString();
-  await queryRun(
-    `INSERT INTO site_project_allocations 
-     (employee_id, project, role_at_site, is_primary, status, start_date, end_date, allocated_by, created_at, updated_at)
-     VALUES (?, ?, ?, ?, 'active', ?, ?, ?, ?, ?)`,
-    [employee_id, project, role_at_site, is_primary ? 1 : 0, start_date, end_date, session.email, now, now]
-  );
+    await recordAuditLog(
+      session.email,
+      'Allocate Employee to Project',
+      `Allocated employee ${employee_id} to project "${project}"`,
+      'Site Management'
+    );
 
-  await recordAuditLog(
-    session.email,
-    'Allocate Employee to Project',
-    `Allocated employee ${employee_id} to project "${project}"`,
-    'Site Management'
-  );
-
-  return { success: true };
+    return { success: true };
+  });
 }
 
 /**
@@ -690,6 +697,7 @@ export async function allocateEmployeeToProject(data, session) {
  */
 export async function transferEmployeeProject(data, session) {
   requireAuth(session);
+  if (!isManager(session)) throw new Error('AUTH: Site management access required');
   await initSiteAttendanceTables();
 
   const {
@@ -704,32 +712,34 @@ export async function transferEmployeeProject(data, session) {
     throw new Error('Employee ID and new project are required');
   }
 
-  const now = new Date().toISOString();
+  return withWriteTransaction(async () => {
+    const now = new Date().toISOString();
 
-  // Deactivate previous active allocations
-  await queryRun(
-    `UPDATE site_project_allocations 
-     SET status = 'transferred', end_date = ?, updated_at = ?
-     WHERE employee_id = ? AND status = 'active'`,
-    [transfer_date, now, employee_id]
-  );
+    // Deactivate previous active allocations
+    await queryRun(
+      `UPDATE site_project_allocations
+       SET status = 'transferred', end_date = ?, updated_at = ?
+       WHERE employee_id = ? AND status = 'active'`,
+      [transfer_date, now, employee_id]
+    );
 
-  // Create new active allocation
-  await queryRun(
-    `INSERT INTO site_project_allocations 
-     (employee_id, project, role_at_site, is_primary, status, start_date, allocated_by, created_at, updated_at)
-     VALUES (?, ?, ?, 1, 'active', ?, ?, ?, ?)`,
-    [employee_id, new_project, role_at_site, transfer_date, session.email, now, now]
-  );
+    // Create new active allocation
+    await queryRun(
+      `INSERT INTO site_project_allocations
+       (employee_id, project, role_at_site, is_primary, status, start_date, allocated_by, created_at, updated_at)
+       VALUES (?, ?, ?, 1, 'active', ?, ?, ?, ?)`,
+      [employee_id, new_project, role_at_site, transfer_date, session.email, now, now]
+    );
 
-  await recordAuditLog(
-    session.email,
-    'Transfer Employee Project',
-    `Transferred employee ${employee_id} to "${new_project}". Reason: ${reason || 'Operational deployment'}`,
-    'Site Management'
-  );
+    await recordAuditLog(
+      session.email,
+      'Transfer Employee Project',
+      `Transferred employee ${employee_id} to "${new_project}". Reason: ${reason || 'Operational deployment'}`,
+      'Site Management'
+    );
 
-  return { success: true };
+    return { success: true };
+  });
 }
 
 // -------------------------------------------------------------
@@ -754,6 +764,7 @@ export async function getSiteGeofence(project, session) {
 
 export async function saveSiteGeofence(data, session) {
   requireAuth(session);
+  if (!isManager(session)) throw new Error('AUTH: Site management access required');
   await initSiteAttendanceTables();
 
   const {
@@ -774,14 +785,14 @@ export async function saveSiteGeofence(data, session) {
 
   if (existing) {
     await queryRun(
-      `UPDATE site_geofences 
+      `UPDATE site_geofences
        SET site_address = ?, latitude = ?, longitude = ?, radius_meters = ?, is_mandatory = ?, updated_by = ?, updated_at = ?
        WHERE project = ?`,
       [site_address || '', Number(latitude), Number(longitude), Number(radius_meters), is_mandatory ? 1 : 0, session.email, now, project]
     );
   } else {
     await queryRun(
-      `INSERT INTO site_geofences 
+      `INSERT INTO site_geofences
        (project, site_address, latitude, longitude, radius_meters, is_mandatory, updated_by, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       [project, site_address || '', Number(latitude), Number(longitude), Number(radius_meters), is_mandatory ? 1 : 0, session.email, now]
@@ -836,11 +847,12 @@ export async function punchAttendance(punchData, session) {
 
   const numLat = Number(latitude);
   const numLng = Number(longitude);
-  if (latitude == null || longitude == null || isNaN(numLat) || isNaN(numLng)) {
+  if (latitude == null || longitude == null || String(latitude).trim() === '' || String(longitude).trim() === '' || !Number.isFinite(numLat) || !Number.isFinite(numLng) || Math.abs(numLat) > 90 || Math.abs(numLng) > 180) {
     throw new Error('GPS coordinates are required. Exact latitude and longitude must be provided.');
   }
 
-  const numAcc = accuracy != null && !isNaN(Number(accuracy)) ? Math.round(Number(accuracy)) : null;
+  if (accuracy != null && (!Number.isFinite(Number(accuracy)) || Number(accuracy) < 0)) throw new Error('Invalid GPS accuracy');
+  const numAcc = accuracy != null ? Math.round(Number(accuracy)) : null;
 
   // Reverse geocode to exact human-readable address on server
   const resolvedAddress = await resolveReadableAddress(numLat, numLng, address);
@@ -850,6 +862,7 @@ export async function punchAttendance(punchData, session) {
   if (data.employee_id && isManager(session)) {
     // Manager punching on behalf or testing
     employee = await queryGet(`SELECT * FROM site_employees WHERE employee_id = ?`, [data.employee_id]);
+    if (!employee) throw new Error('Employee not found');
   } else {
     // Find employee linked to session email, or match by email
     employee = await queryGet(`SELECT * FROM site_employees WHERE user_email = ? OR email = ?`, [session.email, session.email]);
@@ -858,7 +871,7 @@ export async function punchAttendance(punchData, session) {
   if (!employee) {
     // Auto-create or resolve employee record from users table
     const userRow = await queryGet(`SELECT * FROM users WHERE email = ?`, [session.email]);
-    const empId = userRow?.employee_id || `EMP-${Date.now().toString().slice(-4)}`;
+    const empId = userRow?.employee_id || `EMP-${randomUUID()}`;
     const empName = userRow?.name || session.email.split('@')[0];
     const now = new Date().toISOString();
 
@@ -868,13 +881,17 @@ export async function punchAttendance(punchData, session) {
       [empId, session.email, empName, userRow?.mobile_number || '0000000000', session.email, now, now]
     );
 
-    employee = await queryGet(`SELECT * FROM site_employees WHERE employee_id = ?`, [empId]);
+    employee = await queryGet(`SELECT * FROM site_employees WHERE employee_id = ? AND (LOWER(user_email) = LOWER(?) OR LOWER(email) = LOWER(?))`, [empId, session.email, session.email]);
   }
+
+  if (!employee || (employee.status && employee.status !== 'active')) throw new Error('Employee is inactive or unavailable');
 
   // Resolve assigned project: prioritize employee's active allocated project
   const allocation = await queryGet(
-    `SELECT project FROM site_project_allocations WHERE employee_id = ? AND status = 'active' ORDER BY is_primary DESC LIMIT 1`,
-    [employee.employee_id]
+    `SELECT project FROM site_project_allocations WHERE employee_id = ? AND status = 'active'
+     AND start_date <= ? AND (NULLIF(end_date, '') IS NULL OR end_date >= ?)
+     ORDER BY is_primary DESC, start_date DESC, id DESC LIMIT 1`,
+    [employee.employee_id, getLocalDateString(), getLocalDateString()]
   );
   const targetProject = allocation?.project || project || 'General Project';
 
@@ -908,12 +925,6 @@ export async function punchAttendance(punchData, session) {
     }
   }
 
-  // Check today's existing attendance record
-  const existingRecord = await queryGet(
-    `SELECT * FROM site_attendance_records WHERE employee_id = ? AND date = ?`,
-    [employee.employee_id, today]
-  );
-
   // Upload selfie snapshot to Cloudinary free storage
   const cleanProjSlug = String(targetProject || 'site').replace(/[^a-zA-Z0-9_-]/g, '_');
   const storedSelfie = await uploadImageToCloud(
@@ -922,137 +933,145 @@ export async function punchAttendance(punchData, session) {
     `${employee.employee_id}_${type}_${Date.now()}`
   );
 
-  let recordId;
-
-  if (type === 'in') {
-    if (existingRecord && existingRecord.punch_in_time) {
-      throw new Error(`ALREADY_PUNCHED_IN: You have already punched in today at ${new Date(existingRecord.punch_in_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.`);
-    }
-
-    // Auto-close any unclosed past shifts from previous days (date < today)
-    // Ensures yesterday's missed punch-out never locks or corrupts future days
-    await queryRun(
-      `UPDATE site_attendance_records 
-       SET punch_out_time = NULL,
-           punch_out_geo_status = 'auto_closed',
-           punch_out_address = 'Auto-closed on next shift punch-in',
-           total_hours = 0,
-           status = 'half_day',
-           is_flagged = 1,
-           flag_reason = 'Missed Punch Out (Auto-closed on next shift punch-in)',
-           updated_at = ?
-       WHERE employee_id = ? AND date < ? AND punch_in_time IS NOT NULL AND punch_out_time IS NULL AND (punch_out_geo_status IS NULL OR punch_out_geo_status != 'auto_closed')`,
-      [serverTimestamp, employee.employee_id, today]
+  return withWriteTransaction(async () => {
+    // Check today's existing attendance record
+    const existingRecord = await queryGet(
+      `SELECT * FROM site_attendance_records WHERE employee_id = ? AND date = ?`,
+      [employee.employee_id, today]
     );
 
-    if (existingRecord) {
-      // Update existing record
+    let recordId;
+
+    if (type === 'in') {
+      if (existingRecord && existingRecord.punch_in_time) {
+        throw new Error(`ALREADY_PUNCHED_IN: You have already punched in today at ${new Date(existingRecord.punch_in_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.`);
+      }
+
+      // Auto-close any unclosed past shifts from previous days (date < today)
+      // Ensures yesterday's missed punch-out never locks or corrupts future days
       await queryRun(
-        `UPDATE site_attendance_records 
-         SET punch_in_time = ?, punch_in_latitude = ?, punch_in_longitude = ?, punch_in_accuracy = ?,
-             punch_in_address = ?, punch_in_selfie = ?, punch_in_geo_status = ?,
-             is_flagged = ?, flag_reason = ?, updated_at = ?
-         WHERE id = ?`,
-        [serverTimestamp, numLat, numLng, numAcc, resolvedAddress, storedSelfie, geoStatus, isFlagged, flagReason, serverTimestamp, existingRecord.id]
+        `UPDATE site_attendance_records
+         SET punch_out_time = NULL,
+             punch_out_geo_status = 'auto_closed',
+             punch_out_address = 'Auto-closed on next shift punch-in',
+             total_hours = 0,
+             status = 'half_day',
+             is_flagged = 1,
+             flag_reason = 'Missed Punch Out (Auto-closed on next shift punch-in)',
+             updated_at = ?
+         WHERE employee_id = ? AND date < ? AND punch_in_time IS NOT NULL AND punch_out_time IS NULL AND (punch_out_geo_status IS NULL OR punch_out_geo_status != 'auto_closed')`,
+        [serverTimestamp, employee.employee_id, today]
       );
-      recordId = existingRecord.id;
+
+      if (existingRecord) {
+        // Update existing record
+        await queryRun(
+          `UPDATE site_attendance_records
+           SET punch_in_time = ?, punch_in_latitude = ?, punch_in_longitude = ?, punch_in_accuracy = ?,
+               punch_in_address = ?, punch_in_selfie = ?, punch_in_geo_status = ?,
+               is_flagged = ?, flag_reason = ?, updated_at = ?
+           WHERE id = ?`,
+          [serverTimestamp, numLat, numLng, numAcc, resolvedAddress, storedSelfie, geoStatus, isFlagged, flagReason, serverTimestamp, existingRecord.id]
+        );
+        recordId = existingRecord.id;
+      } else {
+        // Create new record
+        const result = await queryRun(
+          `INSERT INTO site_attendance_records
+           (employee_id, employee_name, project, date, punch_in_time, punch_in_latitude, punch_in_longitude,
+            punch_in_accuracy, punch_in_address, punch_in_selfie, punch_in_geo_status, status, is_flagged, flag_reason, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'present', ?, ?, ?, ?)`,
+          [employee.employee_id, employee.name, targetProject, today, serverTimestamp, numLat, numLng, numAcc, resolvedAddress, storedSelfie, geoStatus, isFlagged, flagReason, serverTimestamp, serverTimestamp]
+        );
+        recordId = result.lastInsertRowid;
+      }
+
+      // Audit log
+      await queryRun(
+        `INSERT INTO site_attendance_audit_logs (attendance_id, action, new_values, actor_email, actor_name, timestamp)
+         VALUES (?, 'punch_in', ?, ?, ?, ?)`,
+        [recordId || 0, JSON.stringify({ type: 'in', timestamp: serverTimestamp, latitude: numLat, longitude: numLng, accuracy: numAcc, address: resolvedAddress, geoStatus }), session.email, employee.name, serverTimestamp]
+      );
+
+      return {
+        success: true,
+        type: 'in',
+        timestamp: serverTimestamp,
+        project: targetProject,
+        geoStatus,
+        latitude: numLat,
+        longitude: numLng,
+        accuracy: numAcc,
+        address: resolvedAddress,
+        isFlagged: Boolean(isFlagged),
+        flagReason
+      };
     } else {
-      // Create new record
-      const result = await queryRun(
-        `INSERT INTO site_attendance_records 
-         (employee_id, employee_name, project, date, punch_in_time, punch_in_latitude, punch_in_longitude,
-          punch_in_accuracy, punch_in_address, punch_in_selfie, punch_in_geo_status, status, is_flagged, flag_reason, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'present', ?, ?, ?, ?)`,
-        [employee.employee_id, employee.name, targetProject, today, serverTimestamp, numLat, numLng, numAcc, resolvedAddress, storedSelfie, geoStatus, isFlagged, flagReason, serverTimestamp, serverTimestamp]
-      );
-      recordId = result.lastInsertRowid;
-    }
-
-    // Audit log
-    await queryRun(
-      `INSERT INTO site_attendance_audit_logs (attendance_id, action, new_values, actor_email, actor_name, timestamp)
-       VALUES (?, 'punch_in', ?, ?, ?, ?)`,
-      [recordId || 0, JSON.stringify({ type: 'in', timestamp: serverTimestamp, latitude: numLat, longitude: numLng, accuracy: numAcc, address: resolvedAddress, geoStatus }), session.email, employee.name, serverTimestamp]
-    );
-
-    return {
-      success: true,
-      type: 'in',
-      timestamp: serverTimestamp,
-      project: targetProject,
-      geoStatus,
-      latitude: numLat,
-      longitude: numLng,
-      accuracy: numAcc,
-      address: resolvedAddress,
-      isFlagged: Boolean(isFlagged),
-      flagReason
-    };
-  } else {
-    // Punch Out: supports standard same-day punch out AND cross-midnight overnight shifts
-    let targetRecord = existingRecord;
-    if (!targetRecord || !targetRecord.punch_in_time) {
-      // Look for an unclosed overnight shift from yesterday (within 16 hours)
-      const openShift = await queryGet(
-        `SELECT * FROM site_attendance_records 
-         WHERE employee_id = ? AND date < ? AND punch_in_time IS NOT NULL AND punch_out_time IS NULL
-         ORDER BY id DESC LIMIT 1`,
-        [employee.employee_id, today]
-      );
-      if (openShift) {
-        const punchInMs = new Date(openShift.punch_in_time).getTime();
-        const elapsedHours = (Date.now() - punchInMs) / (1000 * 60 * 60);
-        if (elapsedHours <= 16) {
-          targetRecord = openShift;
+      // Punch Out: supports standard same-day punch out AND cross-midnight overnight shifts
+      let targetRecord = existingRecord;
+      if (!targetRecord || !targetRecord.punch_in_time) {
+        // Look for an unclosed overnight shift from yesterday (within 16 hours)
+        const openShift = await queryGet(
+          `SELECT * FROM site_attendance_records
+           WHERE employee_id = ? AND date < ? AND punch_in_time IS NOT NULL AND punch_out_time IS NULL AND COALESCE(punch_out_geo_status, '') <> 'auto_closed'
+           ORDER BY id DESC LIMIT 1`,
+          [employee.employee_id, today]
+        );
+        if (openShift) {
+          const punchInMs = new Date(openShift.punch_in_time).getTime();
+          const elapsedHours = (Date.now() - punchInMs) / (1000 * 60 * 60);
+          if (elapsedHours <= 16) {
+            targetRecord = openShift;
+          }
         }
       }
-    }
 
-    if (!targetRecord || !targetRecord.punch_in_time) {
-      throw new Error('INVALID_PUNCH_OUT: Cannot punch out without an active punch-in for today.');
-    }
-
-    // If already punched out, permit departure time extension if current time is later
-    if (targetRecord.punch_out_time) {
-      const prevOutMs = new Date(targetRecord.punch_out_time).getTime();
-      const currentMs = new Date(serverTimestamp).getTime();
-      if (currentMs <= prevOutMs) {
-        throw new Error(`ALREADY_PUNCHED_OUT: You have already punched out today at ${new Date(targetRecord.punch_out_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.`);
+      if (!targetRecord || !targetRecord.punch_in_time) {
+        throw new Error('INVALID_PUNCH_OUT: Cannot punch out without an active punch-in for today.');
       }
+
+      // If already punched out, permit departure time extension if current time is later
+      if (targetRecord.punch_out_time) {
+        const prevOutMs = new Date(targetRecord.punch_out_time).getTime();
+        const currentMs = new Date(serverTimestamp).getTime();
+        if (currentMs <= prevOutMs) {
+          throw new Error(`ALREADY_PUNCHED_OUT: You have already punched out today at ${new Date(targetRecord.punch_out_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.`);
+        }
+      }
+
+      const totalHours = calculateWorkingHours(targetRecord.punch_in_time, serverTimestamp);
+      let finalStatus = 'present';
+      if (totalHours < 4) finalStatus = 'half_day';
+
+      await queryRun(
+        `UPDATE site_attendance_records
+         SET punch_out_time = ?, punch_out_latitude = ?, punch_out_longitude = ?, punch_out_accuracy = ?,
+             punch_out_address = ?, punch_out_selfie = ?, punch_out_geo_status = ?,
+             total_hours = ?, status = ?, updated_at = ?
+         WHERE id = ?`,
+        [serverTimestamp, numLat, numLng, numAcc, resolvedAddress, storedSelfie, geoStatus, totalHours, finalStatus, serverTimestamp, targetRecord.id]
+      );
+
+      await queryRun(
+        `INSERT INTO site_attendance_audit_logs (attendance_id, action, new_values, actor_email, actor_name, timestamp)
+         VALUES (?, 'punch_out', ?, ?, ?, ?)`,
+        [targetRecord.id, JSON.stringify({ type: 'out', timestamp: serverTimestamp, latitude: numLat, longitude: numLng, accuracy: numAcc, address: resolvedAddress, totalHours, geoStatus }), session.email, employee.name, serverTimestamp]
+      );
+
+      return {
+        success: true,
+        type: 'out',
+        timestamp: serverTimestamp,
+        totalHours,
+        status: finalStatus,
+        geoStatus,
+        latitude: numLat,
+        longitude: numLng,
+        accuracy: numAcc,
+        address: resolvedAddress
+      };
     }
-
-    const totalHours = calculateWorkingHours(targetRecord.punch_in_time, serverTimestamp);
-    let finalStatus = 'present';
-    if (totalHours < 4) finalStatus = 'half_day';
-
-    await queryRun(
-      `UPDATE site_attendance_records 
-       SET punch_out_time = ?, punch_out_latitude = ?, punch_out_longitude = ?, punch_out_accuracy = ?,
-           punch_out_address = ?, punch_out_selfie = ?, punch_out_geo_status = ?,
-           total_hours = ?, status = ?, updated_at = ?
-       WHERE id = ?`,
-      [serverTimestamp, numLat, numLng, numAcc, resolvedAddress, storedSelfie, geoStatus, totalHours, finalStatus, serverTimestamp, targetRecord.id]
-    );
-
-    await queryRun(
-      `INSERT INTO site_attendance_audit_logs (attendance_id, action, new_values, actor_email, actor_name, timestamp)
-       VALUES (?, 'punch_out', ?, ?, ?, ?)`,
-      [targetRecord.id, JSON.stringify({ type: 'out', timestamp: serverTimestamp, latitude: numLat, longitude: numLng, accuracy: numAcc, address: resolvedAddress, totalHours, geoStatus }), session.email, employee.name, serverTimestamp]
-    );
-
-    return {
-      success: true,
-      type: 'out',
-      timestamp: serverTimestamp,
-      totalHours,
-      status: finalStatus,
-      geoStatus,
-      latitude: numLat,
-      longitude: numLng,
-      accuracy: numAcc,
-      address: resolvedAddress
-    };
-  }
+  });
 }
 
 /**
@@ -1086,8 +1105,8 @@ export async function getMyAttendanceToday(session) {
   let recentMissedPunch = null;
 
   const openPastShift = await queryGet(
-    `SELECT * FROM site_attendance_records 
-     WHERE employee_id = ? AND date < ? AND punch_in_time IS NOT NULL AND punch_out_time IS NULL
+    `SELECT * FROM site_attendance_records
+     WHERE employee_id = ? AND date < ? AND punch_in_time IS NOT NULL AND punch_out_time IS NULL AND COALESCE(punch_out_geo_status, '') <> 'auto_closed'
      ORDER BY id DESC LIMIT 1`,
     [employee.employee_id, today]
   );
@@ -1116,7 +1135,7 @@ export async function getMyAttendanceToday(session) {
       // Normal day shift or elapsed shift.
       // Auto-close it cleanly without fabricating fake punch-out times!
       await queryRun(
-        `UPDATE site_attendance_records 
+        `UPDATE site_attendance_records
          SET punch_out_time = NULL,
              punch_out_geo_status = 'auto_closed',
              punch_out_address = 'Auto-closed due to missed punch out',
@@ -1125,7 +1144,7 @@ export async function getMyAttendanceToday(session) {
              is_flagged = 1,
              flag_reason = 'Missed Punch Out (Auto-closed)',
              updated_at = ?
-         WHERE id = ?`,
+         WHERE id = ? AND punch_out_time IS NULL`,
         [serverTimestamp, openPastShift.id]
       );
       recentMissedPunch = {
@@ -1143,7 +1162,7 @@ export async function getMyAttendanceToday(session) {
   // load it so user gets the proactive notification banner
   if (!recentMissedPunch && !todayRecord) {
     const pastMissed = await queryGet(
-      `SELECT * FROM site_attendance_records 
+      `SELECT * FROM site_attendance_records
        WHERE employee_id = ? AND date < ? AND flag_reason LIKE '%Missed Punch Out%'
        ORDER BY date DESC LIMIT 1`,
       [employee.employee_id, today]
@@ -1157,8 +1176,10 @@ export async function getMyAttendanceToday(session) {
   }
 
   const activeAllocation = await queryGet(
-    `SELECT project FROM site_project_allocations WHERE employee_id = ? AND status = 'active' ORDER BY is_primary DESC LIMIT 1`,
-    [employee.employee_id]
+    `SELECT project FROM site_project_allocations WHERE employee_id = ? AND status = 'active'
+     AND start_date <= ? AND (NULLIF(end_date, '') IS NULL OR end_date >= ?)
+     ORDER BY is_primary DESC, start_date DESC, id DESC LIMIT 1`,
+    [employee.employee_id, getLocalDateString(), getLocalDateString()]
   );
 
   return {
@@ -1360,6 +1381,7 @@ export async function getDailyAttendanceRegister(filters = {}, session) {
  */
 export async function getProjectWorkforceSummary(project, session) {
   requireAuth(session);
+  if (!isManager(session)) throw new Error('AUTH: Site management access required');
   await initSiteAttendanceTables();
 
   const proj = typeof project === 'string'
@@ -1377,15 +1399,16 @@ export async function getProjectWorkforceSummary(project, session) {
     `SELECT e.*, a.role_at_site, a.is_primary, a.start_date, a.status AS alloc_status
      FROM site_employees e
      JOIN site_project_allocations a ON e.employee_id = a.employee_id
-     WHERE a.project = ? AND a.status = 'active'
+     WHERE a.project = ? AND a.status = 'active' AND e.status = 'active' AND a.start_date <= ?
+       AND (NULLIF(a.end_date, '') IS NULL OR a.end_date >= ?)
      ORDER BY e.name ASC`,
-    [proj]
+    [proj, today, today]
   );
 
   // 2. Today's attendance for this project (including active overnight shifts within 24 hours)
   const todayAttendance = await queryAll(
-    `SELECT * FROM site_attendance_records 
-     WHERE project = ? AND (date = ? OR (punch_in_time IS NOT NULL AND punch_out_time IS NULL))`,
+    `SELECT * FROM site_attendance_records
+     WHERE project = ? AND (date = ? OR (punch_in_time IS NOT NULL AND punch_out_time IS NULL AND COALESCE(punch_out_geo_status, '') <> 'auto_closed' AND julianday(punch_in_time) >= julianday('now', '-16 hours')))`,
     [proj, today]
   );
 
@@ -1473,35 +1496,42 @@ export async function submitAttendanceRegularisation(data, session) {
     reason
   } = unwrap(data);
 
-  // Fallback to employee profile linked to user session if employee_id is omitted
-  if (!employee_id) {
-    const emp = await queryGet(`SELECT employee_id FROM site_employees WHERE user_email = ? OR email = ?`, [session.email, session.email]);
-    employee_id = emp?.employee_id;
+  if (!employee_id || !isManager(session)) {
+    const emp = await queryGet('SELECT employee_id FROM site_employees WHERE LOWER(user_email) = LOWER(?) OR LOWER(email) = LOWER(?)', [session.email, session.email]);
+    if (!emp || (employee_id && employee_id !== emp.employee_id)) throw new Error('AUTH: Employee profile mismatch');
+    employee_id = emp.employee_id;
   }
+  return withWriteTransaction(async () => {
+    if (attendance_id) {
+      const record = await queryGet('SELECT id FROM site_attendance_records WHERE id = ? AND employee_id = ? AND date = ? AND project = ?', [attendance_id, employee_id, date, project]);
+      if (!record) throw new Error('Attendance record does not match the employee, date and project');
+    }
+    if (!proposed_punch_in && !proposed_punch_out) throw new Error('At least one corrected punch time is required');
 
-  if (!employee_id || !project || !date || !reason) {
-    throw new Error('Employee ID, project, date, and reason are required');
-  }
+    if (!employee_id || !project || !date || !reason) {
+      throw new Error('Employee ID, project, date, and reason are required');
+    }
 
-  const now = new Date().toISOString();
-  const result = await queryRun(
-    `INSERT INTO site_attendance_regularisations
-     (attendance_id, employee_id, project, date, proposed_punch_in, proposed_punch_out, reason, status, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
-    [attendance_id || null, employee_id, project, date, proposed_punch_in || null, proposed_punch_out || null, reason, now]
-  );
-
-  const regId = result.lastInsertRowid;
-
-  if (attendance_id) {
-    await queryRun(
-      `INSERT INTO site_attendance_audit_logs (attendance_id, action, new_values, actor_email, reason, timestamp)
-       VALUES (?, 'regularisation_requested', ?, ?, ?, ?)`,
-      [attendance_id, JSON.stringify({ proposed_punch_in, proposed_punch_out, regId }), session.email, reason, now]
+    const now = new Date().toISOString();
+    const result = await queryRun(
+      `INSERT INTO site_attendance_regularisations
+       (attendance_id, employee_id, project, date, proposed_punch_in, proposed_punch_out, reason, status, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
+      [attendance_id || null, employee_id, project, date, proposed_punch_in || null, proposed_punch_out || null, reason, now]
     );
-  }
 
-  return { success: true, id: regId };
+    const regId = result.lastInsertRowid;
+
+    if (attendance_id) {
+      await queryRun(
+        `INSERT INTO site_attendance_audit_logs (attendance_id, action, new_values, actor_email, reason, timestamp)
+         VALUES (?, 'regularisation_requested', ?, ?, ?, ?)`,
+        [attendance_id, JSON.stringify({ proposed_punch_in, proposed_punch_out, regId: String(regId) }), session.email, reason, now]
+      );
+    }
+
+    return { success: true, id: regId };
+  });
 }
 
 /**
@@ -1520,6 +1550,10 @@ export async function listAttendanceRegularisations(filters = {}, session) {
   `;
   const args = [];
 
+  if (!isManager(session)) {
+    sql += ' AND (LOWER(e.user_email) = LOWER(?) OR LOWER(e.email) = LOWER(?))';
+    args.push(session.email, session.email);
+  }
   if (status && status !== 'all') {
     sql += ` AND r.status = ?`;
     args.push(status);
@@ -1545,93 +1579,116 @@ export async function reviewAttendanceRegularisation(data, session) {
   requireAuth(session);
   await initSiteAttendanceTables();
 
-  const { id, decision, review_notes = '' } = unwrap(data); // decision: 'approved' | 'rejected'
+  const raw = unwrap(data);
+  const id = raw.id || raw.regularisation_id;
+  let decision = raw.decision || raw.action || '';
+  if (decision === 'approve') decision = 'approved';
+  if (decision === 'reject') decision = 'rejected';
+  const review_notes = raw.review_notes ?? raw.remarks ?? '';
+
   if (!id || !['approved', 'rejected'].includes(decision)) {
     throw new Error('Valid regularisation ID and decision (approved/rejected) are required');
   }
 
-  const reg = await queryGet(`SELECT * FROM site_attendance_regularisations WHERE id = ?`, [id]);
-  if (!reg) throw new Error('Regularisation request not found');
+  return withWriteTransaction(async () => {
+    const reg = await queryGet(`SELECT * FROM site_attendance_regularisations WHERE id = ?`, [id]);
+    if (!reg) throw new Error('Regularisation request not found');
 
-  const now = new Date().toISOString();
+    if (!isManager(session)) {
+      const emp = await queryGet(`SELECT reporting_manager FROM site_employees WHERE employee_id = ?`, [reg.employee_id]);
+      if (!emp?.reporting_manager || emp.reporting_manager.trim().toLowerCase() !== session.email.trim().toLowerCase()) {
+        throw new Error('AUTH: Site management access required');
+      }
+    }
 
-  // Update regularisation status
-  await queryRun(
-    `UPDATE site_attendance_regularisations 
-     SET status = ?, reviewed_by = ?, reviewed_at = ?, review_notes = ?
-     WHERE id = ?`,
-    [decision, session.email, now, review_notes, id]
-  );
+    const now = new Date().toISOString();
 
-  // If approved, update attendance record
-  if (decision === 'approved') {
-    const totalHours = calculateWorkingHours(reg.proposed_punch_in, reg.proposed_punch_out);
-    let finalStatus = 'present';
-    if (totalHours < 4 && totalHours > 0) finalStatus = 'half_day';
+    // Update regularisation status
+    const review = await queryRun(
+      `UPDATE site_attendance_regularisations
+       SET status = ?, reviewed_by = ?, reviewed_at = ?, review_notes = ?
+       WHERE id = ? AND status = 'pending'`,
+      [decision, session.email, now, review_notes, id]
+    );
 
-    if (reg.attendance_id) {
-      const orig = await queryGet(`SELECT * FROM site_attendance_records WHERE id = ?`, [reg.attendance_id]);
+    if (!(review.rowsAffected ?? review.changes)) throw new Error('Request has already been reviewed');
 
-      await queryRun(
-        `UPDATE site_attendance_records 
-         SET punch_in_time = COALESCE(?, punch_in_time),
-             punch_out_time = COALESCE(?, punch_out_time),
-             total_hours = ?,
-             status = ?,
-             is_flagged = 0,
-             updated_at = ?
-         WHERE id = ?`,
-        [reg.proposed_punch_in, reg.proposed_punch_out, totalHours, finalStatus, now, reg.attendance_id]
-      );
+    // If approved, update attendance record
+    if (decision === 'approved') {
+      const orig = reg.attendance_id
+        ? await queryGet('SELECT * FROM site_attendance_records WHERE id = ? AND employee_id = ? AND date = ?', [reg.attendance_id, reg.employee_id, reg.date])
+        : await queryGet('SELECT * FROM site_attendance_records WHERE employee_id = ? AND date = ? ORDER BY id DESC LIMIT 1', [reg.employee_id, reg.date]);
+      if (reg.attendance_id && !orig) throw new Error('Linked attendance record is unavailable');
+      if (orig?.project && orig.project !== reg.project) throw new Error('Attendance record belongs to a different project');
+      const start = reg.proposed_punch_in || orig?.punch_in_time;
+      const end = reg.proposed_punch_out || orig?.punch_out_time;
+      if (!start || !end || !Number.isFinite(Date.parse(start)) || !Number.isFinite(Date.parse(end)) || Date.parse(end) <= Date.parse(start)) {
+        throw new Error('A correction requires a valid punch-in and a later punch-out');
+      }
+      const totalHours = calculateWorkingHours(start, end);
+      const finalStatus = totalHours < 4 ? 'half_day' : 'present';
+      if (orig) {
+        await queryRun(
+          `UPDATE site_attendance_records
+           SET punch_in_time = COALESCE(?, punch_in_time),
+               punch_out_time = COALESCE(?, punch_out_time),
+               total_hours = ?,
+               status = ?,
+               is_flagged = 0,
+               updated_at = ?
+           WHERE id = ?`,
+          [reg.proposed_punch_in, reg.proposed_punch_out, totalHours, finalStatus, now, orig.id]
+        );
 
-      // Audit log
-      await queryRun(
-        `INSERT INTO site_attendance_audit_logs (attendance_id, action, original_values, new_values, actor_email, reason, timestamp)
-         VALUES (?, 'regularisation_approved', ?, ?, ?, ?, ?)`,
-        [
-          reg.attendance_id,
-          JSON.stringify({ in: orig?.punch_in_time, out: orig?.punch_out_time, hours: orig?.total_hours }),
-          JSON.stringify({ in: reg.proposed_punch_in, out: reg.proposed_punch_out, hours: totalHours }),
-          session.email,
-          `Regularisation approved by ${session.email}: ${review_notes || reg.reason}`,
-          now
-        ]
-      );
+        // Audit log
+        await queryRun(
+          `INSERT INTO site_attendance_audit_logs (attendance_id, action, original_values, new_values, actor_email, reason, timestamp)
+           VALUES (?, 'regularisation_approved', ?, ?, ?, ?, ?)`,
+          [
+            orig.id,
+            JSON.stringify({ in: orig?.punch_in_time, out: orig?.punch_out_time, hours: orig?.total_hours }),
+            JSON.stringify({ in: start, out: end, hours: totalHours }),
+            session.email,
+            `Regularisation approved by ${session.email}: ${review_notes || reg.reason}`,
+            now
+          ]
+        );
+      } else {
+        // Create fresh regularized record
+        const emp = await queryGet(`SELECT name FROM site_employees WHERE employee_id = ?`, [reg.employee_id]);
+        const res = await queryRun(
+          `INSERT INTO site_attendance_records
+           (employee_id, employee_name, project, date, punch_in_time, punch_out_time, total_hours, status, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [reg.employee_id, emp?.name || 'Employee', reg.project, reg.date, reg.proposed_punch_in, reg.proposed_punch_out, totalHours, finalStatus, now, now]
+        );
+
+        await queryRun(
+          `INSERT INTO site_attendance_audit_logs (attendance_id, action, new_values, actor_email, reason, timestamp)
+           VALUES (?, 'regularisation_created', ?, ?, ?, ?)`,
+          [res.lastInsertRowid || 0, JSON.stringify({ in: reg.proposed_punch_in, out: reg.proposed_punch_out, hours: totalHours }), session.email, review_notes || reg.reason, now]
+        );
+      }
     } else {
-      // Create fresh regularized record
-      const emp = await queryGet(`SELECT name FROM site_employees WHERE employee_id = ?`, [reg.employee_id]);
-      const res = await queryRun(
-        `INSERT INTO site_attendance_records 
-         (employee_id, employee_name, project, date, punch_in_time, punch_out_time, total_hours, status, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [reg.employee_id, emp?.name || 'Employee', reg.project, reg.date, reg.proposed_punch_in, reg.proposed_punch_out, totalHours, finalStatus, now, now]
-      );
-
-      await queryRun(
-        `INSERT INTO site_attendance_audit_logs (attendance_id, action, new_values, actor_email, reason, timestamp)
-         VALUES (?, 'regularisation_created', ?, ?, ?, ?)`,
-        [res.lastInsertRowid || 0, JSON.stringify({ in: reg.proposed_punch_in, out: reg.proposed_punch_out, hours: totalHours }), session.email, review_notes || reg.reason, now]
-      );
+      // Rejected audit log
+      if (reg.attendance_id) {
+        await queryRun(
+          `INSERT INTO site_attendance_audit_logs (attendance_id, action, actor_email, reason, timestamp)
+           VALUES (?, 'regularisation_rejected', ?, ?, ?)`,
+          [reg.attendance_id, session.email, `Rejected: ${review_notes}`, now]
+        );
+      }
     }
-  } else {
-    // Rejected audit log
-    if (reg.attendance_id) {
-      await queryRun(
-        `INSERT INTO site_attendance_audit_logs (attendance_id, action, actor_email, reason, timestamp)
-         VALUES (?, 'regularisation_rejected', ?, ?, ?)`,
-        [reg.attendance_id, session.email, `Rejected: ${review_notes}`, now]
-      );
-    }
-  }
 
-  await recordAuditLog(
-    session.email,
-    'Review Attendance Regularisation',
-    `${decision.toUpperCase()} attendance regularisation #${id} for ${reg.employee_id} on ${reg.date}`,
-    'Site Management'
-  );
+    await recordAuditLog(
+      session.email,
+      'Review Attendance Regularisation',
+      `${decision.toUpperCase()} attendance regularisation #${id} for ${reg.employee_id} on ${reg.date}`,
+      'Site Management'
+    );
 
-  return { success: true, decision };
+    return { success: true, decision };
+  });
 }
 
 /**
@@ -1646,7 +1703,11 @@ export async function getAttendanceAuditLogs(attendanceId, session) {
     : (Array.isArray(attendanceId) ? attendanceId[0] : attendanceId?.attendance_id);
 
   if (!id) return [];
-
+  if (!isManager(session)) {
+    const own = await queryGet(`SELECT r.id FROM site_attendance_records r JOIN site_employees e ON e.employee_id = r.employee_id
+      WHERE r.id = ? AND (LOWER(e.user_email) = LOWER(?) OR LOWER(e.email) = LOWER(?))`, [id, session.email, session.email]);
+    if (!own) return [];
+  }
   return queryAll(
     `SELECT * FROM site_attendance_audit_logs WHERE attendance_id = ? ORDER BY timestamp DESC`,
     [id]

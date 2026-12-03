@@ -407,6 +407,7 @@ export default function ProjectCommandCenter({
   if (selectedProject) {
     return (
       <ProjectDetails
+        key={selectedProject.project}
         selectedProject={selectedProject}
         projectPOs={projectPOs}
         onBack={() => setSelectedProject(null)}

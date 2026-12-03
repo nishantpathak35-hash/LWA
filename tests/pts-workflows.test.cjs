@@ -4,6 +4,47 @@ const { DatabaseSync } = require('node:sqlite');
 const load = require('./security/load-module.cjs');
 
 const admin = { email: 'reviewer@example.test', roles: ['admin'] };
+
+test('invoice edits keep the previous document and amount when inserting the replacement fails', async t => {
+  const { db, sqlite } = fixture(t);
+  const api = load('app/lib/api/attachments.js', { '../db.js': db, './core.js': { logAudit: async () => {} } });
+  const item = { entityType: 'invoice', entityId: 'I1', fileName: 'old.pdf', fileData: 'cGRm' };
+  await api.uploadAttachment(item, admin);
+  sqlite.exec("CREATE TABLE amounts(value); INSERT INTO amounts VALUES(10); CREATE TRIGGER reject_file BEFORE INSERT ON attachments BEGIN SELECT RAISE(ABORT, 'storage error'); END");
+  const replace = () => api.replaceInvoiceAttachment({ ...item, fileName: 'new.pdf' }, admin, () => db.queryRun('UPDATE amounts SET value = 20'));
+  await assert.rejects(replace(), /storage error/);
+  assert.equal((await db.queryGet('SELECT value FROM amounts')).value, 10);
+  assert.equal((await db.queryGet('SELECT file_name FROM attachments')).file_name, 'old.pdf');
+  sqlite.exec('DROP TRIGGER reject_file');
+  await replace();
+  assert.deepEqual((await db.queryAll('SELECT file_name FROM attachments')).map(row => row.file_name), ['new.pdf']);
+  assert.equal((await db.queryGet('SELECT value FROM amounts')).value, 20);
+});
+
+test('attendance corrections preserve the other punch and roll back a failed review', async t => {
+  const { sqlite, db } = fixture(t);
+  const site = load('app/lib/api/attendance.js', { '../db.js': db });
+  await site.initSiteAttendanceTables();
+  sqlite.exec(`INSERT INTO site_employees(employee_id,user_email,name,designation,phone) VALUES('E1','employee@example.test','Fixture','Engineer','000');
+    INSERT INTO site_attendance_records(id,employee_id,employee_name,project,date,punch_in_time)
+    VALUES(1,'E1','Fixture','Site','2026-11-20','2026-11-20T09:00:00+05:30')`);
+  const employee = { email: 'employee@example.test', roles: ['employee'] };
+  const correction = { attendance_id: 1, employee_id: 'E1', project: 'Site', date: '2026-11-20', proposed_punch_out: '2026-11-20T17:30:00+05:30', reason: 'Missed punch' };
+  await assert.rejects(site.submitAttendanceRegularisation({ ...correction, employee_id: 'other' }, employee), /AUTH/);
+  const { id } = await site.submitAttendanceRegularisation(correction, employee);
+  const decision = { id, decision: 'approved' };
+  await assert.rejects(site.reviewAttendanceRegularisation(decision, employee), /AUTH/);
+  sqlite.exec("CREATE TRIGGER unavailable BEFORE UPDATE ON site_attendance_records BEGIN SELECT RAISE(ABORT, 'fixture failure'); END");
+  await assert.rejects(site.reviewAttendanceRegularisation(decision, admin), /fixture failure/);
+  assert.equal((await db.queryGet('SELECT status FROM site_attendance_regularisations')).status, 'pending');
+  sqlite.exec('DROP TRIGGER unavailable');
+  await site.reviewAttendanceRegularisation(decision, admin);
+  assert.equal((await db.queryGet('SELECT total_hours FROM site_attendance_records')).total_hours, 8.5);
+  await assert.rejects(site.reviewAttendanceRegularisation(decision, admin), /already been reviewed/);
+  const late = await site.submitAttendanceRegularisation({ ...correction, attendance_id: null }, employee);
+  await site.reviewAttendanceRegularisation({ ...decision, id: late.id }, admin);
+  assert.equal((await db.queryGet('SELECT COUNT(*) AS n FROM site_attendance_records')).n, 1);
+});
 function fixture(t) {
   const sqlite = new DatabaseSync(':memory:');
   t.after(() => sqlite.close());
@@ -150,6 +191,10 @@ test('contract lookup respects unit, quantity and expiry and a failed edit prese
   const payload = { contract_no:'RC1', vendor_name:'Vendor', valid_from:'2020-01-01', valid_until:'2099-12-31',
     items:[item, { ...item, id:'box', unit:'box', agreed_rate:10 }, { ...item,id:'bulk',min_qty:100,agreed_rate:20 }] };
   const { id } = await contracts.saveRateContract(payload, admin);
+  await assert.rejects(contracts.saveRateContract({ ...payload, valid_from: '2026-02-30' }, admin), /validity/);
+  await assert.rejects(contracts.saveRateContract({ ...payload, items: [{ ...item, agreed_rate: -1 }] }, admin), /Invalid contract/);
+  await contracts.saveRateContract({ ...payload, id, contract_no: undefined }, admin);
+  assert.equal((await contracts.getRateContract(id, admin)).contract_no, 'RC1');
   assert.equal((await contracts.getRateContract(id, admin)).approval_status, 'Draft');
   await assert.rejects(contracts.approveRateContract(id, admin), /different editor/);
   await contracts.approveRateContract(id, { email: 'director@example.test', roles: ['director'] });

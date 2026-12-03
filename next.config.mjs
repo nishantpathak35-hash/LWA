@@ -1,5 +1,12 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  ...(process.platform === 'win32' && {
+    experimental: { cpus: 1 },
+    webpack(config) {
+      config.parallelism = 1;
+      return config;
+    },
+  }),
   serverExternalPackages: ['pdf-parse', 'tesseract.js'],
   images: {
     unoptimized: true,

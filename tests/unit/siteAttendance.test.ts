@@ -246,6 +246,7 @@ describe('Site Attendance Module Unit & Security Tests', () => {
 
     it('submits regularisation request and creates audit trail', async () => {
       vi.mocked(db.queryRun).mockResolvedValue({ lastInsertRowid: 42, changes: 1 });
+      vi.mocked(db.queryGet).mockResolvedValueOnce({ employee_id: 'EMP-001' }).mockResolvedValueOnce({ id: 10 });
       const res = await submitAttendanceRegularisation(
         {
           attendance_id: 10,
