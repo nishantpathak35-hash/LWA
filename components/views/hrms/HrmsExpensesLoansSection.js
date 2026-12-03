@@ -1,0 +1,356 @@
+'use client';
+
+import React, { useState, useEffect, useCallback } from 'react';
+import {
+  Card, CardHeader, CardTitle, CardContent,
+  Button, Input, Select, Badge, Dialog, Textarea,
+  Table, TableHeader, TableBody, TableRow, TableHead, TableCell
+} from '../../ui/core';
+import { Receipt, CreditCard, Plus, Download, CheckCircle2, XCircle, RefreshCw } from 'lucide-react';
+import { cn } from '../../../app/lib/utils';
+import { downloadProtectedFile } from './HrmsDocumentsOnboarding';
+
+const EXPENSE_CATEGORIES = ['Site Travel & Fuel', 'Lodging & Boarding', 'Client / Site Meals', 'Petty Site Material', 'Courier & Admin', 'Other'];
+
+export function HrmsExpensesLoansSection({ employees = [], callRpc, isHR, canAccessPayroll, showToast, selfEmployeeId = '' }) {
+  const [subTab, setSubTab] = useState('expenses'); // 'expenses' | 'loans'
+  const [claims, setClaims] = useState([]);
+  const [loans, setLoans] = useState([]);
+  const [loading, setLoading] = useState(false);
+
+  const [expModalOpen, setExpModalOpen] = useState(false);
+  const [expForm, setExpForm] = useState({
+    employee_id: selfEmployeeId || '',
+    expense_date: new Date().toISOString().split('T')[0],
+    category: 'Site Travel & Fuel',
+    amount: '',
+    description: '',
+    file: null
+  });
+
+  const [loanModalOpen, setLoanModalOpen] = useState(false);
+  const [loanForm, setLoanForm] = useState({
+    employee_id: selfEmployeeId || '',
+    loan_type: 'salary_advance',
+    principal_amount: '',
+    total_installments: 3,
+    start_month: new Date().getMonth() + 1,
+    start_year: new Date().getFullYear(),
+    reason: ''
+  });
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const f = selfEmployeeId ? { employee_id: selfEmployeeId } : {};
+      const [cList, lList] = await Promise.all([
+        callRpc('listExpenseClaims', f).catch(() => []),
+        callRpc('listLoansAdvances', f).catch(() => [])
+      ]);
+      if (Array.isArray(cList)) setClaims(cList);
+      if (Array.isArray(lList)) setLoans(lList);
+    } finally {
+      setLoading(false);
+    }
+  }, [callRpc, selfEmployeeId]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  const handleSubmitExpense = async (e) => {
+    e.preventDefault();
+    try {
+      let payload = {
+        employee_id: selfEmployeeId || expForm.employee_id,
+        expense_date: expForm.expense_date,
+        category: expForm.category,
+        amount: Number(expForm.amount),
+        description: expForm.description
+      };
+      if (expForm.file) {
+        const fileData = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () => reject(new Error('Failed to read receipt file'));
+          reader.readAsDataURL(expForm.file);
+        });
+        payload = {
+          ...payload,
+          fileName: expForm.file.name,
+          fileType: expForm.file.type,
+          fileSize: expForm.file.size,
+          fileData
+        };
+      }
+      await callRpc('submitExpenseClaim', payload);
+      showToast('Expense claim submitted.');
+      setExpModalOpen(false);
+      setExpForm({ ...expForm, amount: '', description: '', file: null });
+      loadData();
+    } catch (err) {
+      alert(err.message || 'Failed to submit expense claim');
+    }
+  };
+
+  const handleReviewExpense = async (claimId, action) => {
+    const remarks = window.prompt(`Remarks to ${action} expense claim:`) ?? '';
+    try {
+      const res = await callRpc('reviewExpenseClaim', { claim_id: claimId, action, remarks });
+      showToast(res.status === 'pending_l2' ? 'Approved Level 1 — sent to HR/Finance.' : `Expense claim ${res.status}.`);
+      loadData();
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+
+  const handleSubmitLoan = async (e) => {
+    e.preventDefault();
+    try {
+      await callRpc('applyLoanAdvance', {
+        ...loanForm,
+        employee_id: selfEmployeeId || loanForm.employee_id,
+        principal_amount: Number(loanForm.principal_amount),
+        total_installments: Number(loanForm.total_installments)
+      });
+      showToast('Salary advance / loan request submitted.');
+      setLoanModalOpen(false);
+      setLoanForm({ ...loanForm, principal_amount: '', reason: '' });
+      loadData();
+    } catch (err) {
+      alert(err.message || 'Failed to submit loan request');
+    }
+  };
+
+  const handleReviewLoan = async (loanId, action) => {
+    const remarks = window.prompt(`Remarks to ${action} loan/advance:`) ?? '';
+    try {
+      await callRpc('reviewLoanAdvance', { loan_id: loanId, action, remarks });
+      showToast(`Loan ${action}ed.`);
+      loadData();
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <Button variant={subTab === 'expenses' ? 'primary' : 'outline'} size="sm" onClick={() => setSubTab('expenses')} className="text-xs gap-1.5">
+            <Receipt className="w-3.5 h-3.5" /> Expense Reimbursements ({claims.length})
+          </Button>
+          <Button variant={subTab === 'loans' ? 'primary' : 'outline'} size="sm" onClick={() => setSubTab('loans')} className="text-xs gap-1.5">
+            <CreditCard className="w-3.5 h-3.5" /> Salary Advances &amp; Loans ({loans.length})
+          </Button>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button variant="ghost" size="sm" onClick={loadData} className="h-8 px-2">
+            <RefreshCw className={cn('w-3.5 h-3.5', loading && 'animate-spin')} />
+          </Button>
+          {subTab === 'expenses' ? (
+            <Button size="sm" onClick={() => setExpModalOpen(true)} className="text-xs gap-1">
+              <Plus className="w-3.5 h-3.5" /> Submit Expense Claim
+            </Button>
+          ) : (
+            <Button size="sm" onClick={() => setLoanModalOpen(true)} className="text-xs gap-1">
+              <Plus className="w-3.5 h-3.5" /> Apply Salary Advance / Loan
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {subTab === 'expenses' && (
+        <Card className="bg-card border-border shadow-xs">
+          <CardContent className="p-0 overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  {!selfEmployeeId && <TableHead className="text-xs">Employee</TableHead>}
+                  <TableHead className="text-xs">Date &amp; Category</TableHead>
+                  <TableHead className="text-xs">Description / Site</TableHead>
+                  <TableHead className="text-xs text-right">Amount</TableHead>
+                  <TableHead className="text-xs">Status</TableHead>
+                  <TableHead className="text-xs text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {claims.length === 0 ? (
+                  <TableRow><TableCell colSpan={selfEmployeeId ? 5 : 6} className="text-center py-8 text-xs text-muted-foreground">No expense claims found.</TableCell></TableRow>
+                ) : (
+                  claims.map(c => (
+                    <TableRow key={c.id}>
+                      {!selfEmployeeId && (
+                        <TableCell>
+                          <div className="text-xs font-bold">{c.employee_name}</div>
+                          <div className="text-[11px] text-muted-foreground font-mono">{c.employee_id}</div>
+                        </TableCell>
+                      )}
+                      <TableCell>
+                        <div className="text-xs font-mono">{c.expense_date}</div>
+                        <div className="text-[11px] text-muted-foreground">{c.category}</div>
+                      </TableCell>
+                      <TableCell className="text-xs max-w-xs">
+                        <div className="truncate font-medium">{c.description}</div>
+                        <div className="text-[10px] text-muted-foreground">{c.project || 'General'}</div>
+                      </TableCell>
+                      <TableCell className="text-xs text-right font-bold">₹{Number(c.amount || 0).toLocaleString('en-IN')}</TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className={cn('text-[10px] uppercase font-bold',
+                          c.status === 'reimbursed' ? 'text-blue-500 border-blue-500/30' :
+                          c.status === 'approved' ? 'text-emerald-500 border-emerald-500/30' :
+                          c.status === 'rejected' ? 'text-rose-500 border-rose-500/30' : 'text-amber-500 border-amber-500/30'
+                        )}>{c.status}</Badge>
+                      </TableCell>
+                      <TableCell className="text-right space-x-1">
+                        {c.receipt_url && (
+                          <Button variant="ghost" size="sm" onClick={() => downloadProtectedFile(c.receipt_url, c.receipt_name || `Receipt_${c.id}.pdf`)} className="h-7 px-2 text-xs text-blue-500" title="View Receipt">
+                            <Download className="w-3.5 h-3.5" />
+                          </Button>
+                        )}
+                        {!selfEmployeeId && c.status === 'pending' && (
+                          <>
+                            <Button size="sm" onClick={() => handleReviewExpense(c.id, 'approve')} className="h-7 px-2 text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white">Approve</Button>
+                            <Button variant="outline" size="sm" onClick={() => handleReviewExpense(c.id, 'reject')} className="h-7 px-2 text-[11px] text-rose-500 border-rose-500/30">Reject</Button>
+                          </>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      )}
+
+      {subTab === 'loans' && (
+        <Card className="bg-card border-border shadow-xs">
+          <CardContent className="p-0 overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  {!selfEmployeeId && <TableHead className="text-xs">Employee</TableHead>}
+                  <TableHead className="text-xs">Type &amp; Reason</TableHead>
+                  <TableHead className="text-xs text-right">Principal</TableHead>
+                  <TableHead className="text-xs text-right">EMI / Progress</TableHead>
+                  <TableHead className="text-xs text-right">Remaining</TableHead>
+                  <TableHead className="text-xs">Status</TableHead>
+                  {!selfEmployeeId && <TableHead className="text-xs text-right">Actions</TableHead>}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {loans.length === 0 ? (
+                  <TableRow><TableCell colSpan={selfEmployeeId ? 5 : 7} className="text-center py-8 text-xs text-muted-foreground">No salary loans or advances found.</TableCell></TableRow>
+                ) : (
+                  loans.map(l => (
+                    <TableRow key={l.id}>
+                      {!selfEmployeeId && (
+                        <TableCell>
+                          <div className="text-xs font-bold">{l.employee_name}</div>
+                          <div className="text-[11px] text-muted-foreground font-mono">{l.employee_id}</div>
+                        </TableCell>
+                      )}
+                      <TableCell>
+                        <div className="text-xs font-semibold capitalize">{String(l.loan_type).replace(/_/g, ' ')}</div>
+                        <div className="text-[11px] text-muted-foreground">{l.reason || `Starts ${l.start_month}/${l.start_year}`}</div>
+                      </TableCell>
+                      <TableCell className="text-xs text-right font-mono">₹{Number(l.principal_amount || 0).toLocaleString('en-IN')}</TableCell>
+                      <TableCell className="text-xs text-right font-mono">₹{Number(l.emi_amount || 0).toLocaleString('en-IN')} ({l.paid_installments}/{l.total_installments})</TableCell>
+                      <TableCell className="text-xs text-right font-bold text-amber-500">₹{Number(l.remaining_amount || 0).toLocaleString('en-IN')}</TableCell>
+                      <TableCell><Badge variant="outline" className="text-[10px] uppercase font-bold">{l.status}</Badge></TableCell>
+                      {!selfEmployeeId && (
+                        <TableCell className="text-right space-x-1">
+                          {(isHR || canAccessPayroll) && l.status === 'pending' && (
+                            <>
+                              <Button size="sm" onClick={() => handleReviewLoan(l.id, 'approve')} className="h-7 px-2 text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white">Approve</Button>
+                              <Button variant="outline" size="sm" onClick={() => handleReviewLoan(l.id, 'reject')} className="h-7 px-2 text-[11px] text-rose-500 border-rose-500/30">Reject</Button>
+                            </>
+                          )}
+                        </TableCell>
+                      )}
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      )}
+
+      {expModalOpen && (
+        <Dialog open={expModalOpen} onClose={() => setExpModalOpen(false)}>
+          <div className="p-6 max-w-md w-full bg-card border border-border rounded-xl space-y-4">
+            <h2 className="text-base font-bold">Submit Expense Claim</h2>
+            <form onSubmit={handleSubmitExpense} className="space-y-3 text-xs">
+              {!selfEmployeeId && (
+                <div>
+                  <label className="font-medium">Employee *</label>
+                  <Select required value={expForm.employee_id} onChange={e => setExpForm({ ...expForm, employee_id: e.target.value })} className="mt-1 h-8 text-xs">
+                    <option value="">-- Select Employee --</option>
+                    {employees.map(e => <option key={e.employee_id} value={e.employee_id}>{e.name} ({e.employee_id})</option>)}
+                  </Select>
+                </div>
+              )}
+              <div className="grid grid-cols-2 gap-2">
+                <div><label className="font-medium">Date *</label><Input type="date" required value={expForm.expense_date} onChange={e => setExpForm({ ...expForm, expense_date: e.target.value })} className="mt-1 h-8 text-xs" /></div>
+                <div><label className="font-medium">Amount (₹) *</label><Input type="number" min="1" required value={expForm.amount} onChange={e => setExpForm({ ...expForm, amount: e.target.value })} className="mt-1 h-8 text-xs" /></div>
+              </div>
+              <div>
+                <label className="font-medium">Category</label>
+                <Select value={expForm.category} onChange={e => setExpForm({ ...expForm, category: e.target.value })} className="mt-1 h-8 text-xs">
+                  {EXPENSE_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
+                </Select>
+              </div>
+              <div><label className="font-medium">Description *</label><Textarea required value={expForm.description} onChange={e => setExpForm({ ...expForm, description: e.target.value })} placeholder="Site visit travel / material bill details..." className="mt-1 text-xs" /></div>
+              <div><label className="font-medium">Bill / Receipt (PDF, JPG, PNG)</label><Input type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={e => setExpForm({ ...expForm, file: e.target.files?.[0] || null })} className="mt-1 text-xs" /></div>
+              <div className="flex justify-end gap-2 pt-2 border-t border-border">
+                <Button type="button" variant="outline" size="sm" onClick={() => setExpModalOpen(false)}>Cancel</Button>
+                <Button type="submit" size="sm">Submit Claim</Button>
+              </div>
+            </form>
+          </div>
+        </Dialog>
+      )}
+
+      {loanModalOpen && (
+        <Dialog open={loanModalOpen} onClose={() => setLoanModalOpen(false)}>
+          <div className="p-6 max-w-md w-full bg-card border border-border rounded-xl space-y-4">
+            <h2 className="text-base font-bold">Request Salary Advance / Loan</h2>
+            <form onSubmit={handleSubmitLoan} className="space-y-3 text-xs">
+              {!selfEmployeeId && (
+                <div>
+                  <label className="font-medium">Employee *</label>
+                  <Select required value={loanForm.employee_id} onChange={e => setLoanForm({ ...loanForm, employee_id: e.target.value })} className="mt-1 h-8 text-xs">
+                    <option value="">-- Select Employee --</option>
+                    {employees.map(e => <option key={e.employee_id} value={e.employee_id}>{e.name} ({e.employee_id})</option>)}
+                  </Select>
+                </div>
+              )}
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="font-medium">Type</label>
+                  <Select value={loanForm.loan_type} onChange={e => setLoanForm({ ...loanForm, loan_type: e.target.value })} className="mt-1 h-8 text-xs">
+                    <option value="salary_advance">Salary Advance</option>
+                    <option value="personal_loan">Staff Loan (EMI)</option>
+                  </Select>
+                </div>
+                <div><label className="font-medium">Amount (₹) *</label><Input type="number" min="500" required value={loanForm.principal_amount} onChange={e => setLoanForm({ ...loanForm, principal_amount: e.target.value })} className="mt-1 h-8 text-xs" /></div>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <div><label className="font-medium">EMIs (Months)</label><Input type="number" min="1" max="36" value={loanForm.total_installments} onChange={e => setLoanForm({ ...loanForm, total_installments: Number(e.target.value) })} className="mt-1 h-8 text-xs" /></div>
+                <div><label className="font-medium">Start Month</label><Input type="number" min="1" max="12" value={loanForm.start_month} onChange={e => setLoanForm({ ...loanForm, start_month: Number(e.target.value) })} className="mt-1 h-8 text-xs" /></div>
+                <div><label className="font-medium">Start Year</label><Input type="number" value={loanForm.start_year} onChange={e => setLoanForm({ ...loanForm, start_year: Number(e.target.value) })} className="mt-1 h-8 text-xs" /></div>
+              </div>
+              <div><label className="font-medium">Reason *</label><Textarea required value={loanForm.reason} onChange={e => setLoanForm({ ...loanForm, reason: e.target.value })} className="mt-1 text-xs" /></div>
+              <div className="flex justify-end gap-2 pt-2 border-t border-border">
+                <Button type="button" variant="outline" size="sm" onClick={() => setLoanModalOpen(false)}>Cancel</Button>
+                <Button type="submit" size="sm">Submit Request</Button>
+              </div>
+            </form>
+          </div>
+        </Dialog>
+      )}
+    </div>
+  );
+}

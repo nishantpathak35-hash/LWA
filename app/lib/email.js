@@ -676,7 +676,7 @@ export async function sendPunchReminderEmail({ toEmail, employeeName, reminderTy
             ${shiftName ? `<tr><td style="padding:10px 14px;color:#64748b;font-size:12px">Shift Timing</td><td style="padding:10px 14px;color:#0f172a;font-size:12px">${shiftName} (${shiftStart} – ${shiftEnd})</td></tr>` : ''}
           </table>
           <div style="text-align:center;margin:24px 0 8px">
-            <a href="${APP_URL}" style="background:#b8873f;color:#ffffff;padding:12px 28px;border-radius:8px;text-decoration:none;font-size:13px;font-weight:700;display:inline-block">Open PTS Attendance</a>
+            <a href="${APP_URL}/hrms?tab=punch" style="background:#b8873f;color:#ffffff;padding:12px 28px;border-radius:8px;text-decoration:none;font-size:13px;font-weight:700;display:inline-block">Open HRMS Attendance</a>
           </div>
         </td></tr>
         <tr><td style="background:#f8fafc;padding:16px 32px;text-align:center;border-top:1px solid #e2e8f0">
@@ -721,7 +721,11 @@ export async function sendBirthdayReminderEmail({ toEmail, employeeName, isHrDig
           <p style="margin:0 0 4px;color:rgba(255,255,255,0.8);font-size:11px;letter-spacing:1.5px;text-transform:uppercase;font-weight:700">${COMPANY}</p>
           <h1 style="margin:0;color:#ffffff;font-size:21px">${isHrDigest ? 'Employee Birthday Reminder' : 'Happy Birthday!'}</h1>
         </td></tr>
-        <tr><td style="padding:28px 32px">${bodyHtml}</td></tr>
+        <tr><td style="padding:28px 32px">${bodyHtml}
+          <div style="text-align:center;margin:20px 0 6px">
+            <a href="${APP_URL}/hrms" style="background:#b8873f;color:#ffffff;padding:10px 24px;border-radius:8px;text-decoration:none;font-size:12.5px;font-weight:700;display:inline-block">Open HRMS Portal</a>
+          </div>
+        </td></tr>
         <tr><td style="background:#f8fafc;padding:16px 32px;text-align:center;border-top:1px solid #e2e8f0">
           <p style="margin:0;color:#94a3b8;font-size:11px">${COMPANY} · HRMS Celebrations</p>
         </td></tr>

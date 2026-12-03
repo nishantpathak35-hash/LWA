@@ -12,12 +12,20 @@ import {
   XCircle, RotateCcw, Calendar, History, ShieldAlert,
   ArrowRight, ShieldCheck, User, Building2, Eye, ExternalLink,
   ChevronRight, RefreshCw, Send, Check, Award, Bell, FileText, Plus, Upload, Smartphone, Monitor,
-  Download, IndianRupee
+  Download, IndianRupee, LayoutDashboard, Cake, ClipboardCheck, Receipt, Laptop, LifeBuoy, Network, Target
 } from 'lucide-react';
 import { HrmsDocumentsSection } from './hrms/HrmsDocumentsOnboarding';
+import { EmployeeTaxDeclarationSection, EmployeePmsSection } from './hrms/EmployeeExtrasSection';
+import { HrmsExpensesLoansSection } from './hrms/HrmsExpensesLoansSection';
+import {
+  HrmsAssetsSection,
+  HrmsHelpdeskSection,
+  HrmsLettersSection,
+  HrmsOrgChartSection
+} from './hrms/HrmsOperationsExtrasSection';
 import { generatePayslipPdf } from '../../app/lib/payslipPdfGenerator';
 
-export default function MyAttendanceView() {
+export default function MyAttendanceView({ initialTab = 'my_dashboard', controlledTab, onTabChange, hideTabsBar = false } = {}) {
   const { user, projects: rawProjects, companySettings, callRpc } = useAppState();
 
   const [loading, setLoading] = useState(true);
@@ -32,7 +40,13 @@ export default function MyAttendanceView() {
   const [activeProject, setActiveProject] = useState('');
   const [historyRecords, setHistoryRecords] = useState([]);
   const [regularisations, setRegularisations] = useState([]);
-  const [activeTab, setActiveTab] = useState('punch'); // 'punch' | 'history' | 'regularisations' | 'leaves' | 'holidays' | 'announcements'
+  const [internalActiveTab, setInternalActiveTab] = useState(initialTab);
+  const activeTab = controlledTab ?? internalActiveTab;
+  const setActiveTab = useCallback((tabId) => {
+    setInternalActiveTab(tabId);
+    if (onTabChange) onTabChange(tabId);
+  }, [onTabChange]);
+  const [selfDashboard, setSelfDashboard] = useState(null);
 
   // Leaves & Policies state
   const [leaveBalances, setLeaveBalances] = useState([]);
@@ -171,7 +185,7 @@ export default function MyAttendanceView() {
     setLoading(true);
     setError(null);
     try {
-      const [todayData, historyData, regData, typesData, holidaysData, annData, approvalsData, shiftsData] = await Promise.all([
+      const [todayData, historyData, regData, typesData, holidaysData, annData, approvalsData, shiftsData, dashData] = await Promise.all([
         callRpc('getMyAttendanceToday'),
         callRpc('getMyAttendanceHistory', { limit: 30 }),
         callRpc('listAttendanceRegularisations', {}),
@@ -179,13 +193,15 @@ export default function MyAttendanceView() {
         callRpc('getHrmsHolidays', { year: holidayYearFilter }).catch(() => []),
         callRpc('getHrmsAnnouncements').catch(() => []),
         callRpc('getPendingApprovalsSummary').catch(() => null),
-        callRpc('getHrmsShifts').catch(() => [])
+        callRpc('getHrmsShifts').catch(() => []),
+        callRpc('getEmployeeSelfDashboard', {}).catch(() => null)
       ]);
 
       if (Array.isArray(typesData)) setLeaveTypes(typesData);
       if (Array.isArray(holidaysData)) setCompanyHolidays(holidaysData);
       if (Array.isArray(annData)) setAnnouncements(annData);
       if (Array.isArray(shiftsData)) setShifts(shiftsData);
+      if (dashData) setSelfDashboard(dashData);
       if (approvalsData) {
         setTeamApprovals({
           leaves: approvalsData.leaves || [],
@@ -850,9 +866,20 @@ export default function MyAttendanceView() {
       )}
 
       {/* ── Navigation Tabs ── */}
-      <div className="flex items-center gap-2 border-b border-border pb-3 flex-wrap">
-        <button
-          onClick={() => setActiveTab('punch')}
+      {!hideTabsBar && (
+        <div className="flex items-center gap-2 border-b border-border pb-3 flex-wrap">
+          <button
+            onClick={() => setActiveTab('my_dashboard')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+              activeTab === 'my_dashboard'
+                ? 'bg-amber-500 text-slate-950 shadow-sm'
+                : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
+            }`}
+          >
+            <LayoutDashboard className="w-3.5 h-3.5" /> My Dashboard
+          </button>
+          <button
+            onClick={() => setActiveTab('punch')}
           className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
             activeTab === 'punch'
               ? 'bg-amber-500 text-slate-950 shadow-sm'
@@ -953,7 +980,388 @@ export default function MyAttendanceView() {
         >
           <Bell className="w-3.5 h-3.5" /> Notices & Policies ({announcements.length})
         </button>
-      </div>
+        <button
+          onClick={() => setActiveTab('tax')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+            activeTab === 'tax'
+              ? 'bg-amber-500 text-slate-950 shadow-sm'
+              : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
+          }`}
+        >
+          <ShieldCheck className="w-3.5 h-3.5" /> Tax &amp; Form-16
+        </button>
+        <button
+          onClick={() => setActiveTab('expenses_loans')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+            activeTab === 'expenses_loans'
+              ? 'bg-amber-500 text-slate-950 shadow-sm'
+              : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
+          }`}
+        >
+          <Receipt className="w-3.5 h-3.5" /> Expenses &amp; Loans
+        </button>
+        <button
+          onClick={() => setActiveTab('pms')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+            activeTab === 'pms'
+              ? 'bg-amber-500 text-slate-950 shadow-sm'
+              : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
+          }`}
+        >
+          <Target className="w-3.5 h-3.5" /> Goals &amp; Appraisals
+        </button>
+        <button
+          onClick={() => setActiveTab('assets')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+            activeTab === 'assets'
+              ? 'bg-amber-500 text-slate-950 shadow-sm'
+              : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
+          }`}
+        >
+          <Laptop className="w-3.5 h-3.5" /> My Assets
+        </button>
+        <button
+          onClick={() => setActiveTab('letters')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+            activeTab === 'letters'
+              ? 'bg-amber-500 text-slate-950 shadow-sm'
+              : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
+          }`}
+        >
+          <FileText className="w-3.5 h-3.5" /> HR Letters
+        </button>
+        <button
+          onClick={() => setActiveTab('helpdesk')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+            activeTab === 'helpdesk'
+              ? 'bg-amber-500 text-slate-950 shadow-sm'
+              : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
+          }`}
+        >
+          <LifeBuoy className="w-3.5 h-3.5" /> Helpdesk
+        </button>
+        <button
+          onClick={() => setActiveTab('org_chart')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+            activeTab === 'org_chart'
+              ? 'bg-amber-500 text-slate-950 shadow-sm'
+              : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
+          }`}
+        >
+          <Network className="w-3.5 h-3.5" /> Org Chart
+        </button>
+        </div>
+      )}
+
+      {/* ── TAB 0: Employee Personal Dashboard ── */}
+      {activeTab === 'my_dashboard' && (
+        <div className="space-y-6">
+          {/* Action Alerts (Missed Punch Out / Manager Pending Approvals) */}
+          {(recentMissedPunch && !todayRecord?.punch_in_time) || teamApprovals.totalPending > 0 ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {recentMissedPunch && !todayRecord?.punch_in_time && (
+                <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />
+                    <div>
+                      <div className="text-xs font-bold text-amber-500">Missed Punch-Out on {recentMissedPunch.date}</div>
+                      <div className="text-[11px] text-muted-foreground">Submit regularisation to update your worked hours.</div>
+                    </div>
+                  </div>
+                  <Button size="sm" variant="outline" onClick={() => setActiveTab('punch')} className="text-xs shrink-0 border-amber-500/40 text-amber-500">
+                    Fix Now
+                  </Button>
+                </div>
+              )}
+              {teamApprovals.totalPending > 0 && (
+                <div className="p-4 rounded-xl bg-primary/10 border border-primary/30 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />
+                    <div>
+                      <div className="text-xs font-bold text-foreground">{teamApprovals.totalPending} Pending Team Approval(s)</div>
+                      <div className="text-[11px] text-muted-foreground">Review team leaves, regularisations & Comp-Off requests.</div>
+                    </div>
+                  </div>
+                  <Button size="sm" onClick={() => setActiveTab('team_approvals')} className="text-xs shrink-0">
+                    Review Team
+                  </Button>
+                </div>
+              )}
+            </div>
+          ) : null}
+
+          {/* KPI Summary Row */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <Card className="bg-card border-border shadow-xs">
+              <CardContent className="p-4 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Today&apos;s Attendance</span>
+                  <Camera className="w-4 h-4 text-amber-500" />
+                </div>
+                {todayRecord?.punch_in_time && !todayRecord?.punch_out_time ? (
+                  <div className="text-sm font-bold text-emerald-500">Checked In ({formatTimeIST(todayRecord.punch_in_time)})</div>
+                ) : todayRecord?.punch_out_time ? (
+                  <div className="text-sm font-bold text-primary">Completed ({todayRecord.total_hours || 0} hrs)</div>
+                ) : (
+                  <div className="text-sm font-bold text-amber-500">Not Punched In Yet</div>
+                )}
+                <Button size="sm" onClick={() => setActiveTab('punch')} className="w-full h-7 text-xs mt-1">
+                  {todayRecord?.punch_in_time && !todayRecord?.punch_out_time ? 'Go to Punch Out →' : 'Open Punch Terminal →'}
+                </Button>
+              </CardContent>
+            </Card>
+
+            <Card className="bg-card border-border shadow-xs">
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">This Month</span>
+                  <History className="w-4 h-4 text-emerald-500" />
+                </div>
+                <div className="text-2xl font-bold text-foreground mt-1">
+                  {selfDashboard?.monthStats?.presentDays ?? registerKpis.present} <span className="text-xs font-normal text-muted-foreground">days present</span>
+                </div>
+                <div className="text-[11px] text-muted-foreground mt-0.5">
+                  {selfDashboard?.monthStats?.halfDays ?? 0} half-day · {selfDashboard?.monthStats?.totalHours ?? 0} hrs logged
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="bg-card border-border shadow-xs">
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Leave & Comp-Off</span>
+                  <Calendar className="w-4 h-4 text-blue-500" />
+                </div>
+                <div className="text-2xl font-bold text-primary mt-1">
+                  {leaveBalances.reduce((s, b) => s + Number(b.balance || 0), 0)} <span className="text-xs font-normal text-muted-foreground">days bal</span>
+                </div>
+                <div className="text-[11px] text-muted-foreground mt-0.5">
+                  Comp-Off: {compOffSummary?.balance?.available ?? selfDashboard?.compOffAvailable ?? 0}d · {myLeaveRequests.filter(r => r.status === 'pending').length} pending
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="bg-card border-border shadow-xs">
+              <CardContent className="p-4 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Onboarding & Docs</span>
+                  <ClipboardCheck className="w-4 h-4 text-purple-500" />
+                </div>
+                <div className="text-2xl font-bold text-foreground">
+                  {selfDashboard?.onboarding?.percent ?? 0}%
+                </div>
+                <div className="w-full h-1.5 bg-muted rounded-full overflow-hidden">
+                  <div className="h-full bg-emerald-500 transition-all" style={{ width: `${selfDashboard?.onboarding?.percent ?? 0}%` }} />
+                </div>
+                <button onClick={() => setActiveTab('documents')} className="text-[11px] text-primary hover:underline cursor-pointer">
+                  {selfDashboard?.onboarding?.completed ?? 0}/{selfDashboard?.onboarding?.total ?? 10} tasks · Upload Docs →
+                </button>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Middle Row: Leave Balances + Latest Payslip + Shift Summary */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            {/* Leave & Comp-Off Snapshot */}
+            <Card className="bg-card border-border shadow-xs">
+              <CardHeader className="p-4 border-b border-border flex flex-row items-center justify-between">
+                <CardTitle className="text-xs font-bold uppercase tracking-wider flex items-center gap-2">
+                  <Calendar className="w-4 h-4 text-amber-500" />
+                  My Leave Balances
+                </CardTitle>
+                <Button variant="outline" size="sm" onClick={() => setApplyLeaveModalOpen(true)} className="h-7 text-[11px]">
+                  + Apply Leave
+                </Button>
+              </CardHeader>
+              <CardContent className="p-4 space-y-2.5 text-xs">
+                {leaveBalances.length === 0 ? (
+                  <p className="text-muted-foreground">No leave quotas assigned yet.</p>
+                ) : (
+                  leaveBalances.map(b => (
+                    <div key={b.leave_type_code} className="flex items-center justify-between p-2 rounded-lg bg-muted/30 border border-border/60">
+                      <span className="font-medium text-foreground">{b.leave_type_name || b.leave_type_code}</span>
+                      <span className="font-bold text-primary">{b.balance} / {b.total_allocated}</span>
+                    </div>
+                  ))
+                )}
+                <div className="flex items-center justify-between p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20">
+                  <span className="font-medium text-foreground">Comp-Off Earned Balance</span>
+                  <span className="font-bold text-emerald-500">{compOffSummary?.balance?.available ?? selfDashboard?.compOffAvailable ?? 0} days</span>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Latest Published Payslip Card */}
+            <Card className="bg-card border-border shadow-xs">
+              <CardHeader className="p-4 border-b border-border flex flex-row items-center justify-between">
+                <CardTitle className="text-xs font-bold uppercase tracking-wider flex items-center gap-2">
+                  <IndianRupee className="w-4 h-4 text-emerald-500" />
+                  Latest Payslip
+                </CardTitle>
+                <button onClick={() => setActiveTab('payslips')} className="text-[11px] text-primary hover:underline cursor-pointer">
+                  View All ({myPayslips.length})
+                </button>
+              </CardHeader>
+              <CardContent className="p-4 text-xs">
+                {(() => {
+                  const slip = selfDashboard?.latestPayslip || myPayslips[0];
+                  if (!slip) {
+                    return (
+                      <div className="py-6 text-center text-muted-foreground">
+                        No published payslips available yet. Your monthly salary slips will appear here once published by HR.
+                      </div>
+                    );
+                  }
+                  return (
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-muted-foreground">Period</span>
+                        <span className="font-bold text-foreground">
+                          {new Date(slip.year, slip.month - 1).toLocaleString('default', { month: 'long' })} {slip.year}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-muted-foreground">Payable Days</span>
+                        <span className="font-mono">{slip.payable_days} / {slip.calendar_days}</span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-muted-foreground">Net Paid</span>
+                        <span className="text-lg font-bold text-emerald-500">₹{Number(slip.net_salary || 0).toLocaleString('en-IN')}</span>
+                      </div>
+                      <Button size="sm" onClick={() => generatePayslipPdf(slip, companySettings)} className="w-full gap-1.5 text-xs">
+                        <Download className="w-3.5 h-3.5" /> Download Payslip PDF
+                      </Button>
+                    </div>
+                  );
+                })()}
+              </CardContent>
+            </Card>
+
+            {/* Assigned Shift & Manager Card */}
+            <Card className="bg-card border-border shadow-xs">
+              <CardHeader className="p-4 border-b border-border">
+                <CardTitle className="text-xs font-bold uppercase tracking-wider flex items-center gap-2">
+                  <Clock className="w-4 h-4 text-amber-500" />
+                  My Work Schedule & Reporting
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-4 space-y-2.5 text-xs">
+                {(() => {
+                  const assignedShift =
+                    shifts.find(s => Number(s.id) === Number(employeeProfile?.shift_id)) ||
+                    shifts.find(s => Number(s.is_default) === 1) ||
+                    shifts[0];
+                  return (
+                    <>
+                      <div className="flex items-center justify-between">
+                        <span className="text-muted-foreground">Primary Site</span>
+                        <span className="font-semibold text-foreground">{activeProject || employeeProfile?.primary_project || 'General Project'}</span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-muted-foreground">Shift Timing</span>
+                        <span className="font-bold text-foreground">
+                          {assignedShift ? `${assignedShift.name} (${assignedShift.start_time}–${assignedShift.end_time})` : '09:30–18:30'}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-muted-foreground">Weekly Off</span>
+                        <span className="font-bold text-primary">{employeeProfile?.weekly_off || 'Sunday'}</span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-muted-foreground">Reporting Manager</span>
+                        <span className="font-medium text-foreground truncate max-w-[160px]">{employeeProfile?.reporting_manager || 'HR / Admin'}</span>
+                      </div>
+                    </>
+                  );
+                })()}
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Bottom Row: Holidays + Team Birthdays + Notices */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            {/* Upcoming Holidays */}
+            <Card className="bg-card border-border shadow-xs">
+              <CardHeader className="p-4 border-b border-border flex flex-row items-center justify-between">
+                <CardTitle className="text-xs font-bold uppercase tracking-wider flex items-center gap-2">
+                  <Award className="w-4 h-4 text-amber-500" />
+                  Upcoming Holidays
+                </CardTitle>
+                <button onClick={() => setActiveTab('holidays')} className="text-[11px] text-primary hover:underline cursor-pointer">
+                  Calendar
+                </button>
+              </CardHeader>
+              <CardContent className="p-4 space-y-2 text-xs">
+                {(selfDashboard?.upcomingHolidays || companyHolidays.slice(0, 4)).length === 0 ? (
+                  <p className="text-muted-foreground py-3 text-center">No upcoming holidays scheduled.</p>
+                ) : (
+                  (selfDashboard?.upcomingHolidays || companyHolidays.slice(0, 4)).map(h => (
+                    <div key={h.id} className="flex items-center justify-between p-2 rounded-lg bg-muted/30">
+                      <div>
+                        <div className="font-semibold text-foreground">{h.title}</div>
+                        <div className="text-[10px] text-muted-foreground capitalize">{h.type || 'Holiday'}</div>
+                      </div>
+                      <span className="font-mono font-bold text-primary">{h.date}</span>
+                    </div>
+                  ))
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Colleague Birthdays */}
+            <Card className="bg-card border-border shadow-xs">
+              <CardHeader className="p-4 border-b border-border">
+                <CardTitle className="text-xs font-bold uppercase tracking-wider flex items-center gap-2">
+                  <Cake className="w-4 h-4 text-pink-500" />
+                  Team Birthdays (Next 30 Days)
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-4 space-y-2 text-xs">
+                {!(selfDashboard?.upcomingBirthdays?.length) ? (
+                  <p className="text-muted-foreground py-3 text-center">No upcoming team birthdays in the next 30 days.</p>
+                ) : (
+                  selfDashboard.upcomingBirthdays.map(b => (
+                    <div key={b.employee_id} className="flex items-center justify-between p-2 rounded-lg bg-muted/30">
+                      <div>
+                        <div className="font-semibold text-foreground">{b.name}</div>
+                        <div className="text-[10px] text-muted-foreground">{b.department} · {b.designation}</div>
+                      </div>
+                      <Badge variant="outline" className={b.is_today ? 'text-pink-500 border-pink-500/40 font-bold' : 'text-[10px]'}>
+                        {b.is_today ? 'Today!' : `In ${b.days_away}d (${b.birthday_mmdd})`}
+                      </Badge>
+                    </div>
+                  ))
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Recent Notices */}
+            <Card className="bg-card border-border shadow-xs">
+              <CardHeader className="p-4 border-b border-border flex flex-row items-center justify-between">
+                <CardTitle className="text-xs font-bold uppercase tracking-wider flex items-center gap-2">
+                  <Bell className="w-4 h-4 text-primary" />
+                  HR Notices & Policies
+                </CardTitle>
+                <button onClick={() => setActiveTab('announcements')} className="text-[11px] text-primary hover:underline cursor-pointer">
+                  All ({announcements.length})
+                </button>
+              </CardHeader>
+              <CardContent className="p-4 space-y-2 text-xs">
+                {announcements.length === 0 ? (
+                  <p className="text-muted-foreground py-3 text-center">No active announcements.</p>
+                ) : (
+                  announcements.slice(0, 3).map(ann => (
+                    <div key={ann.id} className="p-2.5 rounded-lg bg-muted/30 space-y-1">
+                      <div className="font-semibold text-foreground">{ann.title}</div>
+                      <p className="text-[11px] text-muted-foreground line-clamp-2">{ann.content}</p>
+                    </div>
+                  ))
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      )}
 
       {/* ── TAB 1: Punch Terminal ── */}
       {activeTab === 'punch' && (
@@ -2168,6 +2576,72 @@ export default function MyAttendanceView() {
             )}
           </div>
         </div>
+      )}
+
+      {/* ── TAB 7: Tax Declarations & Form 16 ── */}
+      {activeTab === 'tax' && employeeProfile?.employee_id && (
+        <EmployeeTaxDeclarationSection
+          callRpc={callRpc}
+          showToast={(m) => { setSuccessToast(m); setTimeout(() => setSuccessToast(null), 4000); }}
+          companyDetails={companySettings}
+          selfEmployeeId={employeeProfile.employee_id}
+        />
+      )}
+
+      {/* ── TAB 8: Expenses & Salary Advances ── */}
+      {activeTab === 'expenses_loans' && employeeProfile?.employee_id && (
+        <HrmsExpensesLoansSection
+          callRpc={callRpc}
+          isHR={false}
+          canAccessPayroll={false}
+          selfEmployeeId={employeeProfile.employee_id}
+          showToast={(m) => { setSuccessToast(m); setTimeout(() => setSuccessToast(null), 4000); }}
+        />
+      )}
+
+      {/* ── TAB 9: Goals & Appraisals ── */}
+      {activeTab === 'pms' && employeeProfile?.employee_id && (
+        <EmployeePmsSection
+          callRpc={callRpc}
+          showToast={(m) => { setSuccessToast(m); setTimeout(() => setSuccessToast(null), 4000); }}
+          selfEmployeeId={employeeProfile.employee_id}
+        />
+      )}
+
+      {/* ── TAB 10: My Assets ── */}
+      {activeTab === 'assets' && employeeProfile?.employee_id && (
+        <HrmsAssetsSection
+          callRpc={callRpc}
+          isHR={false}
+          selfEmployeeId={employeeProfile.employee_id}
+          showToast={(m) => { setSuccessToast(m); setTimeout(() => setSuccessToast(null), 4000); }}
+        />
+      )}
+
+      {/* ── TAB 11: My Official HR Letters ── */}
+      {activeTab === 'letters' && employeeProfile?.employee_id && (
+        <HrmsLettersSection
+          callRpc={callRpc}
+          isHR={false}
+          selfEmployeeId={employeeProfile.employee_id}
+          companyDetails={companySettings}
+          showToast={(m) => { setSuccessToast(m); setTimeout(() => setSuccessToast(null), 4000); }}
+        />
+      )}
+
+      {/* ── TAB 12: HR Helpdesk ── */}
+      {activeTab === 'helpdesk' && employeeProfile?.employee_id && (
+        <HrmsHelpdeskSection
+          callRpc={callRpc}
+          isHR={false}
+          selfEmployeeId={employeeProfile.employee_id}
+          showToast={(m) => { setSuccessToast(m); setTimeout(() => setSuccessToast(null), 4000); }}
+        />
+      )}
+
+      {/* ── TAB 13: Organization Chart ── */}
+      {activeTab === 'org_chart' && (
+        <HrmsOrgChartSection callRpc={callRpc} />
       )}
 
       {/* ── Modal: Request Comp-Off Credit ── */}

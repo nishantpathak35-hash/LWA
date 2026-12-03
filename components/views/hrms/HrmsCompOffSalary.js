@@ -11,6 +11,7 @@ import {
   Download, History, Send, FileText, Edit3
 } from 'lucide-react';
 import { cn } from '../../../app/lib/utils';
+import { exportToCSV } from '../../../app/lib/exportUtils';
 import { generatePayslipPdf } from '../../../app/lib/payslipPdfGenerator';
 
 export function HrmsCompOffSection({ employees = [], callRpc, isHR, showToast }) {
@@ -346,7 +347,14 @@ export function HrmsSalaryPayslipsSection({ callRpc, isHR, showToast, companyDet
 
   const handleGeneratePayslips = async () => {
     try {
-      const res = await callRpc('generateMonthlyPayslips', { month, year, cutoff_type: cutoffType });
+      const res = await callRpc('generateMonthlyPayslips', {
+        month,
+        year,
+        cutoff_type: cutoffType,
+        apply_auto_tds: true,
+        include_expenses: true,
+        include_loans: true
+      });
       showToast(`Generated ${res.generated?.length || 0} draft payslips (${res.skipped?.length || 0} skipped).`);
       setSubTab('payslips');
       await loadAll();
@@ -364,6 +372,42 @@ export function HrmsSalaryPayslipsSection({ callRpc, isHR, showToast, companyDet
     } catch (err) {
       alert(err.message || 'Publish failed');
     }
+  };
+
+  const handleExportBankPayout = () => {
+    if (!payslips.length) return;
+    const cols = [
+      { label: 'Employee ID', key: 'employee_id' },
+      { label: 'Beneficiary Name', key: 'employee_name' },
+      { label: 'Bank Name', key: 'bank_name' },
+      { label: 'Account Number', key: 'bank_account_no' },
+      { label: 'IFSC Code', key: 'bank_ifsc' },
+      { label: 'Payable Days', key: 'payable_days' },
+      { label: 'Net Transfer (INR)', key: 'net_salary' },
+      { label: 'Status', key: 'status' }
+    ];
+    exportToCSV(`Bank_NEFT_Payout_${month}_${year}.csv`, cols, payslips);
+    showToast('Bank NEFT Payout CSV exported.');
+  };
+
+  const handleExportStatutorySheet = () => {
+    if (!payslips.length) return;
+    const cols = [
+      { label: 'Employee ID', key: 'employee_id' },
+      { label: 'Employee Name', key: 'employee_name' },
+      { label: 'UAN', key: 'uan_no' },
+      { label: 'PAN', key: 'pan_no' },
+      { label: 'Basic Earned', key: 'basic_earned' },
+      { label: 'Gross Earnings', key: 'gross_earnings' },
+      { label: 'PF Employee', key: 'pf_deduction' },
+      { label: 'ESIC Employee', key: 'esic_deduction' },
+      { label: 'Professional Tax', key: 'pt_deduction' },
+      { label: 'TDS', key: 'tds_deduction' },
+      { label: 'Total Deductions', key: 'total_deductions' },
+      { label: 'Net Paid', key: 'net_salary' }
+    ];
+    exportToCSV(`Statutory_Payroll_Register_${month}_${year}.csv`, cols, payslips);
+    showToast('Statutory Payroll Register CSV exported.');
   };
 
   const calcGross = Number(salaryForm.basic_salary || 0) + Number(salaryForm.hra || 0) + Number(salaryForm.conveyance || 0)
@@ -401,9 +445,9 @@ export function HrmsSalaryPayslipsSection({ callRpc, isHR, showToast, companyDet
             ))}
           </Select>
           <Select value={year} onChange={e => setYear(Number(e.target.value))} className="h-8 text-xs w-24">
-            <option value={2025}>2025</option>
-            <option value={2026}>2026</option>
-            <option value={2027}>2027</option>
+            {[new Date().getFullYear() - 1, new Date().getFullYear(), new Date().getFullYear() + 1].map(y => (
+              <option key={y} value={y}>{y}</option>
+            ))}
           </Select>
           <Select value={cutoffType} onChange={e => setCutoffType(e.target.value)} className="h-8 text-xs w-36">
             <option value="calendar">1st – Last Day</option>
@@ -412,6 +456,16 @@ export function HrmsSalaryPayslipsSection({ callRpc, isHR, showToast, companyDet
           <Button size="sm" onClick={handleGeneratePayslips} className="text-xs gap-1.5">
             <RefreshCw className="w-3.5 h-3.5" /> Generate Payslips
           </Button>
+          {payslips.length > 0 && (
+            <>
+              <Button variant="outline" size="sm" onClick={handleExportBankPayout} className="text-xs gap-1.5">
+                <Download className="w-3.5 h-3.5" /> NEFT Payout (.csv)
+              </Button>
+              <Button variant="outline" size="sm" onClick={handleExportStatutorySheet} className="text-xs gap-1.5">
+                <FileText className="w-3.5 h-3.5" /> Statutory Sheet
+              </Button>
+            </>
+          )}
           {payslips.some(p => p.status === 'draft') && (
             <Button size="sm" onClick={handlePublishAll} className="text-xs gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white">
               <Send className="w-3.5 h-3.5" /> Publish All Drafts
@@ -483,7 +537,8 @@ export function HrmsSalaryPayslipsSection({ callRpc, isHR, showToast, companyDet
                   <TableHead className="text-xs">Employee</TableHead>
                   <TableHead className="text-xs">Payable Days</TableHead>
                   <TableHead className="text-xs text-right">Gross Earned</TableHead>
-                  <TableHead className="text-xs text-right">Bonus/OT</TableHead>
+                  <TableHead className="text-xs text-right">Bonus/Reimb.</TableHead>
+                  <TableHead className="text-xs text-right">TDS / Loan</TableHead>
                   <TableHead className="text-xs text-right">Deductions</TableHead>
                   <TableHead className="text-xs text-right font-bold text-primary">Net Salary</TableHead>
                   <TableHead className="text-xs">Status</TableHead>
@@ -493,7 +548,7 @@ export function HrmsSalaryPayslipsSection({ callRpc, isHR, showToast, companyDet
               <TableBody>
                 {payslips.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={8} className="text-center py-8 text-xs text-muted-foreground">
+                    <TableCell colSpan={9} className="text-center py-8 text-xs text-muted-foreground">
                       {loading ? 'Loading payslips...' : 'No payslips generated for this period. Click "Generate Payslips" above.'}
                     </TableCell>
                   </TableRow>
@@ -509,7 +564,10 @@ export function HrmsSalaryPayslipsSection({ callRpc, isHR, showToast, companyDet
                         {slip.lop_days > 0 && <span className="text-rose-500 ml-1">({slip.lop_days} LOP)</span>}
                       </TableCell>
                       <TableCell className="text-xs text-right font-mono">₹{Number(slip.gross_earnings || 0).toLocaleString('en-IN')}</TableCell>
-                      <TableCell className="text-xs text-right font-mono">₹{Number(slip.bonus_or_overtime || 0).toLocaleString('en-IN')}</TableCell>
+                      <TableCell className="text-xs text-right font-mono">₹{(Number(slip.bonus_or_overtime || 0) + Number(slip.reimbursements || 0)).toLocaleString('en-IN')}</TableCell>
+                      <TableCell className="text-xs text-right font-mono">
+                        ₹{Number(slip.tds_deduction || 0).toLocaleString('en-IN')} / ₹{Number(slip.loan_emi_deduction || 0).toLocaleString('en-IN')}
+                      </TableCell>
                       <TableCell className="text-xs text-right font-mono text-rose-500">₹{Number(slip.total_deductions || 0).toLocaleString('en-IN')}</TableCell>
                       <TableCell className="text-xs text-right font-bold text-emerald-500">₹{Number(slip.net_salary || 0).toLocaleString('en-IN')}</TableCell>
                       <TableCell>

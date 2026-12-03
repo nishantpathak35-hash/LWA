@@ -96,8 +96,45 @@ export {
   saveSalaryStructure,
   generateMonthlyPayslips,
   listPayslips,
-  updatePayslip
+  updatePayslip,
+  getEmployeeSelfDashboard
 } from './api/hrms.js';
+
+export {
+  getTaxDeclaration,
+  listTaxDeclarations,
+  saveTaxDeclaration,
+  reviewTaxDeclaration,
+  exportPfEcrData,
+  calculateFnfSettlement,
+  listFnfSettlements,
+  saveFnfSettlement,
+  runLeaveAccrual,
+  getLeaveAccrualLogs,
+  getApprovalChains,
+  saveApprovalChain,
+  listAppraisalCycles,
+  saveAppraisalCycle,
+  listGoals,
+  saveGoal,
+  listAppraisals,
+  submitAppraisalReview,
+  applyAppraisalIncrement,
+  listExpenseClaims,
+  submitExpenseClaim,
+  reviewExpenseClaim,
+  listLoansAdvances,
+  applyLoanAdvance,
+  reviewLoanAdvance,
+  listHrmsAssets,
+  saveHrmsAsset,
+  listHelpdeskTickets,
+  createHelpdeskTicket,
+  updateHelpdeskTicket,
+  listGeneratedLetters,
+  recordGeneratedLetter,
+  getOrgChartData
+} from './api/hrms-enterprise.js';
 
 export {
   initBoqTables,

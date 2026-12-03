@@ -20,7 +20,8 @@ import {
   saveSalaryStructure,
   generateMonthlyPayslips,
   listPayslips,
-  updatePayslip
+  updatePayslip,
+  getEmployeeSelfDashboard
 } from '../../app/lib/api/hrms.js';
 
 vi.mock('../../app/lib/email.js', async () => {
@@ -459,6 +460,53 @@ describe('HRMS Audit Fixes & Feature Enhancements Unit Tests', () => {
       const pub = await updatePayslip({ payslip_ids: [1], action: 'publish_all' }, adminSession);
       expect(pub.success).toBe(true);
       expect(pub.published).toBe(1);
+    });
+  });
+
+  describe('8. Employee Self-Service Personal Dashboard', () => {
+    it('loads personal attendance stats, holidays, birthdays, onboarding %, latest payslip, and comp-off balance', async () => {
+      const todayIst = new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().split('T')[0];
+
+      vi.mocked(db.queryGet)
+        .mockResolvedValueOnce({
+          employee_id: 'EMP-001',
+          name: 'Ravi Kumar',
+          department: 'Site Ops',
+          designation: 'Site Engineer',
+          shift_name: 'Morning Shift',
+          shift_start: '09:00',
+          shift_end: '18:00',
+          onboarding_status: 'in_progress'
+        }) // emp
+        .mockResolvedValueOnce({ id: 7, month: 11, year: 2026, net_salary: 28500, status: 'published' }) // latestPayslip
+        .mockResolvedValueOnce({ available: 1.5 }); // compOff available
+
+      vi.mocked(db.queryAll)
+        .mockResolvedValueOnce([{ id: 1, title: 'Republic Day', date: '2027-01-26', type: 'national' }]) // upcomingHolidays
+        .mockResolvedValueOnce([{ employee_id: 'EMP-009', name: 'Priya', department: 'Design', designation: 'Architect', date_of_birth: `1996-${todayIst.slice(5, 10)}` }]) // bdaySource
+        .mockResolvedValueOnce([
+          { date: todayIst, status: 'present', total_hours: 8.5, punch_in_time: `${todayIst}T09:00:00Z` },
+          { date: '2026-12-01', status: 'half_day', total_hours: 4.5, punch_in_time: '2026-12-01T09:00:00Z' }
+        ]) // monthAtt
+        .mockResolvedValueOnce([
+          { is_mandatory: 1, status: 'completed' },
+          { is_mandatory: 1, status: 'pending' }
+        ]) // obTasks
+        .mockResolvedValueOnce([
+          { leave_type_code: 'CL', leave_type_name: 'Casual Leave', balance: 8, total_allocated: 12 }
+        ]) // leaveBalances
+        .mockResolvedValueOnce([]); // expireCompOffCreditsForEmployee expiredRows
+
+      const dash = await getEmployeeSelfDashboard({}, staffSession);
+      expect(dash.employee.employee_id).toBe('EMP-001');
+      expect(dash.monthStats.presentDays).toBe(1);
+      expect(dash.monthStats.halfDays).toBe(1);
+      expect(dash.monthStats.totalHours).toBe(13);
+      expect(dash.upcomingBirthdays).toHaveLength(1);
+      expect(dash.upcomingBirthdays[0].is_today).toBe(true);
+      expect(dash.onboarding.percent).toBe(50);
+      expect(dash.latestPayslip.net_salary).toBe(28500);
+      expect(dash.compOffAvailable).toBe(1.5);
     });
   });
 });

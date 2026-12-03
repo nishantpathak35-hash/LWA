@@ -12,7 +12,8 @@ import {
   FileSpreadsheet, ShieldCheck, Download, Plus, Search, Filter, Lock, Unlock,
   RefreshCw, Briefcase, ChevronRight, Eye, Edit3, Trash2, Check, Send,
   FileText, Bell, Award, UserPlus, UserMinus, Settings, TrendingUp, MapPin,
-  Camera, AlertCircle, Sparkles, Building2, ExternalLink, IndianRupee, Cake, Mail, ClipboardCheck
+  Camera, AlertCircle, Sparkles, Building2, ExternalLink, IndianRupee, Cake, Mail, ClipboardCheck,
+  Receipt, Laptop, LifeBuoy, Network
 } from 'lucide-react';
 import { cn } from '../../app/lib/utils';
 import { exportToCSV, exportToMultiSheetExcel, sortData } from '../../app/lib/exportUtils';
@@ -20,6 +21,16 @@ import SortableHeader from '../ui/SortableHeader';
 import { isSuperAdmin } from '../../app/lib/config';
 import { HrmsDocumentsSection, HrmsOnboardingChecklistSection } from './hrms/HrmsDocumentsOnboarding';
 import { HrmsCompOffSection, HrmsSalaryPayslipsSection } from './hrms/HrmsCompOffSalary';
+import { HrmsComplianceFnfSection } from './hrms/HrmsComplianceFnfSection';
+import { HrmsPmsSection } from './hrms/HrmsPmsSection';
+import { HrmsExpensesLoansSection } from './hrms/HrmsExpensesLoansSection';
+import {
+  HrmsAssetsSection,
+  HrmsHelpdeskSection,
+  HrmsLettersSection,
+  HrmsOrgChartSection,
+  HrmsLeaveAutomationSection
+} from './hrms/HrmsOperationsExtrasSection';
 
 // Submodules
 const SUBMODULES = [
@@ -29,20 +40,28 @@ const SUBMODULES = [
   { id: 'attendance', label: 'Attendance Management', icon: Clock },
   { id: 'live_tracking', label: 'Live Attendance & Tracking', icon: MapPin },
   { id: 'leave', label: 'Leave Management', icon: Calendar },
+  { id: 'leave_automation', label: 'Accrual & Workflows', icon: ShieldCheck },
   { id: 'comp_off', label: 'Compensatory Off', icon: Calendar },
   { id: 'shifts', label: 'Shifts & Hours', icon: Briefcase },
   { id: 'holidays', label: 'Holiday Calendar', icon: Award },
   { id: 'approvals', label: 'Approvals Center', icon: CheckCircle2, badgeKey: 'approvals' },
   { id: 'documents', label: 'Employee Documents', icon: FileText },
-  { id: 'policies', label: 'Policies & Announcements', icon: Bell },
   { id: 'onboarding_exit', label: 'Onboarding & Exit', icon: ClipboardCheck },
+  { id: 'hr_letters', label: 'HR Letters', icon: FileText },
+  { id: 'pms', label: 'Performance & OKRs', icon: Award },
+  { id: 'expenses_loans', label: 'Expenses & Advances', icon: Receipt },
   { id: 'salary_payslips', label: 'Salary & Payslips', icon: IndianRupee, payrollOnly: true },
+  { id: 'tax_compliance', label: 'Tax, PF ECR & F&F', icon: ShieldCheck, payrollOnly: true },
+  { id: 'assets', label: 'Company Assets', icon: Laptop },
+  { id: 'helpdesk', label: 'HR Helpdesk', icon: LifeBuoy },
+  { id: 'org_chart', label: 'Org Chart', icon: Network },
+  { id: 'policies', label: 'Policies & Announcements', icon: Bell },
   { id: 'analytics', label: 'Reports & Analytics', icon: Sparkles },
   { id: 'payroll_export', label: 'Payroll Attendance Export', icon: FileSpreadsheet, payrollOnly: true },
   { id: 'settings', label: 'HRMS Settings', icon: Settings }
 ];
 
-export default function HrmsView({ initialTab = 'dashboard' }) {
+export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTabChange, hideTabsBar = false }) {
   const { user, projects: rawProjects, companySettings, callRpc } = useAppState();
 
   const isHR = useMemo(() => {
@@ -58,7 +77,13 @@ export default function HrmsView({ initialTab = 'dashboard' }) {
     return roles.some(r => ['finance', 'accountant'].includes(r));
   }, [isHR, user]);
 
-  const [activeTab, setActiveTab] = useState(initialTab);
+  const [internalActiveTab, setInternalActiveTab] = useState(initialTab);
+  const activeTab = controlledTab ?? internalActiveTab;
+  const setActiveTab = useCallback((tabId) => {
+    setInternalActiveTab(tabId);
+    if (onTabChange) onTabChange(tabId);
+  }, [onTabChange]);
+  const [analyticsPayslips, setAnalyticsPayslips] = useState([]);
   const [loading, setLoading] = useState(true);
   const [toastMessage, setToastMessage] = useState(null);
 
@@ -337,13 +362,18 @@ export default function HrmsView({ initialTab = 'dashboard' }) {
     ]);
 
     if (activeTab === 'attendance' || activeTab === 'live_tracking') await loadAttendance();
-    if (activeTab === 'leave') await loadLeaveData();
+    if (activeTab === 'leave' || activeTab === 'analytics') await loadLeaveData();
+    if (activeTab === 'analytics' && canAccessPayroll) {
+      const now = new Date();
+      const slips = await callRpc('listPayslips', { month: now.getMonth() + 1, year: now.getFullYear() }).catch(() => []);
+      if (Array.isArray(slips)) setAnalyticsPayslips(slips);
+    }
     if (activeTab === 'shifts' || activeTab === 'holidays') await loadShiftsAndHolidays();
     if (activeTab === 'policies' || activeTab === 'settings') await loadAnnouncementsAndSettings();
     if (activeTab === 'payroll_export') await loadPayrollExport();
 
     setLoading(false);
-  }, [activeTab, loadDashboard, loadEmployees, loadApprovals, loadAttendance, loadLeaveData, loadShiftsAndHolidays, loadAnnouncementsAndSettings, loadPayrollExport]);
+  }, [activeTab, canAccessPayroll, callRpc, loadDashboard, loadEmployees, loadApprovals, loadAttendance, loadLeaveData, loadShiftsAndHolidays, loadAnnouncementsAndSettings, loadPayrollExport]);
 
   useEffect(() => {
     refreshCurrentTab();
@@ -697,34 +727,36 @@ export default function HrmsView({ initialTab = 'dashboard' }) {
       </div>
 
       {/* Submodule Navigation Tabs */}
-      <div className="border-b border-border bg-muted/30 px-6 py-2 overflow-x-auto scrollbar-none flex items-center gap-1.5">
-        {SUBMODULES.filter(t => !t.payrollOnly || canAccessPayroll).map(tab => {
-          const Icon = tab.icon;
-          const isActive = activeTab === tab.id;
-          const badgeCount = tab.badgeKey === 'approvals' ? approvalsSummary.totalPending : 0;
+      {!hideTabsBar && (
+        <div className="border-b border-border bg-muted/30 px-6 py-2 overflow-x-auto scrollbar-none flex items-center gap-1.5">
+          {SUBMODULES.filter(t => !t.payrollOnly || canAccessPayroll).map(tab => {
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.id;
+            const badgeCount = tab.badgeKey === 'approvals' ? approvalsSummary.totalPending : 0;
 
-          return (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={cn(
-                'flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all',
-                isActive
-                  ? 'bg-background text-foreground shadow-xs font-semibold border border-border'
-                  : 'text-muted-foreground hover:text-foreground hover:bg-background/50'
-              )}
-            >
-              <Icon className={cn('w-3.5 h-3.5', isActive ? 'text-primary' : 'text-muted-foreground')} />
-              <span>{tab.label}</span>
-              {badgeCount > 0 && (
-                <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-500 border border-amber-500/40">
-                  {badgeCount}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
+            return (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={cn(
+                  'flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all',
+                  isActive
+                    ? 'bg-background text-foreground shadow-xs font-semibold border border-border'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-background/50'
+                )}
+              >
+                <Icon className={cn('w-3.5 h-3.5', isActive ? 'text-primary' : 'text-muted-foreground')} />
+                <span>{tab.label}</span>
+                {badgeCount > 0 && (
+                  <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-500 border border-amber-500/40">
+                    {badgeCount}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* Main Workspace */}
       <div className="flex-1 overflow-y-auto p-6 space-y-6">
@@ -2190,19 +2222,91 @@ export default function HrmsView({ initialTab = 'dashboard' }) {
           />
         )}
 
+        {activeTab === 'tax_compliance' && canAccessPayroll && (
+          <HrmsComplianceFnfSection
+            employees={employees}
+            callRpc={callRpc}
+            isHR={isHR}
+            showToast={showToast}
+            companyDetails={companySettings}
+          />
+        )}
+
+        {activeTab === 'pms' && (
+          <HrmsPmsSection employees={employees} callRpc={callRpc} isHR={isHR} showToast={showToast} />
+        )}
+
+        {activeTab === 'expenses_loans' && (
+          <HrmsExpensesLoansSection
+            employees={employees}
+            callRpc={callRpc}
+            isHR={isHR}
+            canAccessPayroll={canAccessPayroll}
+            showToast={showToast}
+          />
+        )}
+
+        {activeTab === 'assets' && (
+          <HrmsAssetsSection employees={employees} callRpc={callRpc} isHR={isHR} showToast={showToast} />
+        )}
+
+        {activeTab === 'helpdesk' && (
+          <HrmsHelpdeskSection callRpc={callRpc} isHR={isHR} showToast={showToast} />
+        )}
+
+        {activeTab === 'hr_letters' && (
+          <HrmsLettersSection
+            employees={employees}
+            callRpc={callRpc}
+            isHR={isHR}
+            showToast={showToast}
+            companyDetails={companySettings}
+          />
+        )}
+
+        {activeTab === 'org_chart' && (
+          <HrmsOrgChartSection callRpc={callRpc} />
+        )}
+
+        {activeTab === 'leave_automation' && (
+          <HrmsLeaveAutomationSection callRpc={callRpc} isHR={isHR} showToast={showToast} />
+        )}
+
         {/* ───────────────────────────────────────────────────────── */}
         {/* TAB 13: REPORTS & ANALYTICS */}
         {/* ───────────────────────────────────────────────────────── */}
         {activeTab === 'analytics' && (
           <div className="space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-bold text-foreground">Workforce, Leave & Payroll Analytics</h3>
+                <p className="text-xs text-muted-foreground">Live operational metrics across attendance compliance, leave utilization, and monthly payroll cost</p>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  const deptRows = dashboardData?.deptBreakdown || [];
+                  exportToCSV('HRMS_Workforce_Analytics.csv', [
+                    { label: 'Department', key: 'department' },
+                    { label: 'Active Headcount', key: 'total_count' }
+                  ], deptRows);
+                  showToast('HR Workforce Analytics exported.');
+                }}
+                className="text-xs gap-1.5"
+              >
+                <Download className="w-3.5 h-3.5" /> Export Department CSV
+              </Button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
               <Card className="bg-card border-border shadow-xs">
                 <CardHeader className="p-4 border-b border-border">
                   <CardTitle className="text-xs font-bold">Attendance Compliance</CardTitle>
                 </CardHeader>
                 <CardContent className="p-4">
                   <div className="text-3xl font-bold text-primary">{dashboardData?.workforce?.attendancePercentage ?? 0}%</div>
-                  <p className="text-xs text-muted-foreground mt-1">Average daily verified punches across all active projects</p>
+                  <p className="text-xs text-muted-foreground mt-1">Today&apos;s verified attendance across active workforce</p>
                 </CardContent>
               </Card>
 
@@ -2216,17 +2320,104 @@ export default function HrmsView({ initialTab = 'dashboard' }) {
                       ? Math.round((dashboardData.workforce.absentToday / dashboardData.workforce.active) * 100)
                       : 0}%
                   </div>
-                  <p className="text-xs text-muted-foreground mt-1">Unexcused missing check-ins for the day</p>
+                  <p className="text-xs text-muted-foreground mt-1">Unexcused missing check-ins today ({dashboardData?.workforce?.absentToday ?? 0})</p>
                 </CardContent>
               </Card>
 
               <Card className="bg-card border-border shadow-xs">
                 <CardHeader className="p-4 border-b border-border">
-                  <CardTitle className="text-xs font-bold">Leave Utilization</CardTitle>
+                  <CardTitle className="text-xs font-bold">Annual Approved Leaves</CardTitle>
                 </CardHeader>
                 <CardContent className="p-4">
-                  <div className="text-3xl font-bold text-amber-500">{dashboardData?.workforce?.onLeaveToday ?? 0}</div>
-                  <p className="text-xs text-muted-foreground mt-1">Employees currently on sanctioned leave</p>
+                  <div className="text-3xl font-bold text-amber-500">{dashboardData?.leaveStats?.approvedDays ?? 0}d</div>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    {dashboardData?.leaveStats?.approved ?? 0} approved · {dashboardData?.leaveStats?.pending ?? 0} pending
+                  </p>
+                </CardContent>
+              </Card>
+
+              {canAccessPayroll && (
+                <Card className="bg-card border-border shadow-xs">
+                  <CardHeader className="p-4 border-b border-border">
+                    <CardTitle className="text-xs font-bold">Current Month Net Payroll</CardTitle>
+                  </CardHeader>
+                  <CardContent className="p-4">
+                    <div className="text-2xl font-bold text-emerald-500">
+                      ₹{analyticsPayslips.reduce((s, p) => s + Number(p.net_salary || 0), 0).toLocaleString('en-IN')}
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      {analyticsPayslips.filter(p => p.status === 'published').length}/{analyticsPayslips.length} payslips published
+                    </p>
+                  </CardContent>
+                </Card>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <Card className="bg-card border-border shadow-xs">
+                <CardHeader className="p-4 border-b border-border">
+                  <CardTitle className="text-xs font-bold">Department Headcount Breakdown</CardTitle>
+                </CardHeader>
+                <CardContent className="p-0">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="text-xs">Department</TableHead>
+                        <TableHead className="text-xs text-right">Active Staff</TableHead>
+                        <TableHead className="text-xs text-right">Share</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {(dashboardData?.deptBreakdown || []).length === 0 ? (
+                        <TableRow><TableCell colSpan={3} className="text-center py-6 text-xs text-muted-foreground">No department records.</TableCell></TableRow>
+                      ) : (
+                        dashboardData.deptBreakdown.map(d => {
+                          const total = dashboardData?.workforce?.active || 1;
+                          return (
+                            <TableRow key={d.department}>
+                              <TableCell className="text-xs font-semibold">{d.department}</TableCell>
+                              <TableCell className="text-xs text-right font-bold">{d.total_count}</TableCell>
+                              <TableCell className="text-xs text-right text-muted-foreground">{Math.round((d.total_count / total) * 100)}%</TableCell>
+                            </TableRow>
+                          );
+                        })
+                      )}
+                    </TableBody>
+                  </Table>
+                </CardContent>
+              </Card>
+
+              <Card className="bg-card border-border shadow-xs">
+                <CardHeader className="p-4 border-b border-border">
+                  <CardTitle className="text-xs font-bold">Leave Utilization by Type</CardTitle>
+                </CardHeader>
+                <CardContent className="p-0">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="text-xs">Leave Type</TableHead>
+                        <TableHead className="text-xs text-right">Requests</TableHead>
+                        <TableHead className="text-xs text-right">Approved Days</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {leaveTypes.length === 0 ? (
+                        <TableRow><TableCell colSpan={3} className="text-center py-6 text-xs text-muted-foreground">No leave data.</TableCell></TableRow>
+                      ) : (
+                        leaveTypes.map(lt => {
+                          const ofType = leaveRequests.filter(r => r.leave_type_code === lt.code);
+                          const appDays = ofType.filter(r => r.status === 'approved').reduce((s, r) => s + Number(r.total_days || 0), 0);
+                          return (
+                            <TableRow key={lt.code}>
+                              <TableCell className="text-xs font-semibold">{lt.name} ({lt.code})</TableCell>
+                              <TableCell className="text-xs text-right">{ofType.length}</TableCell>
+                              <TableCell className="text-xs text-right font-bold text-primary">{appDays}</TableCell>
+                            </TableRow>
+                          );
+                        })
+                      )}
+                    </TableBody>
+                  </Table>
                 </CardContent>
               </Card>
             </div>

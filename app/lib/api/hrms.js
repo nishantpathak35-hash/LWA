@@ -24,7 +24,7 @@ const DEFAULT_ONBOARDING_TASKS = [
   { task_key: 'portal_induction', title: 'PTS Portal Access & Safety Induction Complete', category: 'induction', required_doc_type: null, is_mandatory: 1 }
 ];
 
-function unwrap(val) {
+export function unwrap(val) {
   if (Array.isArray(val)) return val[0] || {};
   return val || {};
 }
@@ -43,7 +43,7 @@ function addDaysToDateStr(dateStr, days) {
   return dt.toISOString().split('T')[0];
 }
 
-function requireAuth(session) {
+export function requireAuth(session) {
   if (!session) {
     throw new Error('AUTH: Authentication required');
   }
@@ -61,7 +61,7 @@ function requireAuth(session) {
   return session.user;
 }
 
-function isHRAuthorized(user) {
+export function isHRAuthorized(user) {
   if (!user) return false;
   const email = user.email || (typeof user === 'string' ? user : null);
   if (!email) return false;
@@ -70,13 +70,13 @@ function isHRAuthorized(user) {
   return roles.some(r => ['admin', 'director', 'hr', 'hr_admin', 'operations'].includes(r));
 }
 
-function isPayrollAuthorized(user) {
+export function isPayrollAuthorized(user) {
   if (isHRAuthorized(user)) return true;
   const roles = user?.roles || [];
   return roles.some(r => ['finance', 'accountant'].includes(r));
 }
 
-function requireHRAuthorized(session) {
+export function requireHRAuthorized(session) {
   const user = requireAuth(session);
   if (!isHRAuthorized(user)) {
     throw new Error('AUTH: Access denied. HR or Administrator privileges required.');
@@ -84,7 +84,7 @@ function requireHRAuthorized(session) {
   return user;
 }
 
-function requirePayrollAuthorized(session) {
+export function requirePayrollAuthorized(session) {
   const user = requireAuth(session);
   if (!isPayrollAuthorized(user)) {
     throw new Error('AUTH: Payroll access required');
@@ -92,7 +92,7 @@ function requirePayrollAuthorized(session) {
   return user;
 }
 
-async function requireApproverAccess(employeeId, user) {
+export async function requireApproverAccess(employeeId, user) {
   if (isHRAuthorized(user)) return true;
   const emp = await queryGet(
     `SELECT employee_id, reporting_manager FROM site_employees WHERE employee_id = ?`,
@@ -104,7 +104,7 @@ async function requireApproverAccess(employeeId, user) {
   throw new Error('AUTH: Access denied. HR, Administrator, or Reporting Manager privileges required.');
 }
 
-async function requireOwnLeaveRecord(employeeId, user) {
+export async function requireOwnLeaveRecord(employeeId, user) {
   if (isHRAuthorized(user)) return;
   const owner = await queryGet(
     `SELECT employee_id FROM site_employees WHERE employee_id = ?
@@ -114,7 +114,7 @@ async function requireOwnLeaveRecord(employeeId, user) {
   if (!owner) throw new Error('AUTH: Leave record belongs to another employee');
 }
 
-async function recordAuditLog(user, actionType, details, department = 'HRMS') {
+export async function recordAuditLog(user, actionType, details, department = 'HRMS') {
   try {
     const email = (typeof user === 'object' ? user?.email : user) || 'System';
     await queryRun(
@@ -399,6 +399,247 @@ export async function initHrmsTables() {
       UNIQUE(employee_id, reminder_type, target_date)
     )`,
 
+    // 16. IT Tax Declarations (Old vs New Regime)
+    `CREATE TABLE IF NOT EXISTS hrms_tax_declarations (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      employee_id TEXT NOT NULL,
+      fiscal_year TEXT NOT NULL,
+      regime TEXT DEFAULT 'new',
+      sec_80c REAL DEFAULT 0,
+      sec_80d REAL DEFAULT 0,
+      sec_80ccd_nps REAL DEFAULT 0,
+      hra_annual_rent REAL DEFAULT 0,
+      landlord_pan TEXT,
+      home_loan_interest REAL DEFAULT 0,
+      other_exemptions REAL DEFAULT 0,
+      prev_employer_income REAL DEFAULT 0,
+      prev_employer_tds REAL DEFAULT 0,
+      proof_url TEXT,
+      remarks TEXT,
+      status TEXT DEFAULT 'draft',
+      reviewed_by TEXT,
+      reviewed_at TEXT,
+      review_remarks TEXT,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE(employee_id, fiscal_year)
+    )`,
+
+    // 17. Full & Final (F&F) Settlements
+    `CREATE TABLE IF NOT EXISTS hrms_fnf_settlements (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      employee_id TEXT NOT NULL UNIQUE,
+      resignation_date TEXT,
+      last_working_date TEXT,
+      unpaid_days REAL DEFAULT 0,
+      unpaid_salary_amount REAL DEFAULT 0,
+      leave_encashment_days REAL DEFAULT 0,
+      leave_encashment_amount REAL DEFAULT 0,
+      gratuity_years REAL DEFAULT 0,
+      gratuity_amount REAL DEFAULT 0,
+      bonus_or_other_earnings REAL DEFAULT 0,
+      approved_expense_reimbursement REAL DEFAULT 0,
+      notice_shortfall_days REAL DEFAULT 0,
+      notice_recovery_amount REAL DEFAULT 0,
+      loan_recovery_amount REAL DEFAULT 0,
+      tds_on_fnf REAL DEFAULT 0,
+      other_deductions REAL DEFAULT 0,
+      gross_payable REAL DEFAULT 0,
+      total_recoveries REAL DEFAULT 0,
+      net_settlement_amount REAL DEFAULT 0,
+      status TEXT DEFAULT 'draft',
+      remarks TEXT,
+      processed_by TEXT,
+      approved_by TEXT,
+      paid_date TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`,
+
+    // 18. PMS: Appraisal Cycles
+    `CREATE TABLE IF NOT EXISTS hrms_appraisal_cycles (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT NOT NULL,
+      fiscal_year TEXT NOT NULL,
+      start_date TEXT NOT NULL,
+      end_date TEXT NOT NULL,
+      status TEXT DEFAULT 'active',
+      created_by TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`,
+
+    // 19. PMS: Employee Goals / OKRs
+    `CREATE TABLE IF NOT EXISTS hrms_goals (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      cycle_id INTEGER,
+      employee_id TEXT NOT NULL,
+      title TEXT NOT NULL,
+      description TEXT,
+      metric_target TEXT,
+      weightage REAL DEFAULT 25,
+      progress_pct REAL DEFAULT 0,
+      self_rating REAL,
+      manager_rating REAL,
+      status TEXT DEFAULT 'in_progress',
+      created_by TEXT,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`,
+
+    // 20. PMS: Appraisal Reviews
+    `CREATE TABLE IF NOT EXISTS hrms_appraisals (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      cycle_id INTEGER NOT NULL,
+      employee_id TEXT NOT NULL,
+      self_summary TEXT,
+      self_rating REAL,
+      self_submitted_at TEXT,
+      manager_feedback TEXT,
+      manager_rating REAL,
+      manager_reviewed_by TEXT,
+      manager_reviewed_at TEXT,
+      recommended_hike_pct REAL DEFAULT 0,
+      final_rating REAL,
+      final_hike_pct REAL DEFAULT 0,
+      hr_remarks TEXT,
+      status TEXT DEFAULT 'pending_self',
+      increment_applied INTEGER DEFAULT 0,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE(cycle_id, employee_id)
+    )`,
+
+    // 21. Employee Expense Claims & Reimbursements
+    `CREATE TABLE IF NOT EXISTS hrms_expense_claims (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      employee_id TEXT NOT NULL,
+      project TEXT,
+      expense_date TEXT NOT NULL,
+      category TEXT NOT NULL,
+      amount REAL NOT NULL,
+      description TEXT NOT NULL,
+      receipt_url TEXT,
+      receipt_name TEXT,
+      status TEXT DEFAULT 'pending',
+      current_level INTEGER DEFAULT 1,
+      max_level INTEGER DEFAULT 1,
+      reviewed_by TEXT,
+      reviewed_at TEXT,
+      review_remarks TEXT,
+      reimbursed_payslip_id INTEGER,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`,
+
+    // 22. Salary Loans & Advances
+    `CREATE TABLE IF NOT EXISTS hrms_loans_advances (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      employee_id TEXT NOT NULL,
+      loan_type TEXT DEFAULT 'salary_advance',
+      principal_amount REAL NOT NULL,
+      total_installments INTEGER DEFAULT 1,
+      emi_amount REAL NOT NULL,
+      paid_installments INTEGER DEFAULT 0,
+      paid_amount REAL DEFAULT 0,
+      remaining_amount REAL NOT NULL,
+      start_month INTEGER NOT NULL,
+      start_year INTEGER NOT NULL,
+      reason TEXT,
+      status TEXT DEFAULT 'pending',
+      approved_by TEXT,
+      approved_at TEXT,
+      review_remarks TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`,
+
+    // 23. Loan Repayment Ledger
+    `CREATE TABLE IF NOT EXISTS hrms_loan_repayments (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      loan_id INTEGER NOT NULL,
+      employee_id TEXT NOT NULL,
+      month INTEGER NOT NULL,
+      year INTEGER NOT NULL,
+      payslip_id INTEGER,
+      amount REAL NOT NULL,
+      paid_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE(loan_id, month, year)
+    )`,
+
+    // 24. Company Assets Inventory
+    `CREATE TABLE IF NOT EXISTS hrms_assets (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      asset_code TEXT UNIQUE NOT NULL,
+      name TEXT NOT NULL,
+      category TEXT NOT NULL,
+      serial_no TEXT,
+      brand_model TEXT,
+      purchase_date TEXT,
+      asset_value REAL DEFAULT 0,
+      assigned_to_employee_id TEXT,
+      assigned_date TEXT,
+      returned_date TEXT,
+      condition_status TEXT DEFAULT 'good',
+      status TEXT DEFAULT 'available',
+      notes TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`,
+
+    // 25. HR Helpdesk & Grievance Tickets
+    `CREATE TABLE IF NOT EXISTS hrms_helpdesk_tickets (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      ticket_no TEXT UNIQUE NOT NULL,
+      employee_id TEXT NOT NULL,
+      category TEXT NOT NULL,
+      priority TEXT DEFAULT 'medium',
+      subject TEXT NOT NULL,
+      description TEXT NOT NULL,
+      status TEXT DEFAULT 'open',
+      assigned_to TEXT,
+      resolution_notes TEXT,
+      resolved_by TEXT,
+      resolved_at TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`,
+
+    // 26. Issued HR Letters Ledger
+    `CREATE TABLE IF NOT EXISTS hrms_generated_letters (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      employee_id TEXT NOT NULL,
+      letter_type TEXT NOT NULL,
+      reference_no TEXT NOT NULL,
+      title TEXT NOT NULL,
+      effective_date TEXT,
+      payload_json TEXT,
+      issued_by TEXT,
+      issued_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`,
+
+    // 27. Leave Accrual Audit Logs (Monthly Credit & Carry Forward)
+    `CREATE TABLE IF NOT EXISTS hrms_leave_accrual_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      employee_id TEXT NOT NULL,
+      leave_type_code TEXT NOT NULL,
+      month INTEGER NOT NULL,
+      year INTEGER NOT NULL,
+      accrual_type TEXT DEFAULT 'monthly',
+      days_credited REAL DEFAULT 0,
+      executed_by TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE(employee_id, leave_type_code, month, year, accrual_type)
+    )`,
+
+    // 28. Multi-Level Approval Workflow Rules
+    `CREATE TABLE IF NOT EXISTS hrms_approval_chains (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      entity_type TEXT UNIQUE NOT NULL,
+      requires_l2 INTEGER DEFAULT 0,
+      l1_role TEXT DEFAULT 'reporting_manager',
+      l2_role TEXT DEFAULT 'hr_admin',
+      min_days_for_l2 REAL DEFAULT 0,
+      min_amount_for_l2 REAL DEFAULT 0,
+      is_active INTEGER DEFAULT 1,
+      updated_by TEXT,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`,
+
     // Performance Indices
     `CREATE INDEX IF NOT EXISTS idx_hrms_leave_bal ON hrms_leave_balances(employee_id, year)`,
     `CREATE INDEX IF NOT EXISTS idx_hrms_leave_req ON hrms_leave_requests(employee_id, status)`,
@@ -408,7 +649,11 @@ export async function initHrmsTables() {
     `CREATE INDEX IF NOT EXISTS idx_hrms_compoff_emp ON hrms_comp_off_requests(employee_id, status)`,
     `CREATE INDEX IF NOT EXISTS idx_hrms_salary_emp ON hrms_salary_structures(employee_id, is_current)`,
     `CREATE INDEX IF NOT EXISTS idx_hrms_payslip_emp ON hrms_payslips(employee_id, year, month)`,
-    `CREATE INDEX IF NOT EXISTS idx_hrms_notif_date ON hrms_notification_logs(target_date, reminder_type)`
+    `CREATE INDEX IF NOT EXISTS idx_hrms_notif_date ON hrms_notification_logs(target_date, reminder_type)`,
+    `CREATE INDEX IF NOT EXISTS idx_hrms_exp_emp ON hrms_expense_claims(employee_id, status)`,
+    `CREATE INDEX IF NOT EXISTS idx_hrms_loans_emp ON hrms_loans_advances(employee_id, status)`,
+    `CREATE INDEX IF NOT EXISTS idx_hrms_assets_emp ON hrms_assets(assigned_to_employee_id, status)`,
+    `CREATE INDEX IF NOT EXISTS idx_hrms_tickets_emp ON hrms_helpdesk_tickets(employee_id, status)`
   ];
 
   for (const sql of tables) {
@@ -452,7 +697,14 @@ export async function initHrmsTables() {
     `ALTER TABLE hrms_documents ADD COLUMN file_size INTEGER DEFAULT 0`,
     `ALTER TABLE hrms_documents ADD COLUMN attachment_id INTEGER`,
     `ALTER TABLE hrms_documents ADD COLUMN verified_by TEXT`,
-    `ALTER TABLE hrms_documents ADD COLUMN verified_at TEXT`
+    `ALTER TABLE hrms_documents ADD COLUMN verified_at TEXT`,
+    `ALTER TABLE hrms_leave_requests ADD COLUMN current_level INTEGER DEFAULT 1`,
+    `ALTER TABLE hrms_leave_requests ADD COLUMN max_level INTEGER DEFAULT 1`,
+    `ALTER TABLE hrms_leave_requests ADD COLUMN approval_stage TEXT DEFAULT 'pending_final'`,
+    `ALTER TABLE hrms_leave_requests ADD COLUMN l1_reviewed_by TEXT`,
+    `ALTER TABLE hrms_leave_requests ADD COLUMN l1_reviewed_at TEXT`,
+    `ALTER TABLE hrms_payslips ADD COLUMN reimbursements REAL DEFAULT 0`,
+    `ALTER TABLE hrms_payslips ADD COLUMN loan_emi_deduction REAL DEFAULT 0`
   ];
 
   for (const alterSql of alterColumns) {
@@ -1336,7 +1588,9 @@ export async function applyLeave(params, session) {
     )) || [];
     const empMeta = (await queryGet(
       `SELECT e.weekly_off, e.name, e.reporting_manager,
-              (SELECT a.project FROM site_project_allocations a WHERE a.employee_id = e.employee_id AND a.is_primary = 1 AND a.status = 'active' LIMIT 1) as primary_project
+              (SELECT a.project FROM site_project_allocations a WHERE a.employee_id = e.employee_id AND a.is_primary = 1 AND a.status = 'active' LIMIT 1) as primary_project,
+              (SELECT requires_l2 FROM hrms_approval_chains WHERE entity_type = 'leave' AND is_active = 1 LIMIT 1) as chain_l2,
+              (SELECT min_days_for_l2 FROM hrms_approval_chains WHERE entity_type = 'leave' AND is_active = 1 LIMIT 1) as chain_min_days
        FROM site_employees e WHERE e.employee_id = ?`,
       [employee_id]
     )) || {};
@@ -1393,12 +1647,16 @@ export async function applyLeave(params, session) {
       }
     }
 
+    const needsL2 = Boolean(empMeta.chain_l2) && Boolean(empMeta.reporting_manager) && total_days >= Number(empMeta.chain_min_days || 0);
+    const maxLevel = needsL2 ? 2 : 1;
+    const approvalStage = needsL2 ? 'pending_l1' : 'pending_final';
+
     // Insert request
     await queryRun(`
       INSERT INTO hrms_leave_requests (
         employee_id, leave_type_code, start_date, end_date, total_days,
-        is_half_day, half_day_type, reason, doc_url, status
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
+        is_half_day, half_day_type, reason, doc_url, status, current_level, max_level, approval_stage
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 1, ?, ?)
     `, [
       employee_id,
       data.leave_type_code,
@@ -1408,7 +1666,9 @@ export async function applyLeave(params, session) {
       data.is_half_day ? 1 : 0,
       data.half_day_type || null,
       data.reason || '',
-      data.doc_url || null
+      data.doc_url || null,
+      maxLevel,
+      approvalStage
     ]);
 
     // Update pending balance
@@ -1505,6 +1765,34 @@ export async function reviewLeaveRequest(params, session) {
         WHERE t.code=? AND t.is_paid=1 AND COALESCE(b.balance,0) < ?`,
         [req.employee_id, Number(req.start_date.slice(0, 4)), req.leave_type_code, req.total_days]);
       if (insufficient) throw new Error('Insufficient leave balance at approval.');
+
+      // Multi-level L1 -> L2 workflow transition when reporting manager (non-HR) approves a 2-level leave
+      if (Number(req.max_level || 1) >= 2 && Number(req.current_level || 1) === 1 && !isHRAuthorized(user)) {
+        await queryRun(`
+          UPDATE hrms_leave_requests SET
+            current_level = 2,
+            approval_stage = 'pending_l2',
+            l1_reviewed_by = ?,
+            l1_reviewed_at = CURRENT_TIMESTAMP,
+            review_remarks = ?
+          WHERE id = ?
+        `, [session.user.email, remarks || 'L1 Manager Approved — Forwarded to HR', request_id]);
+
+        await createNotification({
+          recipientRole: 'hr',
+          type: 'approval_needed',
+          title: `Leave L2 Final Approval Needed (${req.employee_id})`,
+          body: `Approved by manager ${session.user.email}; awaiting final HR approval (${req.total_days}d).`,
+          recordType: 'Leave Request',
+          recordId: String(request_id),
+          actorEmail: session.user.email
+        });
+        return { success: true, status: 'pending_l2' };
+      }
+
+      if (Number(req.current_level || 1) >= 2 && !isHRAuthorized(user)) {
+        throw new Error('AUTH: Level 2 approval requires HR or Administrator privileges.');
+      }
     }
     const year = new Date(`${req.start_date}T00:00:00Z`).getUTCFullYear();
     const newStatus = action === 'approve' ? 'approved' : 'rejected';
@@ -1512,11 +1800,12 @@ export async function reviewLeaveRequest(params, session) {
     await queryRun(`
       UPDATE hrms_leave_requests SET
         status = ?,
+        approval_stage = ?,
         reviewed_by = ?,
         reviewed_at = CURRENT_TIMESTAMP,
         review_remarks = ?
       WHERE id = ?
-    `, [newStatus, session.user.email, remarks || '', request_id]);
+    `, [newStatus, newStatus, session.user.email, remarks || '', request_id]);
 
     if (action === 'approve') {
       // Deduct from balance and reduce pending ONLY upon approval
@@ -3194,6 +3483,104 @@ export async function saveSalaryStructure(params, session) {
   });
 }
 
+export function getFiscalYearForMonth(month, year) {
+  const m = Number(month);
+  const y = Number(year);
+  const startYr = m >= 4 ? y : y - 1;
+  const endShort = String((startYr + 1) % 100).padStart(2, '0');
+  return `${startYr}-${endShort}`;
+}
+
+/**
+ * Computes annual & monthly Indian Income Tax (TDS) breakdown under Old or New Regime (FY 2025-26 / 2026-27 rules).
+ */
+export function calculateIndianTaxBreakdown({
+  annualGross = 0,
+  annualHra = 0,
+  annualBasic = 0,
+  regime = 'new',
+  sec80c = 0,
+  sec80d = 0,
+  sec80ccdNps = 0,
+  hraAnnualRent = 0,
+  homeLoanInterest = 0,
+  otherExemptions = 0,
+  prevEmployerIncome = 0,
+  prevEmployerTds = 0
+} = {}) {
+  const totalIncome = Math.max(0, Number(annualGross || 0) + Number(prevEmployerIncome || 0));
+  const useOld = String(regime || 'new').toLowerCase() === 'old';
+  const stdDed = useOld ? 50000 : 75000;
+
+  let chapter6a = 0;
+  let hraExempt = 0;
+  if (useOld) {
+    const rentExcess = Math.max(0, Number(hraAnnualRent || 0) - Number(annualBasic || 0) * 0.1);
+    hraExempt = hraAnnualRent > 0 ? Math.min(Number(annualHra || 0), rentExcess, Number(annualBasic || 0) * 0.4) : 0;
+    const c80 = Math.min(150000, Math.max(0, Number(sec80c || 0)));
+    const d80 = Math.min(100000, Math.max(0, Number(sec80d || 0)));
+    const nps = Math.min(50000, Math.max(0, Number(sec80ccdNps || 0)));
+    const hLoan = Math.min(200000, Math.max(0, Number(homeLoanInterest || 0)));
+    const otherEx = Math.max(0, Number(otherExemptions || 0));
+    chapter6a = hraExempt + c80 + d80 + nps + hLoan + otherEx;
+  }
+
+  const taxableIncome = Math.max(0, Math.round(totalIncome - stdDed - chapter6a));
+  let slabTax = 0;
+
+  if (useOld) {
+    if (taxableIncome > 1000000) {
+      slabTax += (taxableIncome - 1000000) * 0.30;
+      slabTax += 500000 * 0.20;
+      slabTax += 250000 * 0.05;
+    } else if (taxableIncome > 500000) {
+      slabTax += (taxableIncome - 500000) * 0.20;
+      slabTax += 250000 * 0.05;
+    } else if (taxableIncome > 250000) {
+      slabTax += (taxableIncome - 250000) * 0.05;
+    }
+    if (taxableIncome <= 500000) slabTax = 0; // Sec 87A rebate
+  } else {
+    // New Regime slabs (FY 2025-26 onwards: 0-4L: 0%, 4-8L: 5%, 8-12L: 10%, 12-16L: 15%, 16-20L: 20%, 20-24L: 25%, >24L: 30%)
+    const slabs = [
+      [400000, 0],
+      [400000, 0.05],
+      [400000, 0.10],
+      [400000, 0.15],
+      [400000, 0.20],
+      [400000, 0.25],
+      [Infinity, 0.30]
+    ];
+    let rem = taxableIncome;
+    for (const [limit, rate] of slabs) {
+      if (rem <= 0) break;
+      const slice = Math.min(rem, limit);
+      slabTax += slice * rate;
+      rem -= slice;
+    }
+    if (taxableIncome <= 1200000) slabTax = 0; // Sec 87A New Regime rebate up to 12L taxable
+  }
+
+  const cess = Math.round(slabTax * 0.04);
+  const totalTax = Math.round(slabTax + cess);
+  const netTaxPayable = Math.max(0, totalTax - Number(prevEmployerTds || 0));
+  const monthlyTds = Math.round(netTaxPayable / 12);
+
+  return {
+    regime: useOld ? 'old' : 'new',
+    totalIncome,
+    standardDeduction: stdDed,
+    hraExempt: Math.round(hraExempt),
+    chapter6aDeductions: Math.round(chapter6a),
+    taxableIncome,
+    slabTax: Math.round(slabTax),
+    cess,
+    annualTax: totalTax,
+    netTaxPayable,
+    monthlyTds
+  };
+}
+
 export async function generateMonthlyPayslips(params, session) {
   const user = requirePayrollAuthorized(session);
   await initHrmsTables();
@@ -3202,10 +3589,35 @@ export async function generateMonthlyPayslips(params, session) {
   const month = Number(data.month || (now.getMonth() + 1));
   const year = Number(data.year || now.getFullYear());
   const cutoffType = data.cutoff_type || 'calendar';
+  const fy = getFiscalYearForMonth(month, year);
 
   const payroll = await calculatePayroll({ month, year, cutoff_type: cutoffType, department: data.department, project: data.project }, session);
   const structures = (await queryAll(`SELECT * FROM hrms_salary_structures WHERE is_current = 1`)) || [];
   const structMap = new Map(structures.map(s => [s.employee_id, s]));
+
+  // Optional automated Tax-Regime TDS, Approved Expense Reimbursements, and Loan EMI integration
+  const taxMap = new Map();
+  if (data.apply_auto_tds) {
+    const decls = (await queryAll(`SELECT * FROM hrms_tax_declarations WHERE fiscal_year = ? AND status IN ('submitted', 'verified')`, [fy])) || [];
+    decls.forEach(d => taxMap.set(d.employee_id, d));
+  }
+
+  const expenseMap = new Map();
+  if (data.include_expenses) {
+    const exps = (await queryAll(`SELECT employee_id, COALESCE(SUM(amount), 0) as total_amt FROM hrms_expense_claims WHERE status = 'approved' AND reimbursed_payslip_id IS NULL GROUP BY employee_id`)) || [];
+    exps.forEach(e => expenseMap.set(e.employee_id, Number(e.total_amt || 0)));
+  }
+
+  const loanMap = new Map();
+  if (data.include_loans) {
+    const loans = (await queryAll(`SELECT employee_id, emi_amount, remaining_amount, start_month, start_year FROM hrms_loans_advances WHERE status = 'active' AND remaining_amount > 0`)) || [];
+    loans.forEach(l => {
+      const started = year > Number(l.start_year) || (year === Number(l.start_year) && month >= Number(l.start_month));
+      if (!started) return;
+      const emi = Math.min(Number(l.emi_amount || 0), Number(l.remaining_amount || 0));
+      loanMap.set(l.employee_id, (loanMap.get(l.employee_id) || 0) + emi);
+    });
+  }
 
   const generated = [];
   const skipped = [];
@@ -3241,14 +3653,38 @@ export async function generateMonthlyPayslips(params, session) {
     const medEarned = round2(Number(struct.medical_allowance || 0) * ratio);
     const otherAllowEarned = round2(Number(struct.other_allowances || 0) * ratio);
     const bonusOT = round2(Number(data.bonus_by_emp?.[row.employee_id] || 0));
+    const reimbursements = data.include_expenses ? round2(expenseMap.get(row.employee_id) || 0) : 0;
 
-    const grossEarned = round2(basicEarned + hraEarned + convEarned + specEarned + medEarned + otherAllowEarned + bonusOT);
+    const grossEarned = round2(basicEarned + hraEarned + convEarned + specEarned + medEarned + otherAllowEarned + bonusOT + reimbursements);
     const pfDed = round2(Number(struct.pf_employee || 0) * ratio);
     const esicDed = round2(Number(struct.esic_employee || 0) * ratio);
     const ptDed = payDays > 0 ? round2(Number(struct.professional_tax || 0)) : 0;
-    const tdsDed = payDays > 0 ? round2(Number(struct.tds_deduction || 0)) : 0;
+
+    let tdsDed = payDays > 0 ? round2(Number(struct.tds_deduction || 0)) : 0;
+    if (data.apply_auto_tds && payDays > 0) {
+      const decl = taxMap.get(row.employee_id);
+      const taxRes = calculateIndianTaxBreakdown({
+        annualGross: Number(struct.gross_salary || (Number(struct.basic_salary || 0) + Number(struct.hra || 0) + Number(struct.conveyance || 0) + Number(struct.special_allowance || 0) + Number(struct.medical_allowance || 0) + Number(struct.other_allowances || 0))) * 12,
+        annualHra: Number(struct.hra || 0) * 12,
+        annualBasic: Number(struct.basic_salary || 0) * 12,
+        regime: decl?.regime || 'new',
+        sec80c: decl?.sec_80c || 0,
+        sec80d: decl?.sec_80d || 0,
+        sec80ccdNps: decl?.sec_80ccd_nps || 0,
+        hraAnnualRent: decl?.hra_annual_rent || 0,
+        homeLoanInterest: decl?.home_loan_interest || 0,
+        otherExemptions: decl?.other_exemptions || 0,
+        prevEmployerIncome: decl?.prev_employer_income || 0,
+        prevEmployerTds: decl?.prev_employer_tds || 0
+      });
+      if (decl || taxRes.monthlyTds > 0) {
+        tdsDed = taxRes.monthlyTds;
+      }
+    }
+
+    const loanEmiDed = (data.include_loans && payDays > 0) ? round2(loanMap.get(row.employee_id) || 0) : 0;
     const otherDed = round2(Number(struct.other_deductions || 0));
-    const totalDed = round2(pfDed + esicDed + ptDed + tdsDed + otherDed);
+    const totalDed = round2(pfDed + esicDed + ptDed + tdsDed + otherDed + loanEmiDed);
     const netSalary = Math.max(0, Math.round(grossEarned - totalDed));
     const lopDays = round2(Number(row.unpaid_leave_days || 0) + Number(row.absent_days || 0));
 
@@ -3257,10 +3693,10 @@ export async function generateMonthlyPayslips(params, session) {
         employee_id, month, year, salary_structure_id, pay_period_start, pay_period_end,
         calendar_days, eligible_days, payable_days, present_days, half_days, paid_leave_days,
         lop_days, weekly_off_days, paid_holiday_days, overtime_hours,
-        basic_earned, hra_earned, conveyance_earned, special_allowance_earned, medical_earned, other_allowances_earned, bonus_or_overtime,
-        gross_earnings, pf_deduction, esic_deduction, pt_deduction, tds_deduction, other_deductions, total_deductions, net_salary,
+        basic_earned, hra_earned, conveyance_earned, special_allowance_earned, medical_earned, other_allowances_earned, bonus_or_overtime, reimbursements,
+        gross_earnings, pf_deduction, esic_deduction, pt_deduction, tds_deduction, other_deductions, loan_emi_deduction, total_deductions, net_salary,
         status, generated_by
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?)
       ON CONFLICT(employee_id, month, year) DO UPDATE SET
         salary_structure_id = excluded.salary_structure_id,
         pay_period_start = excluded.pay_period_start,
@@ -3282,12 +3718,14 @@ export async function generateMonthlyPayslips(params, session) {
         medical_earned = excluded.medical_earned,
         other_allowances_earned = excluded.other_allowances_earned,
         bonus_or_overtime = excluded.bonus_or_overtime,
+        reimbursements = excluded.reimbursements,
         gross_earnings = excluded.gross_earnings,
         pf_deduction = excluded.pf_deduction,
         esic_deduction = excluded.esic_deduction,
         pt_deduction = excluded.pt_deduction,
         tds_deduction = excluded.tds_deduction,
         other_deductions = excluded.other_deductions,
+        loan_emi_deduction = excluded.loan_emi_deduction,
         total_deductions = excluded.total_deductions,
         net_salary = excluded.net_salary,
         generated_by = excluded.generated_by,
@@ -3296,8 +3734,8 @@ export async function generateMonthlyPayslips(params, session) {
       row.employee_id, month, year, struct.id, payroll.startDate, payroll.endDate,
       calDays, row.eligible_days, payDays, row.present_days, row.half_days, row.paid_leave_days,
       lopDays, row.weekly_off_days, row.paid_holiday_days, row.overtime_hours,
-      basicEarned, hraEarned, convEarned, specEarned, medEarned, otherAllowEarned, bonusOT,
-      grossEarned, pfDed, esicDed, ptDed, tdsDed, otherDed, totalDed, netSalary,
+      basicEarned, hraEarned, convEarned, specEarned, medEarned, otherAllowEarned, bonusOT, reimbursements,
+      grossEarned, pfDed, esicDed, ptDed, tdsDed, otherDed, loanEmiDed, totalDed, netSalary,
       user.email
     ]);
 
@@ -3354,6 +3792,43 @@ export async function listPayslips(params, session) {
   return (await queryAll(sql, args)) || [];
 }
 
+async function settlePayslipFinancialsOnPublish(pid, slip) {
+  if (!slip) return;
+  if (Number(slip.reimbursements || 0) > 0) {
+    await queryRun(
+      `UPDATE hrms_expense_claims SET status = 'reimbursed', reimbursed_payslip_id = ?
+       WHERE employee_id = ? AND status = 'approved' AND reimbursed_payslip_id IS NULL`,
+      [pid, slip.employee_id]
+    );
+  }
+  if (Number(slip.loan_emi_deduction || 0) > 0) {
+    const loans = (await queryAll(
+      `SELECT id, emi_amount, remaining_amount, start_month, start_year FROM hrms_loans_advances
+       WHERE employee_id = ? AND status = 'active' AND remaining_amount > 0 ORDER BY id ASC`,
+      [slip.employee_id]
+    )) || [];
+    for (const loan of loans) {
+      const started = Number(slip.year) > Number(loan.start_year) || (Number(slip.year) === Number(loan.start_year) && Number(slip.month) >= Number(loan.start_month));
+      if (!started) continue;
+      const take = Math.min(Number(loan.emi_amount || 0), Number(loan.remaining_amount || 0));
+      if (take <= 0) continue;
+      const ins = await queryRun(
+        `INSERT OR IGNORE INTO hrms_loan_repayments (loan_id, employee_id, month, year, payslip_id, amount) VALUES (?, ?, ?, ?, ?, ?)`,
+        [loan.id, slip.employee_id, Number(slip.month), Number(slip.year), pid, take]
+      );
+      if (ins?.changes > 0) {
+        const nextRem = Math.max(0, Math.round((Number(loan.remaining_amount) - take) * 100) / 100);
+        await queryRun(
+          `UPDATE hrms_loans_advances SET paid_amount = paid_amount + ?, remaining_amount = ?, paid_installments = paid_installments + 1,
+             status = CASE WHEN ? <= 0 THEN 'completed' ELSE 'active' END
+           WHERE id = ?`,
+          [take, nextRem, nextRem, loan.id]
+        );
+      }
+    }
+  }
+}
+
 export async function updatePayslip(params, session) {
   const user = requirePayrollAuthorized(session);
   await initHrmsTables();
@@ -3371,9 +3846,10 @@ export async function updatePayslip(params, session) {
         [pid]
       );
       const slip = await queryGet(
-        `SELECT p.month, p.year, p.net_salary, e.email, e.user_email FROM hrms_payslips p JOIN site_employees e ON e.employee_id = p.employee_id WHERE p.id = ?`,
+        `SELECT p.employee_id, p.month, p.year, p.net_salary, p.reimbursements, p.loan_emi_deduction, e.email, e.user_email FROM hrms_payslips p JOIN site_employees e ON e.employee_id = p.employee_id WHERE p.id = ?`,
         [pid]
       );
+      await settlePayslipFinancialsOnPublish(pid, slip);
       if (slip?.email || slip?.user_email) {
         await createNotification({
           recipientEmail: slip.user_email || slip.email,
@@ -3396,6 +3872,7 @@ export async function updatePayslip(params, session) {
 
   if (action === 'publish') {
     await queryRun(`UPDATE hrms_payslips SET status = 'published', published_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = ?`, [payslip_id]);
+    await settlePayslipFinancialsOnPublish(payslip_id, existing);
     const emp = await queryGet(`SELECT email, user_email FROM site_employees WHERE employee_id = ?`, [existing.employee_id]);
     if (emp?.email || emp?.user_email) {
       await createNotification({
@@ -3423,9 +3900,10 @@ export async function updatePayslip(params, session) {
   const bonus = data.bonus_or_overtime != null ? Number(data.bonus_or_overtime) : Number(existing.bonus_or_overtime || 0);
   const otherDed = data.other_deductions != null ? Number(data.other_deductions) : Number(existing.other_deductions || 0);
   const baseEarnings = Number(existing.basic_earned || 0) + Number(existing.hra_earned || 0) + Number(existing.conveyance_earned || 0)
-    + Number(existing.special_allowance_earned || 0) + Number(existing.medical_earned || 0) + Number(existing.other_allowances_earned || 0);
+    + Number(existing.special_allowance_earned || 0) + Number(existing.medical_earned || 0) + Number(existing.other_allowances_earned || 0)
+    + Number(existing.reimbursements || 0);
   const gross = Math.round((baseEarnings + bonus) * 100) / 100;
-  const totalDed = Math.round((Number(existing.pf_deduction || 0) + Number(existing.esic_deduction || 0) + Number(existing.pt_deduction || 0) + Number(existing.tds_deduction || 0) + otherDed) * 100) / 100;
+  const totalDed = Math.round((Number(existing.pf_deduction || 0) + Number(existing.esic_deduction || 0) + Number(existing.pt_deduction || 0) + Number(existing.tds_deduction || 0) + Number(existing.loan_emi_deduction || 0) + otherDed) * 100) / 100;
   const net = Math.max(0, Math.round(gross - totalDed));
 
   await queryRun(`
@@ -3436,4 +3914,159 @@ export async function updatePayslip(params, session) {
   `, [bonus, otherDed, gross, totalDed, net, data.remarks ?? null, payslip_id]);
 
   return { success: true, gross_earnings: gross, total_deductions: totalDed, net_salary: net };
+}
+
+// ---------------------------------------------------------------------------
+// 15. Employee Self-Service Personal Dashboard
+// ---------------------------------------------------------------------------
+export async function getEmployeeSelfDashboard(params, session) {
+  const user = requireAuth(session);
+  await initHrmsTables();
+
+  const today = getISTToday();
+  const currentYear = Number(today.slice(0, 4)) || new Date().getFullYear();
+  const currentMonth = Number(today.slice(5, 7)) || (new Date().getMonth() + 1);
+  const monthPrefix = today.slice(0, 7);
+
+  const emp = await queryGet(
+    `SELECT e.*, s.name as shift_name, s.start_time as shift_start, s.end_time as shift_end,
+            s.grace_minutes as shift_grace, s.full_day_hours as shift_full_day_hours,
+            (SELECT a.project FROM site_project_allocations a WHERE a.employee_id = e.employee_id AND a.is_primary = 1 AND a.status = 'active' LIMIT 1) as primary_project
+     FROM site_employees e
+     LEFT JOIN hrms_shifts s ON s.id = e.shift_id
+     WHERE LOWER(e.email) = LOWER(?) OR LOWER(e.user_email) = LOWER(?)
+     LIMIT 1`,
+    [user.email, user.email]
+  );
+
+  // Upcoming Holidays
+  const upcomingHolidays = (await queryAll(
+    `SELECT id, title, date, type, location, description FROM hrms_holidays WHERE date >= ? ORDER BY date ASC LIMIT 5`,
+    [today]
+  )) || [];
+
+  // Team & Colleague Birthdays (next 30 days, non-sensitive display fields only)
+  const bdaySource = (await queryAll(
+    `SELECT employee_id, name, department, designation, date_of_birth
+     FROM site_employees
+     WHERE status IN ('active', 'on_leave', 'on_notice') AND date_of_birth IS NOT NULL AND date_of_birth <> ''`
+  )) || [];
+  const upcomingBirthdays = [];
+  const todayMmDd = today.slice(5, 10);
+  const [ty, tm, td] = today.split('-').map(Number);
+  const todayUtc = new Date(Date.UTC(ty, tm - 1, td));
+  bdaySource.forEach(b => {
+    if (!/^\d{4}-\d{2}-\d{2}/.test(b.date_of_birth)) return;
+    const mmdd = b.date_of_birth.slice(5, 10);
+    const [bm, bd] = mmdd.split('-').map(Number);
+    let nextBday = new Date(Date.UTC(ty, bm - 1, bd));
+    if (nextBday < todayUtc) nextBday = new Date(Date.UTC(ty + 1, bm - 1, bd));
+    const daysAway = Math.round((nextBday.getTime() - todayUtc.getTime()) / 86400000);
+    if (daysAway >= 0 && daysAway <= 30) {
+      upcomingBirthdays.push({
+        employee_id: b.employee_id,
+        name: b.name,
+        department: b.department || 'Operations',
+        designation: b.designation || 'Staff',
+        birthday_mmdd: mmdd,
+        is_today: mmdd === todayMmDd,
+        days_away: daysAway
+      });
+    }
+  });
+  upcomingBirthdays.sort((a, b) => a.days_away - b.days_away || a.name.localeCompare(b.name));
+
+  if (!emp) {
+    return {
+      today,
+      employee: null,
+      monthStats: { month: currentMonth, year: currentYear, presentDays: 0, halfDays: 0, onLeaveDays: 0, totalHours: 0 },
+      upcomingHolidays,
+      upcomingBirthdays,
+      onboarding: null,
+      latestPayslip: null,
+      leaveBalances: [],
+      compOffAvailable: 0
+    };
+  }
+
+  // Current month attendance metrics
+  const monthAtt = (await queryAll(
+    `SELECT date, status, total_hours, punch_in_time FROM site_attendance_records
+     WHERE employee_id = ? AND substr(date, 1, 7) = ?`,
+    [emp.employee_id, monthPrefix]
+  )) || [];
+  let presentDays = 0;
+  let halfDays = 0;
+  let onLeaveDays = 0;
+  let totalHours = 0;
+  monthAtt.forEach(a => {
+    if (a.status === 'present' || (a.punch_in_time && !['half_day', 'on_leave'].includes(a.status))) presentDays++;
+    else if (a.status === 'half_day') halfDays++;
+    else if (a.status === 'on_leave') onLeaveDays++;
+    totalHours += Number(a.total_hours || 0);
+  });
+
+  // Onboarding progress
+  await ensureOnboardingChecklistForEmployee(emp.employee_id);
+  const obTasks = (await queryAll(
+    `SELECT is_mandatory, status FROM hrms_onboarding_tasks WHERE employee_id = ?`,
+    [emp.employee_id]
+  )) || [];
+  const obTotal = obTasks.length;
+  const obCompleted = obTasks.filter(t => t.status === 'completed').length;
+  const obMandatoryPending = obTasks.filter(t => Number(t.is_mandatory) === 1 && t.status !== 'completed').length;
+
+  // Latest published payslip
+  const latestPayslip = await queryGet(
+    `SELECT p.*, e.name as employee_name, e.department, e.designation, e.joining_date,
+            e.bank_name, e.bank_account_no, e.bank_ifsc, e.pan_no, e.uan_no, e.email as employee_email
+     FROM hrms_payslips p
+     JOIN site_employees e ON e.employee_id = p.employee_id
+     WHERE p.employee_id = ? AND p.status = 'published'
+     ORDER BY p.year DESC, p.month DESC LIMIT 1`,
+    [emp.employee_id]
+  );
+
+  // Leave balances + Comp-Off available
+  const leaveBalances = (await queryAll(
+    `SELECT b.*, t.name as leave_type_name FROM hrms_leave_balances b
+     LEFT JOIN hrms_leave_types t ON t.code = b.leave_type_code
+     WHERE b.employee_id = ? AND b.year = ?`,
+    [emp.employee_id, currentYear]
+  )) || [];
+
+  await expireCompOffCreditsForEmployee(emp.employee_id);
+  const compRow = await queryGet(
+    `SELECT COALESCE(SUM(credit_days - COALESCE(used_days, 0)), 0) as available
+     FROM hrms_comp_off_requests
+     WHERE employee_id = ? AND status = 'approved' AND (expires_at IS NULL OR expires_at >= ?)`,
+    [emp.employee_id, today]
+  );
+
+  return {
+    today,
+    employee: emp,
+    monthStats: {
+      month: currentMonth,
+      year: currentYear,
+      presentDays,
+      halfDays,
+      onLeaveDays,
+      totalHours: Math.round(totalHours * 10) / 10
+    },
+    upcomingHolidays,
+    upcomingBirthdays,
+    onboarding: {
+      total: obTotal,
+      completed: obCompleted,
+      pending: obTotal - obCompleted,
+      mandatoryPending: obMandatoryPending,
+      percent: obTotal > 0 ? Math.round((obCompleted / obTotal) * 100) : 0,
+      status: emp.onboarding_status || 'pending'
+    },
+    latestPayslip: latestPayslip || null,
+    leaveBalances,
+    compOffAvailable: Number(compRow?.available || 0)
+  };
 }

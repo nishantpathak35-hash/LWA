@@ -169,7 +169,7 @@ export async function attachmentAccess(session, type, id) {
   const financeDoc = po || ['invoice', 'credit_note'].includes(type);
   const procurement = roles.some(r => ['proc', 'procurement'].includes(r));
   const hrAllowed = roles.some(r => ['hr', 'hr_admin', 'operations'].includes(r));
-  if (!vendor && type === 'hrms_document') {
+  if (!vendor && ['hrms_document', 'hrms_expense', 'hrms_tax'].includes(type)) {
     if (hrAllowed) return 'manage';
     const ownEmp = await queryGet(
       `SELECT employee_id FROM site_employees WHERE employee_id = ? AND (LOWER(email) = LOWER(?) OR LOWER(user_email) = LOWER(?))`,

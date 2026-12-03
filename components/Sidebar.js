@@ -21,7 +21,8 @@ import {
   HardHat,
   UserCheck,
   Building2,
-  FileSpreadsheet
+  FileSpreadsheet,
+  ExternalLink
 } from 'lucide-react';
 import { Badge } from './ui/core';
 
@@ -62,8 +63,8 @@ export default function Sidebar({ mobileOpen, setMobileOpen, collapsed = false, 
     { id: 'projects', label: 'Projects', icon: FolderKanban, feature: 'projects' },
     { id: 'vendors', label: 'Vendors', icon: Users, feature: 'vendors' },
     { id: 'pos', label: 'Purchase Orders', icon: ScrollText, feature: 'purchase_orders' },
-    { id: 'hrms', label: 'HRMS Portal', icon: HardHat, roles: ['admin', 'director', 'operations', 'hr', 'hr_admin', 'finance', 'accountant', 'pm', 'site_supervisor', 'manager'] },
-    { id: 'my_attendance', label: 'My Attendance', icon: UserCheck },
+    { id: 'hrms', label: 'HRMS Portal', icon: HardHat, href: '/hrms', roles: ['admin', 'director', 'operations', 'hr', 'hr_admin', 'finance', 'accountant', 'pm', 'site_supervisor', 'manager'] },
+    { id: 'my_attendance', label: 'My Attendance', icon: UserCheck, href: '/hrms?tab=my_dashboard' },
     { id: 'invoices', label: 'Invoices', icon: Receipt, feature: 'payments' },
     { 
       id: 'payments', 
@@ -192,6 +193,20 @@ export default function Sidebar({ mobileOpen, setMobileOpen, collapsed = false, 
               {filteredMenuItems.map(item => {
                 const ItemIcon = item.icon;
                 const isActive = activeView === item.id;
+                if (item.href) {
+                  return (
+                    <a
+                      key={item.id}
+                      href={item.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title={`${item.label} (Opens standalone HRMS window)`}
+                      className="relative w-9 h-9 rounded-md flex items-center justify-center transition-colors text-muted-foreground hover:text-primary hover:bg-muted"
+                    >
+                      <ItemIcon className="w-4 h-4" />
+                    </a>
+                  );
+                }
                 return (
                   <button
                     key={item.id}
@@ -249,6 +264,25 @@ export default function Sidebar({ mobileOpen, setMobileOpen, collapsed = false, 
                     {visibleItems.map(item => {
                       const ItemIcon = item.icon;
                       const isActive = activeView === item.id;
+                      if (item.href) {
+                        return (
+                          <a
+                            key={item.id}
+                            href={item.href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={() => { if (setMobileOpen) setMobileOpen(false); }}
+                            title="Opens dedicated HRMS Workspace in a new tab"
+                            className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-xs transition-colors text-sidebar-foreground hover:text-primary hover:bg-primary/5"
+                          >
+                            <div className="flex items-center gap-2.5">
+                              <ItemIcon className="w-3.5 h-3.5 text-amber-500" />
+                              <span>{item.label}</span>
+                            </div>
+                            <ExternalLink className="w-3 h-3 opacity-60" />
+                          </a>
+                        );
+                      }
                       return (
                         <button
                           key={item.id}

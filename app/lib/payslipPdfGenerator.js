@@ -106,7 +106,8 @@ export function generatePayslipPdf(payslip, companyDetails = {}) {
     ['Special Allowance', formatINR(payslip.special_allowance_earned)],
     ['Medical Allowance', formatINR(payslip.medical_earned)],
     ['Other Allowances', formatINR(payslip.other_allowances_earned)],
-    ['Bonus / Overtime', formatINR(payslip.bonus_or_overtime)]
+    ['Bonus / Overtime', formatINR(payslip.bonus_or_overtime)],
+    ['Expense Reimbursements', formatINR(payslip.reimbursements)]
   ];
 
   const deductions = [
@@ -114,6 +115,7 @@ export function generatePayslipPdf(payslip, companyDetails = {}) {
     ['ESIC', formatINR(payslip.esic_deduction)],
     ['Professional Tax (PT)', formatINR(payslip.pt_deduction)],
     ['TDS / Income Tax', formatINR(payslip.tds_deduction)],
+    ['Loan / Advance EMI', formatINR(payslip.loan_emi_deduction)],
     ['Other Deductions', formatINR(payslip.other_deductions)],
     ['', ''],
     ['', '']
