@@ -2148,6 +2148,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
                         <TableHead>Reason</TableHead>
                         <TableHead>Status</TableHead>
                         <TableHead>Approver Remarks</TableHead>
+                        <TableHead className="text-right">Action</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -2163,7 +2164,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
                             {lv.total_days} {lv.total_days === 1 ? 'day' : 'days'}
                           </TableCell>
                           <TableCell className="text-xs text-muted-foreground font-mono">
-                            {lv.applied_at ? new Date(lv.applied_at).toLocaleDateString('en-IN') : '—'}
+                            {(lv.created_at || lv.applied_at) ? new Date(lv.created_at || lv.applied_at).toLocaleDateString('en-IN') : '—'}
                           </TableCell>
                           <TableCell className="text-xs text-muted-foreground max-w-xs truncate">
                             {lv.reason}
@@ -2175,14 +2176,43 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
                               </Badge>
                             ) : lv.status === 'rejected' ? (
                               <Badge variant="destructive">Rejected</Badge>
+                            ) : lv.status === 'cancelled' ? (
+                              <Badge variant="outline" className="border-slate-500/40 text-slate-400">
+                                Cancelled
+                              </Badge>
                             ) : (
                               <Badge variant="outline" className="border-amber-500/40 text-amber-500">
-                                Pending
+                                {lv.approval_stage === 'pending_l2' ? 'Pending HR (L2)' : 'Pending'}
                               </Badge>
                             )}
                           </TableCell>
                           <TableCell className="text-xs text-muted-foreground max-w-xs truncate">
                             {lv.review_remarks || '—'}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            {lv.status === 'pending' && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={teamReviewBusyKey === `cancel-${lv.id}`}
+                                onClick={async () => {
+                                  if (!window.confirm('Cancel this pending leave request?')) return;
+                                  setTeamReviewBusyKey(`cancel-${lv.id}`);
+                                  try {
+                                    await callRpc('cancelLeaveRequest', { request_id: lv.id });
+                                    setSuccessToast('Leave request cancelled.');
+                                    await loadAttendanceData();
+                                  } catch (err) {
+                                    alert(err.message || 'Failed to cancel leave request');
+                                  } finally {
+                                    setTeamReviewBusyKey('');
+                                  }
+                                }}
+                                className="h-7 px-2 text-xs text-rose-500 border-rose-500/30"
+                              >
+                                {teamReviewBusyKey === `cancel-${lv.id}` ? '...' : 'Cancel'}
+                              </Button>
+                            )}
                           </TableCell>
                         </TableRow>
                       ))}

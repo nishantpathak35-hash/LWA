@@ -1422,11 +1422,25 @@ export async function deleteHrmsEmployee(params, session) {
       'hrms_payslips',
       'site_attendance_regularisations',
       'site_attendance_records',
-      'hrms_notification_logs'
+      'hrms_notification_logs',
+      'hrms_tax_declarations',
+      'hrms_fnf_settlements',
+      'hrms_goals',
+      'hrms_appraisals',
+      'hrms_expense_claims',
+      'hrms_loans_advances',
+      'hrms_loan_repayments',
+      'hrms_helpdesk_tickets',
+      'hrms_generated_letters',
+      'hrms_leave_accrual_logs'
     ];
     for (const tbl of cleanupTables) {
       await queryRun(`DELETE FROM ${tbl} WHERE employee_id = ?`, [employee_id]).catch(() => {});
     }
+    await queryRun(
+      `UPDATE hrms_assets SET assigned_to_employee_id = NULL, assigned_date = NULL, status = 'available' WHERE assigned_to_employee_id = ?`,
+      [employee_id]
+    ).catch(() => {});
     await queryRun(`DELETE FROM site_employees WHERE employee_id = ?`, [employee_id]);
 
     const emailToDeactivate = emp.user_email || emp.email;
@@ -1494,12 +1508,20 @@ export async function updateEmployeeLifecycle(params, session) {
         updated_at = CURRENT_TIMESTAMP
       WHERE employee_id = ?
     `, [nextStatus, nextExitStatus, exitDate, reason || '', notes || '', employee_id]);
+    const exitEmail = emp.user_email || emp.email;
+    if (exitEmail) {
+      await queryRun(`UPDATE users SET active = 0 WHERE LOWER(email) = LOWER(?)`, [exitEmail]).catch(() => {});
+    }
     await recordAuditLog(session.user, action === 'terminate' ? 'EMPLOYEE_TERMINATED' : 'EMPLOYEE_RELIEVED', `${nextExitStatus} employee ${employee_id} on ${exitDate}`);
   } else if (action === 'reactivate') {
     await queryRun(`
       UPDATE site_employees SET status = 'active', exit_status = 'active', exit_date = NULL, updated_at = CURRENT_TIMESTAMP
       WHERE employee_id = ?
     `, [employee_id]);
+    const reactEmail = emp.user_email || emp.email;
+    if (reactEmail) {
+      await queryRun(`UPDATE users SET active = 1 WHERE LOWER(email) = LOWER(?)`, [reactEmail]).catch(() => {});
+    }
     await recordAuditLog(session.user, 'EMPLOYEE_REACTIVATED', `Reactivated employee ${employee_id}`);
   }
 
@@ -2395,7 +2417,7 @@ export async function verifyEmployeeDocument(params, session) {
     UPDATE hrms_documents SET verification_status = ?, notes = ?, verified_by = ?, verified_at = CURRENT_TIMESTAMP WHERE id = ?
   `, [status, notes || '', session.user.email, document_id]);
 
-  if (status === 'verified' && doc.required_doc_type !== null) {
+  if (status === 'verified' && doc.doc_type) {
     await queryRun(
       `UPDATE hrms_onboarding_tasks SET status = 'completed', completed_by = ?, completed_at = CURRENT_TIMESTAMP WHERE employee_id = ? AND required_doc_type = ?`,
       [session.user.email, doc.employee_id, doc.doc_type]
@@ -2925,8 +2947,12 @@ export async function getOnboardingChecklist(params, session) {
      FROM site_employees WHERE status IN ('active', 'on_leave', 'on_notice') ORDER BY joining_date DESC, name ASC`
   )) || [];
 
-  for (const e of employees) {
-    await ensureOnboardingChecklistForEmployee(e.employee_id);
+  const existingTaskEmps = new Set(
+    ((await queryAll(`SELECT DISTINCT employee_id FROM hrms_onboarding_tasks`)) || []).map(r => r.employee_id)
+  );
+  const missingTaskEmps = employees.filter(e => !existingTaskEmps.has(e.employee_id));
+  if (missingTaskEmps.length > 0) {
+    await Promise.all(missingTaskEmps.map(e => ensureOnboardingChecklistForEmployee(e.employee_id)));
   }
 
   const allTasks = (await queryAll(`SELECT employee_id, status, is_mandatory FROM hrms_onboarding_tasks`)) || [];
