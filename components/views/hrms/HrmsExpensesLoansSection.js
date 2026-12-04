@@ -12,7 +12,9 @@ import { downloadProtectedFile } from './HrmsDocumentsOnboarding';
 
 const EXPENSE_CATEGORIES = ['Site Travel & Fuel', 'Lodging & Boarding', 'Client / Site Meals', 'Petty Site Material', 'Courier & Admin', 'Other'];
 
-export function HrmsExpensesLoansSection({ employees = [], callRpc, isHR, canAccessPayroll, showToast, selfEmployeeId = '' }) {
+export function HrmsExpensesLoansSection({ employees = [], callRpc, isHR, canAccessPayroll, canApproveExpense, canMarkExpensePaid, showToast, selfEmployeeId = '' }) {
+  const allowApproveExp = canApproveExpense ?? isHR;
+  const allowMarkPaidExp = canMarkExpensePaid ?? (isHR || canAccessPayroll);
   const [subTab, setSubTab] = useState('expenses'); // 'expenses' | 'loans'
   const [claims, setClaims] = useState([]);
   const [loans, setLoans] = useState([]);
@@ -219,13 +221,13 @@ export function HrmsExpensesLoansSection({ employees = [], callRpc, isHR, canAcc
                             <Download className="w-3.5 h-3.5" />
                           </Button>
                         )}
-                        {!selfEmployeeId && c.status === 'pending' && (
+                        {!selfEmployeeId && allowApproveExp && c.status === 'pending' && (
                           <>
                             <Button size="sm" onClick={() => handleReviewExpense(c.id, 'approve')} className="h-7 px-2 text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white">Approve</Button>
                             <Button variant="outline" size="sm" onClick={() => handleReviewExpense(c.id, 'reject')} className="h-7 px-2 text-[11px] text-rose-500 border-rose-500/30">Reject</Button>
                           </>
                         )}
-                        {!selfEmployeeId && (isHR || canAccessPayroll) && c.status === 'approved' && (
+                        {!selfEmployeeId && allowMarkPaidExp && c.status === 'approved' && (
                           <Button size="sm" onClick={() => handleReviewExpense(c.id, 'mark_paid')} className="h-7 px-2 text-[11px] bg-blue-600 hover:bg-blue-700 text-white">Mark Paid</Button>
                         )}
                       </TableCell>

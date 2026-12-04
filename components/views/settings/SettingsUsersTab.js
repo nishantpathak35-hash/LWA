@@ -15,7 +15,7 @@ export default function SettingsUsersTab({
   editUserName, setEditUserName,
   setInviteResult, setInviteModalOpen,
   loading, filteredUsers,
-  setEditAccessRoles, setAccessModalOpen,
+  setEditAccessRoles, setEditUserPermissions, setEditModalTab, setAccessModalOpen,
   setResetPasswordVal, setResetPwdModalOpen,
   handleToggleUserActive, handleDeleteUser,
   newRoleName, setNewRoleName, handleAddCustomRole
@@ -240,6 +240,8 @@ export default function SettingsUsersTab({
                               if (setEditDesignation) setEditDesignation(u.designation || '');
                               setEditMobileNumber(u.mobile_number || '');
                               if (setEditPrimaryProject) setEditPrimaryProject(u.primary_project || '');
+                              if (setEditUserPermissions) setEditUserPermissions(u.permissions && typeof u.permissions === 'object' ? u.permissions : {});
+                              if (setEditModalTab) setEditModalTab('profile');
                               setAccessModalOpen(true);
                             }}
                           >

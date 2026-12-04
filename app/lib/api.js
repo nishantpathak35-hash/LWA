@@ -3,7 +3,7 @@
 // This file provides a unified import surface for backward compatibility.
 
 export { logAudit, getDefaultPOGeneralTerms, setDefaultPOGeneralTerms } from './api/core.js';
-export { loginUser, getMySession, inviteUserAdmin, sendInvite, listUsersAdmin, listActiveUsers, deleteUserAdmin, setUserActiveAdmin, setUserRolesAdmin, resetUserPasswordAdmin, addCustomRole, logoutUser as logoutVendor, logoutUser, acceptInvite } from './api/auth.js';
+export { loginUser, getMySession, inviteUserAdmin, sendInvite, listUsersAdmin, listActiveUsers, deleteUserAdmin, setUserActiveAdmin, setUserRolesAdmin, setUserPermissionsAdmin, resetUserPasswordAdmin, addCustomRole, logoutUser as logoutVendor, logoutUser, acceptInvite } from './api/auth.js';
 export { getBootData, getBootBundle, clearCacheAndGetMaster, getDashboardKPIs, getMasterData, getFinancialDiagnostics, getSystemPaymentsDetail, deduplicateSystemPayments, getMasterHealth, getVendorsOnly, getPOsOnly, getPaymentsOnly } from './api/dashboard.js';
 export { getProjectDetails, updateProjectFinancials, getProjectFinancialSummary, mergeProjects } from './api/projects.js';
 export { addVendor, updateVendor, getVendorByName, getVendorSummary, deleteVendor, checkVendorDuplicate } from './api/vendors.js';

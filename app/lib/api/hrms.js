@@ -3,6 +3,7 @@
 
 import { queryAll, queryGet, queryRun, withWriteTransaction } from '../db.js';
 import { isSuperAdmin } from '../config.js';
+import { hasUserPermission } from '../permissions.js';
 import { initSiteAttendanceTables, getLocalDateString, getISTParts } from './attendance.js';
 import { uploadAttachment } from './attachments.js';
 import { sendPunchReminderEmail, sendBirthdayReminderEmail, sendInviteEmail, sendAnnouncementEmail } from '../email.js';
@@ -72,6 +73,9 @@ export function isHRAuthorized(user) {
 }
 
 export function isPayrollAuthorized(user) {
+  if (!user) return false;
+  if (hasUserPermission(user, 'view_payroll') || hasUserPermission(user, 'payroll_manage')) return true;
+  if (user.permissions && (user.permissions.view_payroll === false || user.permissions.payroll_manage === false)) return false;
   if (isHRAuthorized(user)) return true;
   const roles = user?.roles || [];
   return roles.some(r => ['finance', 'accountant'].includes(r));
@@ -93,8 +97,15 @@ export function requirePayrollAuthorized(session) {
   return user;
 }
 
-export async function requireApproverAccess(employeeId, user) {
-  if (isHRAuthorized(user)) return true;
+export async function requireApproverAccess(employeeId, user, permKey = null) {
+  if (permKey) {
+    if (user?.permissions && user.permissions[permKey] === false && !isSuperAdmin(user.email)) {
+      throw new Error(`AUTH: Permission "${permKey}" is disabled for your account.`);
+    }
+    if (hasUserPermission(user, permKey)) return true;
+  } else if (isHRAuthorized(user)) {
+    return true;
+  }
   const emp = await queryGet(
     `SELECT employee_id, reporting_manager FROM site_employees WHERE employee_id = ?`,
     [employeeId]

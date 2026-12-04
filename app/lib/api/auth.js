@@ -17,6 +17,7 @@ import fs from 'fs';
 import path from 'path';
 import { requireAdminConsole, normalizeRoleName, getSetting, setSetting, logAudit } from './core.js';
 import { isSuperAdmin, SUPER_ADMIN_EMAIL } from '../config.js';
+import { parseUserPermissions } from '../permissions.js';
 import { encryptToken, decryptToken } from './token.js';
 
 function invalidateProjectCache(project) {
@@ -207,6 +208,7 @@ export async function getMySession(token) {
       email: user.email,
       name: user.name || user.email,
       roles: roles,
+      permissions: parseUserPermissions(user.permissions),
       active: true
     };
 
@@ -378,9 +380,10 @@ export async function listUsersAdmin(session) {
   try { await queryRun(`ALTER TABLE users ADD COLUMN designation TEXT`); } catch (e) { }
   try { await queryRun(`ALTER TABLE users ADD COLUMN employee_id TEXT`); } catch (e) { }
   try { await queryRun(`ALTER TABLE users ADD COLUMN mobile_number TEXT`); } catch (e) { }
+  try { await queryRun(`ALTER TABLE users ADD COLUMN permissions TEXT`); } catch (e) { }
 
   const users = await queryAll(`
-    SELECT u.email, u.name, u.roles, u.active, u.invite_token, u.password_hash, 
+    SELECT u.email, u.name, u.roles, u.permissions, u.active, u.invite_token, u.password_hash, 
            u.last_login, u.last_login_ip, u.last_login_device, u.mobile_number, 
            u.department, u.designation, u.employee_id,
            a.project AS primary_project
@@ -391,6 +394,7 @@ export async function listUsersAdmin(session) {
     email: u.email,
     name: u.name,
     roles: JSON.parse(u.roles || '[]'),
+    permissions: parseUserPermissions(u.permissions),
     active: u.active === 1 || u.active === true,
     hasPassword: u.password_hash ? true : false,
     hasToken: !!u.invite_token,
@@ -448,6 +452,22 @@ export async function setUserRolesAdmin(email, roles, session) {
   await queryRun(`UPDATE users SET roles = ? WHERE LOWER(email) = ?`, [JSON.stringify(cleanRoles), String(email).trim().toLowerCase()]);
   await logAudit(session.email, 'User Roles Updated', `${email}: ${cleanRoles.join(', ')}`, 'Settings');
   return { ok: true, roles: cleanRoles };
+}
+
+export async function setUserPermissionsAdmin(email, permissions, session) {
+  requireAdminConsole(session);
+  const normEmail = String(email || '').trim().toLowerCase();
+  if (!normEmail) throw new Error('Valid email is required');
+  try { await queryRun(`ALTER TABLE users ADD COLUMN permissions TEXT`); } catch (e) { }
+  const cleanPerms = parseUserPermissions(permissions);
+  await queryRun(`UPDATE users SET permissions = ? WHERE LOWER(email) = ?`, [JSON.stringify(cleanPerms), normEmail]);
+  for (const [tok, entry] of sessionCache.entries()) {
+    if (String(entry?.session?.email || '').trim().toLowerCase() === normEmail) {
+      sessionCache.delete(tok);
+    }
+  }
+  await logAudit(session.email, 'User Permissions Updated', normEmail, 'Settings');
+  return { ok: true, permissions: cleanPerms };
 }
 
 export async function resetUserPasswordAdmin(email, password, session) {

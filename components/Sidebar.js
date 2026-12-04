@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAppState } from './StateProvider';
 import { isSuperAdmin } from '../app/lib/config';
+import { hasUserPermission } from '../app/lib/permissions';
 import BrandIdentity from './BrandIdentity';
 import { 
   LayoutDashboard, 
@@ -83,7 +84,17 @@ export default function Sidebar({ mobileOpen, setMobileOpen, collapsed = false, 
   };
 
   const filteredMenuItems = menuItems.filter(item => {
-    if (isSuper || isAdmin || isDirector || !user) return true;
+    if (isSuper || !user) return true;
+    if (item.id === 'hrms') {
+      if (user.permissions?.pts_tabs && typeof user.permissions.pts_tabs.hrms === 'boolean') {
+        return user.permissions.pts_tabs.hrms;
+      }
+      if (hasUserPermission(user, 'hrms')) return true;
+    }
+    if (item.feature && user.permissions?.pts_tabs && typeof user.permissions.pts_tabs[item.feature] === 'boolean') {
+      return user.permissions.pts_tabs[item.feature];
+    }
+    if (isAdmin || isDirector) return true;
     if (item.roles && item.roles.length > 0 && !item.roles.some(r => roles.includes(r))) return false;
     if (item.feature && hasPermission && !hasPermission(item.feature)) return false;
     return true;

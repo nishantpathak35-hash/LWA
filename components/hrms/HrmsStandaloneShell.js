@@ -9,6 +9,7 @@ import ErrorBoundary from '../ErrorBoundary';
 import { NotificationsPanel } from '../ui/NotificationsPanel';
 import { Button, Badge } from '../ui/core';
 import { isSuperAdmin } from '../../app/lib/config';
+import { hasUserPermission, canViewHrmsSubmodule } from '../../app/lib/permissions';
 import {
   LayoutDashboard, Users, HardHat, Clock, Calendar, Briefcase, Award,
   CheckCircle2, FileText, Bell, ClipboardCheck, IndianRupee, Sparkles,
@@ -169,9 +170,15 @@ export default function HrmsStandaloneShell() {
   }, [user, isSuper, roles]);
 
   const canAccessPayroll = useMemo(() => {
+    if (!user) return false;
+    if (isSuper) return true;
+    if (user.permissions && typeof user.permissions.view_payroll === 'boolean') {
+      return user.permissions.view_payroll || Boolean(user.permissions.payroll_manage);
+    }
+    if (hasUserPermission(user, 'view_payroll') || hasUserPermission(user, 'payroll_manage')) return true;
     if (isHR) return true;
     return roles.some(r => ['finance', 'accountant'].includes(r));
-  }, [isHR, roles]);
+  }, [user, isSuper, isHR, roles]);
 
   // Mode: 'hr' (HR & Management Suite) vs 'self' (Employee Self-Service)
   const [mode, setMode] = useState(() => (hasHrmsPortalAccess ? 'hr' : 'self'));
@@ -380,7 +387,7 @@ export default function HrmsStandaloneShell() {
           </div>
         ) : (
           HR_GROUPS.map(group => {
-            const visibleItems = group.items.filter(i => !i.payrollOnly || canAccessPayroll);
+            const visibleItems = group.items.filter(i => canViewHrmsSubmodule(user, i.id) && (!i.payrollOnly || canAccessPayroll));
             if (!visibleItems.length) return null;
             return (
               <div key={group.id} className="space-y-1">

@@ -8,6 +8,7 @@ import { Users, Shield, Settings, Key, UserCheck, UserMinus, Plus, Download, Loa
 import { cn } from '../../app/lib/utils';
 import { isSuperAdmin } from '../../app/lib/config';
 import { DEFAULT_CONTROL_POLICIES } from '../../app/lib/paymentStatus.js';
+import { APPROVAL_PERMISSIONS, FINANCE_FEATURE_PERMISSIONS, PTS_MODULE_KEYS, HRMS_SUBMODULE_KEYS, parseUserPermissions } from '../../app/lib/permissions';
 import SettingsCompanyTab from './settings/SettingsCompanyTab';
 import SettingsSystemTab from './settings/SettingsSystemTab';
 import SettingsAuditTab from './settings/SettingsAuditTab';
@@ -113,6 +114,8 @@ export default function SettingsView() {
   const [newPrimaryProject, setNewPrimaryProject] = useState('');
   
   const [editAccessRoles, setEditAccessRoles] = useState({ proc: false, finance: false, operations: false, accountant: false, director: false });
+  const [editUserPermissions, setEditUserPermissions] = useState({});
+  const [editModalTab, setEditModalTab] = useState('profile');
   const [editUserName, setEditUserName] = useState('');
   const [editEmployeeId, setEditEmployeeId] = useState('');
   const [editDepartment, setEditDepartment] = useState('');
@@ -704,6 +707,7 @@ export default function SettingsView() {
     }
     try {
       await call('setUserRolesAdmin', targetEmail, roles);
+      await call('setUserPermissionsAdmin', targetEmail, editUserPermissions);
       await call('updateUserDetailsAdmin', targetEmail, {
         name: editUserName.trim() || undefined,
         mobileNumber: editMobileNumber,
@@ -953,7 +957,7 @@ export default function SettingsView() {
           editUserName={editUserName} setEditUserName={setEditUserName}
           setInviteResult={setInviteResult} setInviteModalOpen={setInviteModalOpen}
           loading={loading} filteredUsers={filteredUsers}
-          setEditAccessRoles={setEditAccessRoles} setAccessModalOpen={setAccessModalOpen}
+          setEditAccessRoles={setEditAccessRoles} setEditUserPermissions={setEditUserPermissions} setEditModalTab={setEditModalTab} setAccessModalOpen={setAccessModalOpen}
           setResetPasswordVal={setResetPasswordVal} setResetPwdModalOpen={setResetPwdModalOpen}
           handleToggleUserActive={handleToggleUserActive} handleDeleteUser={handleDeleteUser}
           newRoleName={newRoleName} setNewRoleName={setNewRoleName}
@@ -1253,11 +1257,35 @@ export default function SettingsView() {
       </Dialog>
 
       {/* Edit Access Modal */}
-      <Dialog open={accessModalOpen} onClose={() => setAccessModalOpen(false)} title="Edit User Details & Access Roles">
+      <Dialog open={accessModalOpen} onClose={() => setAccessModalOpen(false)} title="Edit User Details, Approvals & Permissions" maxWidth="max-w-3xl">
         <div className="space-y-4">
-          <div className="text-xs text-muted-foreground">
-            User: <span className="text-slate-900 dark:text-slate-100 font-bold">{targetEmail}</span>
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-border">
+            <div className="text-xs text-muted-foreground">
+              User: <span className="text-slate-900 dark:text-slate-100 font-bold">{targetEmail}</span>
+            </div>
+            <div className="inline-flex rounded-lg border border-border bg-muted/40 p-0.5 text-xs">
+              {[
+                { id: 'profile', label: '1. Profile & Roles' },
+                { id: 'approvals', label: '2. Approval Authority' },
+                { id: 'features', label: '3. Finance & Features' }
+              ].map(t => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setEditModalTab(t.id)}
+                  className={cn(
+                    'px-2.5 py-1 rounded-md font-medium transition-colors',
+                    editModalTab === t.id ? 'bg-card text-foreground shadow-xs font-semibold' : 'text-muted-foreground hover:text-foreground'
+                  )}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
           </div>
+
+          {editModalTab === 'profile' && (
+            <div className="space-y-4">
           <div className="space-y-1.5">
             <label className="text-[10px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">Full Name</label>
             <Input
@@ -1373,6 +1401,170 @@ export default function SettingsView() {
                 ))}
               </select>
             </div>
+            </div>
+          )}
+
+          {editModalTab === 'approvals' && (
+            <div className="space-y-3 max-h-[55vh] overflow-y-auto pr-1">
+              <div className="flex items-center justify-between">
+                <p className="text-[11px] text-muted-foreground">
+                  Override role defaults per user. <strong>Default</strong> inherits from the user&apos;s roles; <strong>Allow</strong> / <strong>Deny</strong> applies strictly to this user.
+                </p>
+                <Button type="button" variant="outline" size="sm" onClick={() => setEditUserPermissions({})} className="h-7 text-[11px]">
+                  Reset All to Default
+                </Button>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                {APPROVAL_PERMISSIONS.map(p => {
+                  const val = editUserPermissions?.[p.key];
+                  const stateVal = val === true ? 'allow' : val === false ? 'deny' : 'default';
+                  return (
+                    <div key={p.key} className="p-2.5 rounded-xl border border-border bg-card flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold text-foreground truncate">{p.label}</div>
+                        <div className="text-[10px] text-muted-foreground truncate">{p.group} · {p.desc}</div>
+                      </div>
+                      <select
+                        value={stateVal}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          setEditUserPermissions(prev => {
+                            const next = { ...parseUserPermissions(prev) };
+                            if (v === 'default') delete next[p.key];
+                            else next[p.key] = v === 'allow';
+                            return next;
+                          });
+                        }}
+                        className={cn(
+                          'h-7 px-2 rounded-lg border text-[11px] font-semibold shrink-0',
+                          stateVal === 'allow' ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-700 dark:text-emerald-400' :
+                          stateVal === 'deny' ? 'bg-rose-500/15 border-rose-500/40 text-rose-700 dark:text-rose-400' :
+                          'bg-background border-input text-muted-foreground'
+                        )}
+                      >
+                        <option value="default">Role Default</option>
+                        <option value="allow">Allow</option>
+                        <option value="deny">Deny</option>
+                      </select>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {editModalTab === 'features' && (
+            <div className="space-y-4 max-h-[55vh] overflow-y-auto pr-1">
+              <div className="space-y-2">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-primary">Finance &amp; Sensitive Data Access</div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                  {FINANCE_FEATURE_PERMISSIONS.map(f => {
+                    const val = editUserPermissions?.[f.key];
+                    const stateVal = val === true ? 'allow' : val === false ? 'deny' : 'default';
+                    return (
+                      <div key={f.key} className="p-2.5 rounded-xl border border-border bg-card flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="text-xs font-semibold text-foreground truncate">{f.label}</div>
+                          <div className="text-[10px] text-muted-foreground truncate">{f.desc}</div>
+                        </div>
+                        <select
+                          value={stateVal}
+                          onChange={(e) => {
+                            const v = e.target.value;
+                            setEditUserPermissions(prev => {
+                              const next = { ...parseUserPermissions(prev) };
+                              if (v === 'default') delete next[f.key];
+                              else next[f.key] = v === 'allow';
+                              return next;
+                            });
+                          }}
+                          className={cn(
+                            'h-7 px-2 rounded-lg border text-[11px] font-semibold shrink-0',
+                            stateVal === 'allow' ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-700 dark:text-emerald-400' :
+                            stateVal === 'deny' ? 'bg-rose-500/15 border-rose-500/40 text-rose-700 dark:text-rose-400' :
+                            'bg-background border-input text-muted-foreground'
+                          )}
+                        >
+                          <option value="default">Role Default</option>
+                          <option value="allow">Allow</option>
+                          <option value="deny">Deny</option>
+                        </select>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-2 pt-2 border-t border-border">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-primary">PTS Module View Access</div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {PTS_MODULE_KEYS.map(m => {
+                    const val = editUserPermissions?.pts_tabs?.[m.key];
+                    const stateVal = val === true ? 'allow' : val === false ? 'deny' : 'default';
+                    return (
+                      <div key={m.key} className="p-2 rounded-lg border border-border bg-card space-y-1">
+                        <div className="text-[11px] font-semibold truncate">{m.label}</div>
+                        <select
+                          value={stateVal}
+                          onChange={(e) => {
+                            const v = e.target.value;
+                            setEditUserPermissions(prev => {
+                              const next = { ...parseUserPermissions(prev) };
+                              const tabs = { ...(next.pts_tabs || {}) };
+                              if (v === 'default') delete tabs[m.key];
+                              else tabs[m.key] = v === 'allow';
+                              next.pts_tabs = tabs;
+                              return next;
+                            });
+                          }}
+                          className="w-full h-6 px-1.5 rounded border border-input bg-background text-[10px] font-medium"
+                        >
+                          <option value="default">Default</option>
+                          <option value="allow">Show</option>
+                          <option value="deny">Hide</option>
+                        </select>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-2 pt-2 border-t border-border">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-primary">HRMS Tab View Access</div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {HRMS_SUBMODULE_KEYS.map(m => {
+                    const val = editUserPermissions?.hrms_tabs?.[m.key];
+                    const stateVal = val === true ? 'allow' : val === false ? 'deny' : 'default';
+                    return (
+                      <div key={m.key} className="p-2 rounded-lg border border-border bg-card flex items-center justify-between gap-1.5">
+                        <span className="text-[11px] font-medium truncate">{m.label}</span>
+                        <select
+                          value={stateVal}
+                          onChange={(e) => {
+                            const v = e.target.value;
+                            setEditUserPermissions(prev => {
+                              const next = { ...parseUserPermissions(prev) };
+                              const tabs = { ...(next.hrms_tabs || {}) };
+                              if (v === 'default') delete tabs[m.key];
+                              else tabs[m.key] = v === 'allow';
+                              next.hrms_tabs = tabs;
+                              return next;
+                            });
+                          }}
+                          className="h-6 px-1 rounded border border-input bg-background text-[10px] font-medium shrink-0"
+                        >
+                          <option value="default">Default</option>
+                          <option value="allow">Show</option>
+                          <option value="deny">Hide</option>
+                        </select>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
           <div className="flex justify-end gap-3 pt-4 border-t border-border">
             <Button variant="ghost" onClick={() => setAccessModalOpen(false)} className="text-xs">
               Cancel

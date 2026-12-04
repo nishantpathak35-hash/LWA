@@ -651,6 +651,13 @@ export function StateProvider({ children, lightweight = false }) {
 
     // Super Admin with no impersonation — full access
     if (isSuperAdmin(user.email)) return true;
+    const userPerms = user.permissions && typeof user.permissions === 'object' ? user.permissions : null;
+    if (userPerms?.pts_tabs && typeof userPerms.pts_tabs[feature] === 'boolean') {
+      return userPerms.pts_tabs[feature];
+    }
+    if (userPerms && typeof userPerms[feature] === 'boolean') {
+      return userPerms[feature];
+    }
     const roles = user.roles || [];
     // Admin and Director always have full access
     if (roles.includes('admin') || roles.includes('director')) return true;

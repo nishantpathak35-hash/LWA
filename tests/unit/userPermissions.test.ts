@@ -1,0 +1,74 @@
+import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { hasUserPermission, canViewHrmsSubmodule } from '../../app/lib/permissions.js';
+import { reviewExpenseClaim, reviewLoanAdvance } from '../../app/lib/api/hrms-enterprise.js';
+import * as db from '../../app/lib/db.js';
+
+describe('User-Wise Approval & Feature Access System', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(db.queryRun).mockResolvedValue({ changes: 1, rowsAffected: 1, lastInsertRowid: 1 });
+    vi.mocked(db.queryAll).mockResolvedValue([]);
+    vi.mocked(db.queryGet).mockResolvedValue(null);
+  });
+
+  it('respects explicit per-user overrides over role defaults', () => {
+    const pmWithPayrollAndExpensePaid = {
+      email: 'pm@luxeworx.com',
+      roles: ['pm'],
+      permissions: {
+        view_payroll: true,
+        expense_mark_paid: true,
+        hrms_tabs: { salary_payslips: true, tax_compliance: false }
+      }
+    };
+
+    expect(hasUserPermission(pmWithPayrollAndExpensePaid, 'view_payroll')).toBe(true);
+    expect(hasUserPermission(pmWithPayrollAndExpensePaid, 'expense_mark_paid')).toBe(true);
+    expect(hasUserPermission(pmWithPayrollAndExpensePaid, 'loan_approve')).toBe(false);
+    expect(canViewHrmsSubmodule(pmWithPayrollAndExpensePaid, 'salary_payslips')).toBe(true);
+    expect(canViewHrmsSubmodule(pmWithPayrollAndExpensePaid, 'tax_compliance')).toBe(false);
+
+    const financeDeniedPayroll = {
+      email: 'fin2@luxeworx.com',
+      roles: ['finance'],
+      permissions: {
+        view_payroll: false,
+        payroll_manage: false
+      }
+    };
+    expect(hasUserPermission(financeDeniedPayroll, 'view_payroll')).toBe(false);
+    expect(hasUserPermission(financeDeniedPayroll, 'expense_mark_paid')).toBe(true); // role default
+  });
+
+  it('enforces user-wise expense_mark_paid and loan_approve in backend APIs', async () => {
+    const customFinanceSession = {
+      user: {
+        email: 'customfin@luxeworx.com',
+        roles: ['employee'],
+        permissions: { expense_mark_paid: true, loan_approve: true }
+      }
+    };
+
+    vi.mocked(db.queryGet).mockImplementation(async (sql) => {
+      if (String(sql).includes('hrms_expense_claims')) {
+        return {
+          id: 77,
+          employee_id: 'EMP-001',
+          amount: 1800,
+          category: 'Travel',
+          expense_date: '2026-12-01',
+          status: 'approved'
+        };
+      }
+      if (String(sql).includes('hrms_loans_advances')) {
+        return { id: 9, principal_amount: 10000, status: 'pending' };
+      }
+      return { count: 1 };
+    });
+    const paidRes = await reviewExpenseClaim({ claim_id: 77, action: 'mark_paid', remarks: 'NEFT-99' }, customFinanceSession);
+    expect(paidRes.status).toBe('reimbursed');
+
+    const loanRes = await reviewLoanAdvance({ loan_id: 9, action: 'approve' }, customFinanceSession);
+    expect(loanRes.status).toBe('active');
+  });
+});

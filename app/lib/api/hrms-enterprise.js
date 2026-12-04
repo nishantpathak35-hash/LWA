@@ -5,6 +5,7 @@
 import { queryAll, queryGet, queryRun, withWriteTransaction } from '../db.js';
 import { uploadAttachment } from './attachments.js';
 import { createNotification } from './notifications.js';
+import { hasUserPermission } from '../permissions.js';
 import {
   initHrmsTables,
   unwrap,
@@ -287,7 +288,10 @@ export async function exportPfEcrData(params, session) {
 // 2. Full & Final (F&F) Settlement Engine
 // ---------------------------------------------------------------------------
 export async function calculateFnfSettlement(params, session) {
-  requirePayrollAuthorized(session);
+  const user = requireAuth(session);
+  if (!hasUserPermission(user, 'fnf_approve') && !hasUserPermission(user, 'view_tax_compliance')) {
+    requirePayrollAuthorized(session);
+  }
   await initHrmsTables();
   const { employee_id, last_working_date } = unwrap(params);
   if (!employee_id) throw new Error('employee_id is required');
@@ -392,7 +396,10 @@ export async function listFnfSettlements(params, session) {
 }
 
 export async function saveFnfSettlement(params, session) {
-  const user = requirePayrollAuthorized(session);
+  const user = requireAuth(session);
+  if (!hasUserPermission(user, 'fnf_approve')) {
+    requirePayrollAuthorized(session);
+  }
   await initHrmsTables();
   const d = unwrap(params);
   if (!d.employee_id) throw new Error('employee_id is required');
@@ -837,7 +844,10 @@ export async function submitAppraisalReview(params, session) {
 }
 
 export async function applyAppraisalIncrement(params, session) {
-  const user = requirePayrollAuthorized(session);
+  const user = requireAuth(session);
+  if (!hasUserPermission(user, 'pms_approve')) {
+    requirePayrollAuthorized(session);
+  }
   await initHrmsTables();
   const { appraisal_id, effective_from } = unwrap(params);
   if (!appraisal_id) throw new Error('appraisal_id is required');
@@ -997,7 +1007,9 @@ export async function reviewExpenseClaim(params, session) {
   if (!claim) throw new Error('Expense claim not found');
 
   if (action === 'mark_paid') {
-    requirePayrollAuthorized(session);
+    if (!hasUserPermission(user, 'expense_mark_paid')) {
+      requirePayrollAuthorized(session);
+    }
     if (claim.status === 'reimbursed') throw new Error('Expense claim is already marked as paid');
     if (claim.status !== 'approved') throw new Error('Only approved expense claims can be marked as paid');
     const paidRemark = remarks?.trim() ? `Paid: ${remarks.trim()}` : (claim.review_remarks || 'Marked as paid by Finance');
@@ -1027,7 +1039,7 @@ export async function reviewExpenseClaim(params, session) {
     return { success: true, status: 'reimbursed' };
   }
 
-  await requireApproverAccess(claim.employee_id, user);
+  await requireApproverAccess(claim.employee_id, user, 'expense_approve');
   if (claim.status !== 'pending') throw new Error(`Expense claim already ${claim.status}`);
 
   if (action === 'approve' && Number(claim.max_level || 1) >= 2 && Number(claim.current_level || 1) === 1 && !isHRAuthorized(user)) {
@@ -1123,7 +1135,10 @@ export async function applyLoanAdvance(params, session) {
 }
 
 export async function reviewLoanAdvance(params, session) {
-  const user = requirePayrollAuthorized(session);
+  const user = requireAuth(session);
+  if (!hasUserPermission(user, 'loan_approve')) {
+    requirePayrollAuthorized(session);
+  }
   await initHrmsTables();
   const { loan_id, action, remarks } = unwrap(params);
   if (!loan_id || !['approve', 'reject'].includes(action)) {
@@ -1183,7 +1198,10 @@ export async function listHrmsAssets(params, session) {
 }
 
 export async function saveHrmsAsset(params, session) {
-  const user = requireHRAuthorized(session);
+  const user = requireAuth(session);
+  if (!hasUserPermission(user, 'manage_assets')) {
+    requireHRAuthorized(session);
+  }
   await initHrmsTables();
   const d = unwrap(params);
   if (!d.asset_code?.trim() || !d.name?.trim()) {

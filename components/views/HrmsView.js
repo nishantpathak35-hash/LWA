@@ -19,6 +19,7 @@ import { cn } from '../../app/lib/utils';
 import { exportToCSV, exportToMultiSheetExcel, sortData } from '../../app/lib/exportUtils';
 import SortableHeader from '../ui/SortableHeader';
 import { isSuperAdmin } from '../../app/lib/config';
+import { hasUserPermission, canViewHrmsSubmodule } from '../../app/lib/permissions';
 import { HrmsDocumentsSection, HrmsOnboardingChecklistSection } from './hrms/HrmsDocumentsOnboarding';
 import { HrmsCompOffSection, HrmsSalaryPayslipsSection } from './hrms/HrmsCompOffSalary';
 import { HrmsComplianceFnfSection } from './hrms/HrmsComplianceFnfSection';
@@ -72,6 +73,12 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
   }, [user]);
 
   const canAccessPayroll = useMemo(() => {
+    if (!user) return false;
+    if (isSuperAdmin(user.email)) return true;
+    if (user.permissions && typeof user.permissions.view_payroll === 'boolean') {
+      return user.permissions.view_payroll || Boolean(user.permissions.payroll_manage);
+    }
+    if (hasUserPermission(user, 'view_payroll') || hasUserPermission(user, 'payroll_manage')) return true;
     if (isHR) return true;
     const roles = user?.roles || [];
     return roles.some(r => ['finance', 'accountant'].includes(r));
@@ -932,7 +939,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
       {/* Submodule Navigation Tabs */}
       {!hideTabsBar && (
         <div className="border-b border-border bg-muted/30 px-6 py-2 overflow-x-auto scrollbar-none flex items-center gap-1.5">
-          {SUBMODULES.filter(t => !t.payrollOnly || canAccessPayroll).map(tab => {
+          {SUBMODULES.filter(t => canViewHrmsSubmodule(user, t.id) && (!t.payrollOnly || canAccessPayroll)).map(tab => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
             const badgeCount = tab.badgeKey === 'approvals' ? approvalsSummary.totalPending : 0;
@@ -2581,6 +2588,8 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
             callRpc={callRpc}
             isHR={isHR}
             canAccessPayroll={canAccessPayroll}
+            canApproveExpense={hasUserPermission(user, 'expense_approve') || isHR}
+            canMarkExpensePaid={hasUserPermission(user, 'expense_mark_paid') || canAccessPayroll}
             showToast={showToast}
           />
         )}
