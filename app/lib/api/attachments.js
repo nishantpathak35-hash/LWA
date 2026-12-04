@@ -2,6 +2,8 @@
 import { queryAll, queryGet, queryRun, withWriteTransaction } from '../db.js';
 import { AuthService } from '../../../src/modules/core/services/AuthService';
 import { logAudit } from './core.js';
+import { isSuperAdmin } from '../config.js';
+import { hasUserPermission } from '../permissions.js';
 import { v2 as cloudinary } from 'cloudinary';
 
 // Configure Cloudinary
@@ -164,18 +166,30 @@ export async function attachmentAccess(session, type, id) {
   const roles = session?.roles || [];
   const vendor = session?.user_type === 'vendor';
   if (!session?.email) return null;
-  if (!vendor && roles.some(r => ['admin', 'director'].includes(r))) return 'manage';
+  if (!vendor && (isSuperAdmin(session.email) || roles.some(r => ['admin', 'director'].includes(r)))) return 'manage';
   const po = type === 'po' || type === 'purchase_order';
   const financeDoc = po || ['invoice', 'credit_note'].includes(type);
   const procurement = roles.some(r => ['proc', 'procurement'].includes(r));
   const hrAllowed = roles.some(r => ['hr', 'hr_admin', 'operations'].includes(r));
+  const financeAllowed = roles.some(r => ['finance', 'accountant'].includes(r));
   if (!vendor && ['hrms_document', 'hrms_expense', 'hrms_tax'].includes(type)) {
     if (hrAllowed) return 'manage';
-    const ownEmp = await queryGet(
-      `SELECT employee_id FROM site_employees WHERE employee_id = ? AND (LOWER(email) = LOWER(?) OR LOWER(user_email) = LOWER(?))`,
-      [id, session.email, session.email]
+    if (
+      type === 'hrms_expense' &&
+      (financeAllowed || hasUserPermission(session, 'expense_approve') || hasUserPermission(session, 'expense_mark_paid'))
+    ) {
+      return 'manage';
+    }
+    if (type === 'hrms_tax' && (financeAllowed || hasUserPermission(session, 'view_tax_compliance'))) {
+      return 'manage';
+    }
+    const empScope = await queryGet(
+      `SELECT employee_id FROM site_employees
+       WHERE employee_id = ?
+         AND (LOWER(email) = LOWER(?) OR LOWER(user_email) = LOWER(?) OR LOWER(reporting_manager) = LOWER(?))`,
+      [id, session.email, session.email, session.email]
     );
-    return ownEmp ? 'project' : null;
+    return empScope ? 'project' : null;
   }
   if (!vendor && (financeDoc || ['vendor', 'vendor_onboarding'].includes(type)) &&
       (procurement || (financeDoc && roles.some(r => ['finance', 'accountant'].includes(r))))) return 'manage';

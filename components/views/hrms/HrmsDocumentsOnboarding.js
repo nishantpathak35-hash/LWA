@@ -25,6 +25,17 @@ export const DOC_CATEGORIES = [
   { value: 'other', label: 'Other Employment Document' }
 ];
 
+export async function previewProtectedFile(fileUrl) {
+  const token = typeof window !== 'undefined' ? localStorage.getItem('lx_auth_token') : '';
+  const url = fileUrl.includes('?') ? `${fileUrl}&disposition=inline` : `${fileUrl}?disposition=inline`;
+  const res = await fetch(url, { headers: token ? { 'x-lwa-token': token } : {} });
+  if (!res.ok) throw new Error(`Unable to open supporting document (${res.status})`);
+  const blob = await res.blob();
+  const mimeType = res.headers.get('content-type') || blob.type || 'application/octet-stream';
+  const blobUrl = URL.createObjectURL(blob);
+  return { blobUrl, mimeType };
+}
+
 export async function downloadProtectedFile(fileUrl, fallbackName = 'document') {
   const token = typeof window !== 'undefined' ? localStorage.getItem('lx_auth_token') : '';
   const url = fileUrl.includes('?') ? `${fileUrl}&disposition=attachment` : `${fileUrl}?disposition=attachment`;

@@ -6,9 +6,9 @@ import {
   Button, Input, Select, Badge, Dialog, Textarea,
   Table, TableHeader, TableBody, TableRow, TableHead, TableCell
 } from '../../ui/core';
-import { Receipt, CreditCard, Plus, Download, CheckCircle2, XCircle, RefreshCw } from 'lucide-react';
+import { Receipt, CreditCard, Plus, Download, CheckCircle2, XCircle, RefreshCw, Eye } from 'lucide-react';
 import { cn } from '../../../app/lib/utils';
-import { downloadProtectedFile } from './HrmsDocumentsOnboarding';
+import { downloadProtectedFile, previewProtectedFile } from './HrmsDocumentsOnboarding';
 
 const EXPENSE_CATEGORIES = ['Site Travel & Fuel', 'Lodging & Boarding', 'Client / Site Meals', 'Petty Site Material', 'Courier & Admin', 'Other'];
 
@@ -19,6 +19,23 @@ export function HrmsExpensesLoansSection({ employees = [], callRpc, isHR, canAcc
   const [claims, setClaims] = useState([]);
   const [loans, setLoans] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [receiptPreview, setReceiptPreview] = useState(null);
+
+  const handleOpenReceipt = async (claim) => {
+    if (!claim?.receipt_url) return;
+    try {
+      const { blobUrl, mimeType } = await previewProtectedFile(claim.receipt_url);
+      setReceiptPreview({
+        title: `Supporting Document — ${claim.employee_name || claim.employee_id} (${claim.expense_date})`,
+        blobUrl,
+        mimeType,
+        fileName: claim.receipt_name || `Receipt_${claim.id}.pdf`,
+        fileUrl: claim.receipt_url
+      });
+    } catch (err) {
+      alert(err?.message || 'Unable to load supporting document');
+    }
+  };
 
   const [expModalOpen, setExpModalOpen] = useState(false);
   const [expForm, setExpForm] = useState({
@@ -215,11 +232,16 @@ export function HrmsExpensesLoansSection({ employees = [], callRpc, isHR, canAcc
                           c.status === 'rejected' ? 'text-rose-500 border-rose-500/30' : 'text-amber-500 border-amber-500/30'
                         )}>{c.status}</Badge>
                       </TableCell>
-                      <TableCell className="text-right space-x-1">
+                      <TableCell className="text-right space-x-1 whitespace-nowrap">
                         {c.receipt_url && (
-                          <Button variant="ghost" size="sm" onClick={() => downloadProtectedFile(c.receipt_url, c.receipt_name || `Receipt_${c.id}.pdf`)} className="h-7 px-2 text-xs text-blue-500" title="View Receipt">
-                            <Download className="w-3.5 h-3.5" />
-                          </Button>
+                          <>
+                            <Button variant="outline" size="sm" onClick={() => handleOpenReceipt(c)} className="h-7 px-2 text-[11px] text-blue-600 dark:text-blue-400 border-blue-500/30 gap-1" title="Preview Supporting Document">
+                              <Eye className="w-3.5 h-3.5" /> View Doc
+                            </Button>
+                            <Button variant="ghost" size="sm" onClick={() => downloadProtectedFile(c.receipt_url, c.receipt_name || `Receipt_${c.id}.pdf`).catch(e => alert(e.message))} className="h-7 px-2 text-xs text-blue-500" title="Download Receipt">
+                              <Download className="w-3.5 h-3.5" />
+                            </Button>
+                          </>
                         )}
                         {!selfEmployeeId && allowApproveExp && c.status === 'pending' && (
                           <>
@@ -370,6 +392,51 @@ export function HrmsExpensesLoansSection({ employees = [], callRpc, isHR, canAcc
                 <Button type="submit" size="sm">Submit Request</Button>
               </div>
             </form>
+          </div>
+        </Dialog>
+      )}
+
+      {receiptPreview && (
+        <Dialog
+          open={!!receiptPreview}
+          onClose={() => {
+            if (receiptPreview?.blobUrl) URL.revokeObjectURL(receiptPreview.blobUrl);
+            setReceiptPreview(null);
+          }}
+          title={receiptPreview.title}
+          maxWidth="max-w-2xl"
+        >
+          <div className="space-y-3">
+            <div className="rounded-xl border border-border bg-muted/30 overflow-hidden min-h-[320px] max-h-[70vh] flex items-center justify-center">
+              {String(receiptPreview.mimeType || '').startsWith('image/') ? (
+                <img src={receiptPreview.blobUrl} alt={receiptPreview.fileName} className="max-h-[68vh] w-auto object-contain" />
+              ) : (
+                <iframe src={receiptPreview.blobUrl} title={receiptPreview.fileName} className="w-full h-[65vh] border-0" />
+              )}
+            </div>
+            <div className="flex items-center justify-between pt-2 border-t border-border">
+              <span className="text-xs text-muted-foreground truncate">{receiptPreview.fileName}</span>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => downloadProtectedFile(receiptPreview.fileUrl, receiptPreview.fileName).catch(e => alert(e.message))}
+                  className="text-xs gap-1"
+                >
+                  <Download className="w-3.5 h-3.5" /> Download
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    if (receiptPreview?.blobUrl) URL.revokeObjectURL(receiptPreview.blobUrl);
+                    setReceiptPreview(null);
+                  }}
+                  className="text-xs"
+                >
+                  Close
+                </Button>
+              </div>
+            </div>
           </div>
         </Dialog>
       )}
