@@ -2,7 +2,7 @@ import { RPC_CONTRACT } from './rpc-contract.js';
 
 const ADMIN_METHODS = new Set([
   'mergeProjects', 'inviteUserAdmin', 'sendInvite', 'listUsersAdmin', 'deleteUserAdmin',
-  'setUserActiveAdmin', 'setUserRolesAdmin', 'updateUserDetailsAdmin', 'resetUserPasswordAdmin',
+  'setUserActiveAdmin', 'setUserRolesAdmin', 'setUserPermissionsAdmin', 'updateUserDetailsAdmin', 'resetUserPasswordAdmin',
   'addCustomRole', 'setFeaturePermissions', 'setCompanySettings', 'setPOPrefix',
   'setDefaultPOGeneralTerms', 'setDefaultCCRecipients', 'setControlPolicies', 'updateProjectFinancials',
   'createApprovalWorkflow', 'updateApprovalWorkflow', 'deleteApprovalWorkflow',
