@@ -135,28 +135,6 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
   // -------------------------------------------------------------
   const [dashboardData, setDashboardData] = useState(null);
   const [employees, setEmployees] = useState([]);
-
-  const departmentsList = useMemo(() => {
-    const set = new Set(baseDepartments);
-    customDepartments.forEach(d => { if (d?.trim()) set.add(d.trim()); });
-    employees.forEach(e => { if (e?.department?.trim()) set.add(e.department.trim()); });
-    if (employeeFormData?.department?.trim()) set.add(employeeFormData.department.trim());
-    return Array.from(set);
-  }, [baseDepartments, customDepartments, employees, employeeFormData?.department]);
-
-  const handleAddCustomDepartment = () => {
-    const clean = customDeptInput.trim();
-    if (!clean) return;
-    setCustomDepartments(prev => {
-      const next = prev.includes(clean) ? prev : [...prev, clean];
-      try { localStorage.setItem('hrms_custom_departments', JSON.stringify(next)); } catch {}
-      return next;
-    });
-    setEmployeeFormData(prev => ({ ...prev, department: clean }));
-    setCustomDeptInput('');
-    setAddingCustomDept(false);
-    showToast(`Department "${clean}" added.`);
-  };
   const [attendanceRecords, setAttendanceRecords] = useState([]);
   const [leaveRequests, setLeaveRequests] = useState([]);
   const [leaveTypes, setLeaveTypes] = useState([]);
@@ -217,6 +195,28 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
     login_roles: ['employee'],
     login_password: 'ChangeMe123!'
   });
+
+  const departmentsList = useMemo(() => {
+    const set = new Set(baseDepartments);
+    customDepartments.forEach(d => { if (d?.trim()) set.add(d.trim()); });
+    employees.forEach(e => { if (e?.department?.trim()) set.add(e.department.trim()); });
+    if (employeeFormData?.department?.trim()) set.add(employeeFormData.department.trim());
+    return Array.from(set);
+  }, [baseDepartments, customDepartments, employees, employeeFormData?.department]);
+
+  const handleAddCustomDepartment = () => {
+    const clean = customDeptInput.trim();
+    if (!clean) return;
+    setCustomDepartments(prev => {
+      const next = prev.includes(clean) ? prev : [...prev, clean];
+      try { localStorage.setItem('hrms_custom_departments', JSON.stringify(next)); } catch {}
+      return next;
+    });
+    setEmployeeFormData(prev => ({ ...prev, department: clean }));
+    setCustomDeptInput('');
+    setAddingCustomDept(false);
+    showToast(`Department "${clean}" added.`);
+  };
 
   const [leaveTypeModalOpen, setLeaveTypeModalOpen] = useState(false);
   const [allLeaveTypes, setAllLeaveTypes] = useState([]);
