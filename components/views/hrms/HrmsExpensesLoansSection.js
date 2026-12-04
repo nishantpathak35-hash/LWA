@@ -201,12 +201,13 @@ export function HrmsExpensesLoansSection({ employees = [], callRpc, isHR, canAcc
                   <TableHead className="text-xs">Description / Site</TableHead>
                   <TableHead className="text-xs text-right">Amount</TableHead>
                   <TableHead className="text-xs">Status</TableHead>
+                  <TableHead className="text-xs">Supporting Doc</TableHead>
                   <TableHead className="text-xs text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {claims.length === 0 ? (
-                  <TableRow><TableCell colSpan={selfEmployeeId ? 5 : 6} className="text-center py-8 text-xs text-muted-foreground">No expense claims found.</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={selfEmployeeId ? 6 : 7} className="text-center py-8 text-xs text-muted-foreground">No expense claims found.</TableCell></TableRow>
                 ) : (
                   claims.map(c => (
                     <TableRow key={c.id}>
@@ -232,17 +233,21 @@ export function HrmsExpensesLoansSection({ employees = [], callRpc, isHR, canAcc
                           c.status === 'rejected' ? 'text-rose-500 border-rose-500/30' : 'text-amber-500 border-amber-500/30'
                         )}>{c.status}</Badge>
                       </TableCell>
-                      <TableCell className="text-right space-x-1 whitespace-nowrap">
-                        {c.receipt_url && (
-                          <>
+                      <TableCell className="whitespace-nowrap">
+                        {c.receipt_url ? (
+                          <div className="flex items-center gap-1">
                             <Button variant="outline" size="sm" onClick={() => handleOpenReceipt(c)} className="h-7 px-2 text-[11px] text-blue-600 dark:text-blue-400 border-blue-500/30 gap-1" title="Preview Supporting Document">
                               <Eye className="w-3.5 h-3.5" /> View Doc
                             </Button>
-                            <Button variant="ghost" size="sm" onClick={() => downloadProtectedFile(c.receipt_url, c.receipt_name || `Receipt_${c.id}.pdf`).catch(e => alert(e.message))} className="h-7 px-2 text-xs text-blue-500" title="Download Receipt">
+                            <Button variant="ghost" size="sm" onClick={() => downloadProtectedFile(c.receipt_url, c.receipt_name || `Receipt_${c.id}.pdf`).catch(e => alert(e.message))} className="h-7 px-1.5 text-xs text-blue-500" title="Download Receipt">
                               <Download className="w-3.5 h-3.5" />
                             </Button>
-                          </>
+                          </div>
+                        ) : (
+                          <span className="text-[11px] text-muted-foreground">No file</span>
                         )}
+                      </TableCell>
+                      <TableCell className="text-right space-x-1 whitespace-nowrap">
                         {!selfEmployeeId && allowApproveExp && c.status === 'pending' && (
                           <>
                             <Button size="sm" onClick={() => handleReviewExpense(c.id, 'approve')} className="h-7 px-2 text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white">Approve</Button>
