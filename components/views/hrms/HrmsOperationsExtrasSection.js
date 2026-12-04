@@ -540,20 +540,20 @@ export function HrmsOrgChartSection({ callRpc }) {
         {/* Tree Connectors & Children */}
         {kids.length > 0 && !isCollapsed && (
           <div className="flex flex-col items-center">
-            <div className="w-px h-5 bg-border" />
-            <div className="relative flex items-start justify-center gap-5">
+            <div className="w-[2px] h-5 bg-slate-300 dark:bg-slate-600" />
+            <div className="relative flex items-start justify-center">
               {kids.map((kid, idx) => (
-                <div key={kid.employee_id} className="relative flex flex-col items-center">
-                  {/* Horizontal connector bar */}
+                <div key={kid.employee_id} className="relative flex flex-col items-center px-2.5">
+                  {/* Seamless Horizontal Connector Bar */}
                   {kids.length > 1 && (
                     <div
                       className={cn(
-                        'absolute top-0 h-px bg-border',
+                        'absolute top-0 h-[2px] bg-slate-300 dark:bg-slate-600',
                         idx === 0 ? 'left-1/2 right-0' : idx === kids.length - 1 ? 'left-0 right-1/2' : 'left-0 right-0'
                       )}
                     />
                   )}
-                  <div className="w-px h-5 bg-border" />
+                  <div className="w-[2px] h-5 bg-slate-300 dark:bg-slate-600" />
                   {renderTreeNode(kid, depth + 1, nextVisited)}
                 </div>
               ))}
@@ -649,10 +649,43 @@ export function HrmsOrgChartSection({ callRpc }) {
       ) : visibleRoots.length === 0 ? (
         <p className="text-xs text-muted-foreground py-8 text-center">No organization records yet.</p>
       ) : (
-        <div className="rounded-xl border border-border bg-muted/20 p-6 overflow-x-auto">
-          <div className="inline-flex min-w-full justify-center items-start gap-8">
-            {visibleRoots.map(r => renderTreeNode(r, 0))}
-          </div>
+        <div className="space-y-5">
+          {visibleRoots.filter(r => getKids(r).length > 0).map(r => (
+            <div key={r.employee_id} className="rounded-xl border border-border bg-muted/20 p-6 overflow-x-auto">
+              <div className="w-max mx-auto">
+                {renderTreeNode(r, 0)}
+              </div>
+            </div>
+          ))}
+          {visibleRoots.filter(r => getKids(r).length === 0).length > 0 && (
+            <div className="space-y-2.5">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                Independent / Unassigned Reporting Staff ({visibleRoots.filter(r => getKids(r).length === 0).length})
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {visibleRoots.filter(r => getKids(r).length === 0).map(n => {
+                  const deptStyle = getDeptStyle(n.department || 'Operations');
+                  const borderColor = deptStyle.split(' ')[0];
+                  const badgeTint = deptStyle.split(' ').slice(1).join(' ');
+                  return (
+                    <div key={n.employee_id} className={cn('p-3.5 rounded-xl bg-card border border-border border-t-[3px] shadow-xs flex items-start gap-3', borderColor)}>
+                      <div className={cn('w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold shrink-0', badgeTint)}>
+                        {getInitials(n.name)}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-1">
+                          <div className="text-xs font-bold text-foreground truncate">{n.name}</div>
+                          <span className="font-mono text-[10px] text-muted-foreground">{n.employee_id}</span>
+                        </div>
+                        <div className="text-[11px] text-muted-foreground truncate">{n.designation || 'Staff'} · {n.department}</div>
+                        <div className="text-[10px] text-muted-foreground mt-0.5">{n.primary_project || 'HQ / General'}</div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>
