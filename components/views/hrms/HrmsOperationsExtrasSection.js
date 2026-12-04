@@ -6,7 +6,7 @@ import {
   Button, Input, Select, Badge, Dialog, Textarea,
   Table, TableHeader, TableBody, TableRow, TableHead, TableCell
 } from '../../ui/core';
-import { Laptop, LifeBuoy, FileText, Network, Plus, Download, RefreshCw, Play, Shield } from 'lucide-react';
+import { Laptop, LifeBuoy, FileText, Network, Plus, Download, RefreshCw, Play, Shield, ChevronDown, ChevronRight, Users, Building2, LayoutGrid, List } from 'lucide-react';
 import { cn } from '../../../app/lib/utils';
 import { generateHrLetterPdf } from '../../../app/lib/hrmsPdfGenerators';
 
@@ -367,16 +367,48 @@ export function HrmsLettersSection({ employees = [], callRpc, isHR, showToast, c
   );
 }
 
+const DEPT_COLORS = [
+  'border-t-amber-500 bg-amber-500/10 text-amber-600 dark:text-amber-400',
+  'border-t-blue-500 bg-blue-500/10 text-blue-600 dark:text-blue-400',
+  'border-t-emerald-500 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
+  'border-t-violet-500 bg-violet-500/10 text-violet-600 dark:text-violet-400',
+  'border-t-rose-500 bg-rose-500/10 text-rose-600 dark:text-rose-400',
+  'border-t-cyan-500 bg-cyan-500/10 text-cyan-600 dark:text-cyan-400',
+];
+
+function getDeptStyle(dept = '') {
+  let hash = 0;
+  for (let i = 0; i < dept.length; i++) hash = (hash * 31 + dept.charCodeAt(i)) >>> 0;
+  return DEPT_COLORS[hash % DEPT_COLORS.length];
+}
+
+function getInitials(name = '') {
+  const parts = String(name).trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
 export function HrmsOrgChartSection({ callRpc }) {
   const [nodes, setNodes] = useState([]);
   const [search, setSearch] = useState('');
+  const [deptFilter, setDeptFilter] = useState('all');
+  const [viewMode, setViewMode] = useState('tree'); // 'tree' | 'list'
+  const [collapsedIds, setCollapsedIds] = useState(() => new Set());
 
   useEffect(() => {
     callRpc('getOrgChartData', {}).then(res => { if (Array.isArray(res)) setNodes(res); }).catch(() => {});
   }, [callRpc]);
 
-  const { roots, childrenByManagerEmail } = useMemo(() => {
+  const { roots, childrenByManagerEmail, managerNameByEmail, departments, managerCount } = useMemo(() => {
     const emailSet = new Set(nodes.flatMap(n => [n.email?.toLowerCase(), n.user_email?.toLowerCase()].filter(Boolean)));
+    const nameMap = new Map();
+    const deptSet = new Set();
+    nodes.forEach(n => {
+      if (n.email) nameMap.set(n.email.trim().toLowerCase(), n.name);
+      if (n.user_email) nameMap.set(n.user_email.trim().toLowerCase(), n.name);
+      if (n.department) deptSet.add(n.department);
+    });
     const map = new Map();
     const rts = [];
     nodes.forEach(n => {
@@ -389,76 +421,240 @@ export function HrmsOrgChartSection({ callRpc }) {
         map.get(mgr).push(n);
       }
     });
-    return { roots: rts, childrenByManagerEmail: map };
+    const getKidCount = (n) => {
+      const k1 = (n.email || '').trim().toLowerCase();
+      const k2 = (n.user_email || '').trim().toLowerCase();
+      return (k1 ? (map.get(k1)?.length || 0) : 0) + (k2 && k2 !== k1 ? (map.get(k2)?.length || 0) : 0);
+    };
+    rts.sort((a, b) => getKidCount(b) - getKidCount(a) || String(a.name).localeCompare(String(b.name)));
+    return {
+      roots: rts,
+      childrenByManagerEmail: map,
+      managerNameByEmail: nameMap,
+      departments: Array.from(deptSet).sort(),
+      managerCount: map.size
+    };
   }, [nodes]);
+
+  const getKids = useCallback((node) => {
+    const key1 = (node.email || '').trim().toLowerCase();
+    const key2 = (node.user_email || '').trim().toLowerCase();
+    const list = [
+      ...(key1 ? (childrenByManagerEmail.get(key1) || []) : []),
+      ...(key2 && key2 !== key1 ? (childrenByManagerEmail.get(key2) || []) : [])
+    ];
+    return deptFilter === 'all' ? list : list.filter(k => k.department === deptFilter);
+  }, [childrenByManagerEmail, deptFilter]);
+
+  const toggleCollapse = (empId) => {
+    setCollapsedIds(prev => {
+      const next = new Set(prev);
+      if (next.has(empId)) next.delete(empId);
+      else next.add(empId);
+      return next;
+    });
+  };
 
   const filteredNodes = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return [];
-    return nodes.filter(n =>
-      n.name?.toLowerCase().includes(q) ||
-      n.employee_id?.toLowerCase().includes(q) ||
-      n.department?.toLowerCase().includes(q) ||
-      n.designation?.toLowerCase().includes(q)
-    );
-  }, [nodes, search]);
+    return nodes.filter(n => {
+      if (deptFilter !== 'all' && n.department !== deptFilter) return false;
+      if (!q) return viewMode === 'list';
+      return (
+        n.name?.toLowerCase().includes(q) ||
+        n.employee_id?.toLowerCase().includes(q) ||
+        n.department?.toLowerCase().includes(q) ||
+        n.designation?.toLowerCase().includes(q)
+      );
+    });
+  }, [nodes, search, deptFilter, viewMode]);
 
-  const renderNode = (node, depth = 0, visited = new Set()) => {
-    if (visited.has(node.employee_id) || depth > 5) return null;
+  const visibleRoots = useMemo(() => {
+    if (deptFilter === 'all') return roots;
+    const hasMatchingDescendant = (n, seen = new Set()) => {
+      if (seen.has(n.employee_id)) return false;
+      seen.add(n.employee_id);
+      if (n.department === deptFilter) return true;
+      const k1 = (n.email || '').trim().toLowerCase();
+      const k2 = (n.user_email || '').trim().toLowerCase();
+      const allKids = [...(k1 ? (childrenByManagerEmail.get(k1) || []) : []), ...(k2 && k2 !== k1 ? (childrenByManagerEmail.get(k2) || []) : [])];
+      return allKids.some(k => hasMatchingDescendant(k, seen));
+    };
+    return roots.filter(r => hasMatchingDescendant(r));
+  }, [roots, deptFilter, childrenByManagerEmail]);
+
+  const renderTreeNode = (node, depth = 0, visited = new Set()) => {
+    if (visited.has(node.employee_id) || depth > 6) return null;
     const nextVisited = new Set(visited);
     nextVisited.add(node.employee_id);
-    const key1 = (node.email || '').trim().toLowerCase();
-    const key2 = (node.user_email || '').trim().toLowerCase();
-    const kids = [...(key1 ? (childrenByManagerEmail.get(key1) || []) : []), ...(key2 && key2 !== key1 ? (childrenByManagerEmail.get(key2) || []) : [])];
+    const kids = getKids(node);
+    const isCollapsed = collapsedIds.has(node.employee_id);
+    const deptStyle = getDeptStyle(node.department || 'Operations');
+    const borderColor = deptStyle.split(' ')[0];
+    const badgeTint = deptStyle.split(' ').slice(1).join(' ');
 
     return (
-      <div key={node.employee_id} className={cn('space-y-2', depth > 0 && 'pl-6 border-l border-border/70 ml-3')}>
-        <div className="p-3 rounded-xl bg-card border border-border flex flex-wrap items-center justify-between gap-2 shadow-xs">
-          <div>
-            <div className="text-xs font-bold text-foreground">{node.name} <span className="font-mono text-[10px] text-muted-foreground">({node.employee_id})</span></div>
-            <div className="text-[11px] text-muted-foreground">{node.designation} · {node.department} · {node.primary_project || 'HQ'}</div>
+      <div key={node.employee_id} className="flex flex-col items-center">
+        {/* Employee Node Card */}
+        <div className={cn(
+          'relative w-56 rounded-xl bg-card border border-border border-t-[3px] shadow-sm hover:shadow-md transition-all p-3 text-left',
+          borderColor
+        )}>
+          <div className="flex items-start gap-2.5">
+            <div className={cn('w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ring-1 ring-border/60', badgeTint)}>
+              {getInitials(node.name)}
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="text-xs font-bold text-foreground truncate" title={node.name}>{node.name}</div>
+              <div className="text-[11px] text-muted-foreground truncate" title={node.designation}>{node.designation || 'Staff'}</div>
+              <div className="mt-1 flex items-center gap-1 flex-wrap">
+                <span className="font-mono text-[9px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground">{node.employee_id}</span>
+                {node.department && (
+                  <span className={cn('text-[9px] font-medium px-1.5 py-0.5 rounded truncate max-w-[110px]', badgeTint)} title={node.department}>
+                    {node.department}
+                  </span>
+                )}
+              </div>
+            </div>
           </div>
-          <div className="flex items-center gap-1.5">
-            {kids.length > 0 && <Badge variant="outline" className="text-[10px] text-primary border-primary/30">{kids.length} Direct Report{kids.length > 1 ? 's' : ''}</Badge>}
-            <Badge variant="outline" className="text-[10px] capitalize">{node.status}</Badge>
+
+          <div className="mt-2.5 pt-2 border-t border-border/60 flex items-center justify-between gap-1 text-[10px]">
+            <span className="text-muted-foreground truncate">{node.primary_project || 'HQ / General'}</span>
+            {kids.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => toggleCollapse(node.employee_id)}
+                className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-semibold hover:bg-primary/20 transition-colors shrink-0"
+              >
+                {isCollapsed ? <ChevronRight className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                {kids.length}
+              </button>
+            ) : (
+              <span className={cn('text-[9px] uppercase font-semibold px-1.5 py-0.5 rounded', node.status === 'active' ? 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10' : 'text-amber-600 bg-amber-500/10')}>
+                {node.status}
+              </span>
+            )}
           </div>
         </div>
-        {kids.map(k => renderNode(k, depth + 1, nextVisited))}
+
+        {/* Tree Connectors & Children */}
+        {kids.length > 0 && !isCollapsed && (
+          <div className="flex flex-col items-center">
+            <div className="w-px h-5 bg-border" />
+            <div className="relative flex items-start justify-center gap-5">
+              {kids.map((kid, idx) => (
+                <div key={kid.employee_id} className="relative flex flex-col items-center">
+                  {/* Horizontal connector bar */}
+                  {kids.length > 1 && (
+                    <div
+                      className={cn(
+                        'absolute top-0 h-px bg-border',
+                        idx === 0 ? 'left-1/2 right-0' : idx === kids.length - 1 ? 'left-0 right-1/2' : 'left-0 right-0'
+                      )}
+                    />
+                  )}
+                  <div className="w-px h-5 bg-border" />
+                  {renderTreeNode(kid, depth + 1, nextVisited)}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     );
   };
 
   return (
     <div className="space-y-4">
+      {/* Header & Controls */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-sm font-bold flex items-center gap-2"><Network className="w-4 h-4 text-primary" /> Organization Reporting Hierarchy</h3>
-          <p className="text-xs text-muted-foreground">Visual hierarchy generated live from employee reporting managers ({nodes.length} active staff)</p>
+          <h3 className="text-sm font-bold flex items-center gap-2">
+            <Network className="w-4 h-4 text-primary" /> Organization Reporting Hierarchy
+          </h3>
+          <p className="text-xs text-muted-foreground">Interactive reporting tree built from employee manager assignments</p>
         </div>
-        <Input placeholder="Filter employee or department..." value={search} onChange={e => setSearch(e.target.value)} className="h-8 text-xs w-60" />
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-lg border border-border bg-muted/40 p-0.5">
+            <button
+              type="button"
+              onClick={() => setViewMode('tree')}
+              className={cn('inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-colors', viewMode === 'tree' ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground')}
+            >
+              <LayoutGrid className="w-3.5 h-3.5" /> Tree
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('list')}
+              className={cn('inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-colors', viewMode === 'list' ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground')}
+            >
+              <List className="w-3.5 h-3.5" /> Directory
+            </button>
+          </div>
+          <Select value={deptFilter} onChange={e => setDeptFilter(e.target.value)} className="h-8 text-xs w-44">
+            <option value="all">All Departments</option>
+            {departments.map(d => <option key={d} value={d}>{d}</option>)}
+          </Select>
+          <Input placeholder="Search name, ID, role..." value={search} onChange={e => setSearch(e.target.value)} className="h-8 text-xs w-52" />
+        </div>
       </div>
-      <div className="space-y-3">
-        {search.trim() ? (
-          filteredNodes.length === 0 ? (
-            <p className="text-xs text-muted-foreground">No matching employees found.</p>
+
+      {/* Summary Strip */}
+      <div className="grid grid-cols-3 gap-3">
+        <div className="p-2.5 rounded-xl bg-card border border-border flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center"><Users className="w-4 h-4" /></div>
+          <div><div className="text-[10px] text-muted-foreground uppercase font-semibold">Active Staff</div><div className="text-sm font-bold">{nodes.length}</div></div>
+        </div>
+        <div className="p-2.5 rounded-xl bg-card border border-border flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-500 flex items-center justify-center"><Network className="w-4 h-4" /></div>
+          <div><div className="text-[10px] text-muted-foreground uppercase font-semibold">Reporting Leads</div><div className="text-sm font-bold">{managerCount}</div></div>
+        </div>
+        <div className="p-2.5 rounded-xl bg-card border border-border flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-500 flex items-center justify-center"><Building2 className="w-4 h-4" /></div>
+          <div><div className="text-[10px] text-muted-foreground uppercase font-semibold">Departments</div><div className="text-sm font-bold">{departments.length}</div></div>
+        </div>
+      </div>
+
+      {/* Chart / Directory Body */}
+      {search.trim() || viewMode === 'list' ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {filteredNodes.length === 0 ? (
+            <p className="text-xs text-muted-foreground col-span-full py-6 text-center">No matching employees found.</p>
           ) : (
-            filteredNodes.map(n => (
-              <div key={n.employee_id} className="p-3 rounded-xl bg-card border border-border flex flex-wrap items-center justify-between gap-2 shadow-xs">
-                <div>
-                  <div className="text-xs font-bold text-foreground">{n.name} <span className="font-mono text-[10px] text-muted-foreground">({n.employee_id})</span></div>
-                  <div className="text-[11px] text-muted-foreground">{n.designation} · {n.department} · {n.primary_project || 'HQ'}</div>
-                  {n.reporting_manager && <div className="text-[10px] text-primary mt-0.5">Reports to: {n.reporting_manager}</div>}
+            filteredNodes.map(n => {
+              const deptStyle = getDeptStyle(n.department || 'Operations');
+              const borderColor = deptStyle.split(' ')[0];
+              const badgeTint = deptStyle.split(' ').slice(1).join(' ');
+              const mgrKey = (n.reporting_manager || '').trim().toLowerCase();
+              const mgrLabel = mgrKey ? (managerNameByEmail.get(mgrKey) || n.reporting_manager) : null;
+              return (
+                <div key={n.employee_id} className={cn('p-3.5 rounded-xl bg-card border border-border border-t-[3px] shadow-xs flex items-start gap-3', borderColor)}>
+                  <div className={cn('w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold shrink-0', badgeTint)}>
+                    {getInitials(n.name)}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-1">
+                      <div className="text-xs font-bold text-foreground truncate">{n.name}</div>
+                      <span className="font-mono text-[10px] text-muted-foreground">{n.employee_id}</span>
+                    </div>
+                    <div className="text-[11px] text-muted-foreground truncate">{n.designation || 'Staff'} · {n.department}</div>
+                    <div className="text-[10px] text-muted-foreground mt-0.5">{n.primary_project || 'HQ / General'}</div>
+                    {mgrLabel && <div className="text-[10px] text-primary mt-1 font-medium truncate">Reports to: {mgrLabel}</div>}
+                  </div>
                 </div>
-                <Badge variant="outline" className="text-[10px] capitalize">{n.status}</Badge>
-              </div>
-            ))
-          )
-        ) : roots.length === 0 ? (
-          <p className="text-xs text-muted-foreground">No organization records yet.</p>
-        ) : (
-          roots.map(r => renderNode(r, 0))
-        )}
-      </div>
+              );
+            })
+          )}
+        </div>
+      ) : visibleRoots.length === 0 ? (
+        <p className="text-xs text-muted-foreground py-8 text-center">No organization records yet.</p>
+      ) : (
+        <div className="rounded-xl border border-border bg-muted/20 p-6 overflow-x-auto">
+          <div className="inline-flex min-w-full justify-center items-start gap-8">
+            {visibleRoots.map(r => renderTreeNode(r, 0))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -99,8 +99,8 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
     return Array.from(set).sort();
   }, [rawProjects]);
 
-  // Standard Departments
-  const departmentsList = [
+  // Standard + Custom Departments
+  const baseDepartments = useMemo(() => [
     'Operations',
     'Site Operations',
     'Project Management',
@@ -111,7 +111,19 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
     'MEP Engineering',
     'Billing & Estimation',
     'Human Resources & Admin'
-  ];
+  ], []);
+
+  const [customDepartments, setCustomDepartments] = useState(() => {
+    if (typeof window === 'undefined') return [];
+    try {
+      const saved = JSON.parse(localStorage.getItem('hrms_custom_departments') || '[]');
+      return Array.isArray(saved) ? saved : [];
+    } catch {
+      return [];
+    }
+  });
+  const [addingCustomDept, setAddingCustomDept] = useState(false);
+  const [customDeptInput, setCustomDeptInput] = useState('');
 
   const showToast = (msg, type = 'success') => {
     setToastMessage({ msg, type });
@@ -123,6 +135,28 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
   // -------------------------------------------------------------
   const [dashboardData, setDashboardData] = useState(null);
   const [employees, setEmployees] = useState([]);
+
+  const departmentsList = useMemo(() => {
+    const set = new Set(baseDepartments);
+    customDepartments.forEach(d => { if (d?.trim()) set.add(d.trim()); });
+    employees.forEach(e => { if (e?.department?.trim()) set.add(e.department.trim()); });
+    if (employeeFormData?.department?.trim()) set.add(employeeFormData.department.trim());
+    return Array.from(set);
+  }, [baseDepartments, customDepartments, employees, employeeFormData?.department]);
+
+  const handleAddCustomDepartment = () => {
+    const clean = customDeptInput.trim();
+    if (!clean) return;
+    setCustomDepartments(prev => {
+      const next = prev.includes(clean) ? prev : [...prev, clean];
+      try { localStorage.setItem('hrms_custom_departments', JSON.stringify(next)); } catch {}
+      return next;
+    });
+    setEmployeeFormData(prev => ({ ...prev, department: clean }));
+    setCustomDeptInput('');
+    setAddingCustomDept(false);
+    showToast(`Department "${clean}" added.`);
+  };
   const [attendanceRecords, setAttendanceRecords] = useState([]);
   const [leaveRequests, setLeaveRequests] = useState([]);
   const [leaveTypes, setLeaveTypes] = useState([]);
@@ -3188,14 +3222,39 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                 </div>
 
                 <div>
-                  <label className="font-medium text-foreground">Department *</label>
-                  <Select
-                    value={employeeFormData.department}
-                    onChange={(e) => setEmployeeFormData({ ...employeeFormData, department: e.target.value })}
-                    className="mt-1 h-8 text-xs"
-                  >
-                    {departmentsList.map(d => <option key={d} value={d}>{d}</option>)}
-                  </Select>
+                  <div className="flex items-center justify-between">
+                    <label className="font-medium text-foreground">Department *</label>
+                    <button
+                      type="button"
+                      onClick={() => setAddingCustomDept(v => !v)}
+                      className="text-[11px] font-semibold text-primary hover:underline"
+                    >
+                      {addingCustomDept ? 'Cancel' : '+ Add Custom'}
+                    </button>
+                  </div>
+                  {addingCustomDept ? (
+                    <div className="mt-1 flex items-center gap-1.5">
+                      <Input
+                        value={customDeptInput}
+                        onChange={(e) => setCustomDeptInput(e.target.value)}
+                        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddCustomDepartment(); } }}
+                        placeholder="e.g. Interior Fit-Out"
+                        className="h-8 text-xs flex-1"
+                        autoFocus
+                      />
+                      <Button type="button" size="sm" onClick={handleAddCustomDepartment} className="h-8 px-2.5 text-xs">
+                        Add
+                      </Button>
+                    </div>
+                  ) : (
+                    <Select
+                      value={employeeFormData.department}
+                      onChange={(e) => setEmployeeFormData({ ...employeeFormData, department: e.target.value })}
+                      className="mt-1 h-8 text-xs"
+                    >
+                      {departmentsList.map(d => <option key={d} value={d}>{d}</option>)}
+                    </Select>
+                  )}
                 </div>
 
                 <div>

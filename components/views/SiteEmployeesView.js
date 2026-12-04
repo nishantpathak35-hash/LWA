@@ -41,12 +41,28 @@ export default function SiteEmployeesView() {
   const [employees, setEmployees] = useState([]);
   const [geofences, setGeofences] = useState([]);
   const [regularisations, setRegularisations] = useState([]);
+  const [customDepartments, setCustomDepartments] = useState(() => {
+    if (typeof window === 'undefined') return [];
+    try {
+      const saved = JSON.parse(localStorage.getItem('hrms_custom_departments') || '[]');
+      return Array.isArray(saved) ? saved : [];
+    } catch {
+      return [];
+    }
+  });
+  const [addingCustomDept, setAddingCustomDept] = useState(false);
+  const [customDeptInput, setCustomDeptInput] = useState('');
+  const [selectedDept, setSelectedDept] = useState('Operations');
 
   // Modals
   const [selfieModalData, setSelfieModalData] = useState(null);
   const [mapModalData, setMapModalData] = useState(null);
   const [employeeModalOpen, setEmployeeModalOpen] = useState(false);
   const [editingEmployee, setEditingEmployee] = useState(null);
+  useEffect(() => {
+    setSelectedDept(editingEmployee?.department || 'Operations');
+    setAddingCustomDept(false);
+  }, [editingEmployee, employeeModalOpen]);
   const [transferModalOpen, setTransferModalOpen] = useState(false);
   const [transferData, setTransferData] = useState(null);
   const [geofenceModalOpen, setGeofenceModalOpen] = useState(false);
@@ -1239,23 +1255,79 @@ export default function SiteEmployeesView() {
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="text-[11px] font-bold text-muted-foreground uppercase block mb-1">Department</label>
-                <Select
-                  name="department"
-                  defaultValue={editingEmployee?.department || 'Operations'}
-                  className="text-xs"
-                >
-                  <option value="Operations">Operations</option>
-                  <option value="Site Operations">Site Operations</option>
-                  <option value="Project Management">Project Management</option>
-                  <option value="Procurement">Procurement</option>
-                  <option value="Finance & Accounts">Finance & Accounts</option>
-                  <option value="Architecture & Design">Architecture & Design</option>
-                  <option value="Quality & Safety">Quality & Safety</option>
-                  <option value="MEP Engineering">MEP Engineering</option>
-                  <option value="Billing & Estimation">Billing & Estimation</option>
-                  <option value="Human Resources & Admin">Human Resources & Admin</option>
-                </Select>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-[11px] font-bold text-muted-foreground uppercase">Department</label>
+                  <button
+                    type="button"
+                    onClick={() => setAddingCustomDept(v => !v)}
+                    className="text-[11px] font-semibold text-primary hover:underline"
+                  >
+                    {addingCustomDept ? 'Cancel' : '+ Add Custom'}
+                  </button>
+                </div>
+                {addingCustomDept ? (
+                  <div className="flex items-center gap-1.5">
+                    <Input
+                      value={customDeptInput}
+                      onChange={(e) => setCustomDeptInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          const clean = customDeptInput.trim();
+                          if (!clean) return;
+                          setCustomDepartments(prev => {
+                            const next = prev.includes(clean) ? prev : [...prev, clean];
+                            try { localStorage.setItem('hrms_custom_departments', JSON.stringify(next)); } catch {}
+                            return next;
+                          });
+                          setSelectedDept(clean);
+                          setCustomDeptInput('');
+                          setAddingCustomDept(false);
+                        }
+                      }}
+                      placeholder="e.g. Interior Fit-Out"
+                      className="h-8 text-xs flex-1"
+                      autoFocus
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => {
+                        const clean = customDeptInput.trim();
+                        if (!clean) return;
+                        setCustomDepartments(prev => {
+                          const next = prev.includes(clean) ? prev : [...prev, clean];
+                          try { localStorage.setItem('hrms_custom_departments', JSON.stringify(next)); } catch {}
+                          return next;
+                        });
+                        setSelectedDept(clean);
+                        setCustomDeptInput('');
+                        setAddingCustomDept(false);
+                      }}
+                      className="h-8 px-2.5 text-xs"
+                    >
+                      Add
+                    </Button>
+                  </div>
+                ) : (
+                  <Select
+                    name="department"
+                    value={selectedDept || editingEmployee?.department || 'Operations'}
+                    onChange={(e) => setSelectedDept(e.target.value)}
+                    className="text-xs"
+                  >
+                    {Array.from(new Set([
+                      'Operations', 'Site Operations', 'Project Management', 'Procurement',
+                      'Finance & Accounts', 'Architecture & Design', 'Quality & Safety',
+                      'MEP Engineering', 'Billing & Estimation', 'Human Resources & Admin',
+                      ...customDepartments,
+                      ...employees.map(e => e.department).filter(Boolean),
+                      ...(editingEmployee?.department ? [editingEmployee.department] : [])
+                    ])).map(d => (
+                      <option key={d} value={d}>{d}</option>
+                    ))}
+                  </Select>
+                )}
               </div>
 
               <div>
