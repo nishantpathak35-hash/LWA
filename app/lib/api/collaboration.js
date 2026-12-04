@@ -292,7 +292,7 @@ export async function getUserTasks(user) {
     taskQuery += ` OR LOWER(assigned_to) IN (${rolePlaceholders})`;
     taskParams.push(...roles);
   }
-  taskQuery += `) ORDER BY CASE WHEN status = 'pending' THEN 0 ELSE 1 END, id DESC LIMIT 50`;
+  taskQuery += `) AND COALESCE(LOWER(status), 'pending') != 'completed' ORDER BY id DESC LIMIT 50`;
 
   let assignedTasks = [];
   try {
@@ -318,16 +318,26 @@ export async function getUserTasks(user) {
   // A. Payment Requests workflow actions
   try {
     const pendingPRs = await queryAll(`
-      SELECT pr_id, po_no, vendor_name, project, amount_requested, approved_amount, stage,
+      SELECT pr_id, po_no, vendor_name, project, amount_requested, approved_amount, stage, remittance,
              proc_approval, finance_approval, director_approval, query_status, query_text,
              query_asked_by, query_asked_at, created_by, created_at, 0 AS is_overbudget_approval
       FROM payment_requests
-      WHERE LOWER(stage) NOT LIKE '%reject%' AND LOWER(stage) NOT LIKE '%cancel%'
+      WHERE LOWER(COALESCE(stage, '')) NOT LIKE '%reject%'
+        AND LOWER(COALESCE(stage, '')) NOT LIKE '%cancel%'
+        AND LOWER(COALESCE(stage, '')) NOT IN ('remitted', 'paid', 'settled')
+        AND LOWER(COALESCE(remittance, '')) NOT IN ('remitted', 'paid', 'settled')
       ORDER BY pr_id DESC LIMIT 100
     `);
 
     for (const pr of pendingPRs) {
-      const stage = String(pr.stage || '').toLowerCase();
+      const stage = String(pr.stage || '').trim().toLowerCase();
+      const remittance = String(pr.remittance || '').trim().toLowerCase();
+      if (
+        ['remitted', 'paid', 'settled', 'rejected', 'cancelled', 'canceled'].includes(stage) ||
+        ['remitted', 'paid', 'settled', 'rejected', 'cancelled', 'canceled'].includes(remittance)
+      ) {
+        continue;
+      }
       const isHold = String(pr.query_status || '').toLowerCase() === 'hold';
       const isCreator = uEmail && String(pr.created_by || '').toLowerCase().trim() === uEmail;
       const grossAmt = Number(pr.amount_requested || pr.approved_amount || 0);
@@ -418,8 +428,8 @@ export async function getUserTasks(user) {
           });
         }
       }
-      // Remittance Disbursal
-      else if (stage.includes('remit') || stage === 'approved') {
+      // Remittance Disbursal (only Ready to Remit / Approved, never already Remitted)
+      else if (stage === 'ready to remit' || stage === 'ready_to_remit' || stage === 'approved') {
         if (isFinance || isAdmin || isDirector) {
           workflowActions.push({
             id: `remit-pr-${pr.pr_id}`,

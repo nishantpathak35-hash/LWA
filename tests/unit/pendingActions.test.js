@@ -125,4 +125,21 @@ describe('Pending Actions & Task Allocation', () => {
       ['completed', 10]
     );
   });
+
+  it('excludes already remitted/paid/settled payment requests from Ready to Remit tasks', async () => {
+    const mockUser = { email: 'director@luxeworx.com', roles: ['director'] };
+    vi.mocked(db.queryRun).mockResolvedValue({ lastInsertRowid: 1 });
+    vi.mocked(db.queryAll)
+      .mockResolvedValueOnce([]) // assignedTasks
+      .mockResolvedValueOnce([]) // allocatedByMe
+      .mockResolvedValueOnce([
+        { pr_id: 279, vendor_name: 'Done Vendor', amount_requested: 1000, stage: 'Remitted', remittance: 'Remitted' },
+        { pr_id: 280, vendor_name: 'Settled Vendor', amount_requested: 1000, stage: 'Ready to Remit', remittance: 'Paid' },
+        { pr_id: 281, vendor_name: 'Pending Remit', amount_requested: 5000, stage: 'Ready to Remit', remittance: null }
+      ]);
+
+    const result = await getUserTasks(mockUser);
+    expect(result).toHaveLength(1);
+    expect(result[0].record_id).toBe('281');
+  });
 });
