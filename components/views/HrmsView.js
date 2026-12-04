@@ -163,7 +163,11 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
   const [holidayYear, setHolidayYear] = useState(new Date().getFullYear());
   const [holidayCategoryFilter, setHolidayCategoryFilter] = useState('all');
   const [holidayViewMode, setHolidayViewMode] = useState('table'); // 'table' | 'calendar'
-  const [attendanceDate, setAttendanceDate] = useState(new Date().toISOString().split('T')[0]);
+  const [attendanceStartDate, setAttendanceStartDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [attendanceEndDate, setAttendanceEndDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [attendanceEmployeeFilter, setAttendanceEmployeeFilter] = useState('all');
+  const [hrSelfieModal, setHrSelfieModal] = useState(null);
+  const [hrMapModal, setHrMapModal] = useState(null);
   const [payrollMonth, setPayrollMonth] = useState(new Date().getMonth() + 1);
   const [payrollYear, setPayrollYear] = useState(new Date().getFullYear());
   const [payrollCutoffType, setPayrollCutoffType] = useState('calendar');
@@ -346,14 +350,16 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
   const loadAttendance = useCallback(async () => {
     try {
       const res = await callRpc('getDailyAttendanceRegister', {
-        date: attendanceDate,
-        project: projectFilter !== 'all' ? projectFilter : ''
+        startDate: attendanceStartDate,
+        endDate: attendanceEndDate,
+        project: projectFilter !== 'all' ? projectFilter : '',
+        employeeId: attendanceEmployeeFilter !== 'all' ? attendanceEmployeeFilter : ''
       });
       if (Array.isArray(res)) setAttendanceRecords(res);
     } catch (err) {
       console.error('Failed to load daily attendance:', err);
     }
-  }, [callRpc, attendanceDate, projectFilter]);
+  }, [callRpc, attendanceStartDate, attendanceEndDate, projectFilter, attendanceEmployeeFilter]);
 
   const loadLeaveData = useCallback(async () => {
     try {
@@ -1467,14 +1473,30 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
               <div className="flex flex-wrap items-center gap-2 flex-1">
                 <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
                   <Calendar className="w-4 h-4 text-primary" />
-                  Date:
+                  From:
                 </span>
                 <Input
                   type="date"
-                  value={attendanceDate}
-                  onChange={(e) => setAttendanceDate(e.target.value)}
-                  className="h-9 text-xs w-40"
+                  value={attendanceStartDate}
+                  max={attendanceEndDate}
+                  onChange={(e) => setAttendanceStartDate(e.target.value)}
+                  className="h-9 text-xs w-36"
                 />
+                <span className="text-xs font-semibold text-foreground">To:</span>
+                <Input
+                  type="date"
+                  value={attendanceEndDate}
+                  min={attendanceStartDate}
+                  onChange={(e) => setAttendanceEndDate(e.target.value)}
+                  className="h-9 text-xs w-36"
+                />
+
+                <Select value={attendanceEmployeeFilter} onChange={(e) => setAttendanceEmployeeFilter(e.target.value)} className="h-9 text-xs w-48">
+                  <option value="all">All Employees</option>
+                  {employees.map(emp => (
+                    <option key={emp.employee_id} value={emp.employee_id}>{emp.name} ({emp.employee_id})</option>
+                  ))}
+                </Select>
 
                 <Select value={projectFilter} onChange={(e) => setProjectFilter(e.target.value)} className="h-9 text-xs w-44">
                   <option value="all">All Projects</option>
@@ -1497,7 +1519,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                     { label: 'Status', key: 'status' },
                     { label: 'Location', key: 'punch_in_address' }
                   ];
-                  exportToCSV(`PTS_Attendance_${attendanceDate}.csv`, cols, attendanceRecords);
+                  exportToCSV(`PTS_Attendance_${attendanceStartDate}_to_${attendanceEndDate}.csv`, cols, attendanceRecords);
                 }}
                 className="gap-1.5 text-xs h-9"
               >
@@ -1508,29 +1530,32 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
 
             {/* Attendance Register Table */}
             <Card className="bg-card border-border shadow-xs">
-              <CardContent className="p-0">
+              <CardContent className="p-0 overflow-x-auto">
                 <Table>
                   <TableHeader>
                     <TableRow>
+                      <TableHead className="text-xs">Date</TableHead>
                       <TableHead className="text-xs">Employee</TableHead>
                       <TableHead className="text-xs">Project</TableHead>
                       <TableHead className="text-xs">Punch In</TableHead>
                       <TableHead className="text-xs">Punch Out</TableHead>
                       <TableHead className="text-xs">Duration</TableHead>
-                      <TableHead className="text-xs">Location & Geofence</TableHead>
+                      <TableHead className="text-xs">Location &amp; Geofence</TableHead>
+                      <TableHead className="text-xs">Selfie &amp; GPS</TableHead>
                       <TableHead className="text-xs">Status</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {attendanceRecords.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={7} className="text-center py-10 text-xs text-muted-foreground">
-                          No attendance records found for {attendanceDate}.
+                        <TableCell colSpan={9} className="text-center py-10 text-xs text-muted-foreground">
+                          No attendance records found for {attendanceStartDate} to {attendanceEndDate}.
                         </TableCell>
                       </TableRow>
                     ) : (
                       attendanceRecords.map(rec => (
                         <TableRow key={rec.id}>
+                          <TableCell className="text-xs font-mono whitespace-nowrap">{rec.date}</TableCell>
                           <TableCell>
                             <div className="text-xs font-bold text-foreground">{rec.employee_name}</div>
                             <div className="text-[11px] text-muted-foreground font-mono">{rec.employee_id}</div>
@@ -1562,6 +1587,65 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                             <span className="text-[10px] text-emerald-500 font-medium">
                               {rec.punch_in_geo_status || 'Verified'}
                             </span>
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap">
+                            <div className="flex items-center gap-1.5">
+                              {rec.punch_in_selfie && (
+                                <button
+                                  type="button"
+                                  onClick={() => setHrSelfieModal({ title: `Punch In Selfie: ${rec.employee_name} (${rec.date})`, src: rec.punch_in_selfie })}
+                                  className="px-1.5 py-1 rounded bg-muted hover:bg-muted/80 text-foreground cursor-pointer flex items-center gap-1 text-[11px]"
+                                  title="View Punch In Selfie"
+                                >
+                                  <Camera className="w-3.5 h-3.5 text-emerald-500" />
+                                  <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">In</span>
+                                </button>
+                              )}
+                              {rec.punch_out_selfie && (
+                                <button
+                                  type="button"
+                                  onClick={() => setHrSelfieModal({ title: `Punch Out Selfie: ${rec.employee_name} (${rec.date})`, src: rec.punch_out_selfie })}
+                                  className="px-1.5 py-1 rounded bg-muted hover:bg-muted/80 text-foreground cursor-pointer flex items-center gap-1 text-[11px]"
+                                  title="View Punch Out Selfie"
+                                >
+                                  <Camera className="w-3.5 h-3.5 text-indigo-500" />
+                                  <span className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400">Out</span>
+                                </button>
+                              )}
+                              {rec.punch_in_latitude != null && (
+                                <button
+                                  type="button"
+                                  onClick={() => setHrMapModal({
+                                    lat: rec.punch_in_latitude,
+                                    lng: rec.punch_in_longitude,
+                                    address: rec.punch_in_address || rec.project,
+                                    title: `Punch In Location: ${rec.employee_name} (${rec.date})`
+                                  })}
+                                  className="px-1.5 py-1 rounded bg-muted hover:bg-muted/80 text-foreground cursor-pointer flex items-center gap-1 text-[11px]"
+                                  title="View Punch In Location Map"
+                                >
+                                  <MapPin className="w-3.5 h-3.5 text-emerald-500" />
+                                  <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">In Map</span>
+                                </button>
+                              )}
+                              {rec.punch_out_latitude != null && (
+                                <button
+                                  type="button"
+                                  onClick={() => setHrMapModal({
+                                    lat: rec.punch_out_latitude,
+                                    lng: rec.punch_out_longitude,
+                                    address: rec.punch_out_address || rec.project,
+                                    title: `Punch Out Location: ${rec.employee_name} (${rec.date})`
+                                  })}
+                                  className="px-1.5 py-1 rounded bg-muted hover:bg-muted/80 text-foreground cursor-pointer flex items-center gap-1 text-[11px]"
+                                  title="View Punch Out Location Map"
+                                >
+                                  <MapPin className="w-3.5 h-3.5 text-indigo-500" />
+                                  <span className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400">Out Map</span>
+                                </button>
+                              )}
+                              {!rec.punch_in_selfie && rec.punch_in_latitude == null && '—'}
+                            </div>
                           </TableCell>
                           <TableCell>
                             <Badge variant="outline" className={cn(
@@ -4216,6 +4300,73 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
           </div>
         </Dialog>
       )}
+
+      {/* Selfie & GPS Verification Modals */}
+      <Dialog
+        open={!!hrSelfieModal}
+        onClose={() => setHrSelfieModal(null)}
+        title={hrSelfieModal?.title || 'Attendance Selfie'}
+        maxWidth="max-w-md"
+      >
+        <div className="space-y-4">
+          <div className="aspect-4/3 rounded-2xl overflow-hidden bg-black flex items-center justify-center border border-border">
+            {hrSelfieModal?.src && (
+              <img src={hrSelfieModal.src} alt="Attendance Selfie" className="w-full h-full object-contain" />
+            )}
+          </div>
+          <div className="flex justify-end">
+            <Button variant="outline" size="sm" onClick={() => setHrSelfieModal(null)}>Close</Button>
+          </div>
+        </div>
+      </Dialog>
+
+      <Dialog
+        open={!!hrMapModal}
+        onClose={() => setHrMapModal(null)}
+        title={hrMapModal?.title || 'GPS Verification Map'}
+        maxWidth="max-w-xl"
+      >
+        <div className="space-y-4">
+          {hrMapModal && (() => {
+            const numLat = Number(hrMapModal.lat) || 0;
+            const numLng = Number(hrMapModal.lng) || 0;
+            const minLng = (numLng - 0.005).toFixed(6);
+            const minLat = (numLat - 0.005).toFixed(6);
+            const maxLng = (numLng + 0.005).toFixed(6);
+            const maxLat = (numLat + 0.005).toFixed(6);
+            return (
+              <>
+                <div className="h-72 rounded-2xl overflow-hidden border border-border bg-muted">
+                  <iframe
+                    title="Location Map"
+                    width="100%"
+                    height="100%"
+                    frameBorder="0"
+                    src={`https://www.openstreetmap.org/export/embed.html?bbox=${minLng},${minLat},${maxLng},${maxLat}&layer=mapnik&marker=${numLat.toFixed(6)},${numLng.toFixed(6)}`}
+                  />
+                </div>
+                <div className="p-3 bg-muted/40 rounded-xl border border-border text-xs space-y-1">
+                  <div className="font-semibold text-foreground">{hrMapModal.address}</div>
+                  <div className="text-muted-foreground font-mono text-[11px]">
+                    Coordinates: {numLat.toFixed(6)}, {numLng.toFixed(6)}
+                  </div>
+                </div>
+                <div className="flex items-center justify-between pt-2">
+                  <a
+                    href={`https://www.google.com/maps/search/?api=1&query=${numLat},${numLng}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-xs text-primary hover:underline flex items-center gap-1"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" /> Open in Google Maps
+                  </a>
+                  <Button variant="outline" size="sm" onClick={() => setHrMapModal(null)}>Close</Button>
+                </div>
+              </>
+            );
+          })()}
+        </div>
+      </Dialog>
 
     </div>
   );

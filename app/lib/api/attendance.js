@@ -1201,18 +1201,21 @@ export async function getMyAttendanceHistory(filters = {}, session) {
   const employee = await queryGet(`SELECT employee_id FROM site_employees WHERE user_email = ? OR email = ?`, [session.email, session.email]);
   if (!employee) return [];
 
-  const { limit = 60, month, year } = unwrap(filters);
+  const { limit = 60, month, year, startDate, endDate } = unwrap(filters);
   let sql = `SELECT * FROM site_attendance_records WHERE employee_id = ?`;
   const args = [employee.employee_id];
 
-  if (month && year) {
+  if (startDate && endDate) {
+    sql += ` AND date BETWEEN ? AND ?`;
+    args.push(startDate, endDate);
+  } else if (month && year) {
     const formattedMonth = String(month).padStart(2, '0');
     sql += ` AND date LIKE ?`;
     args.push(`${year}-${formattedMonth}%`);
   }
 
   sql += ` ORDER BY date DESC LIMIT ?`;
-  args.push(Number(limit));
+  args.push(startDate && endDate ? Math.max(Number(limit), 366) : Number(limit));
 
   return queryAll(sql, args);
 }

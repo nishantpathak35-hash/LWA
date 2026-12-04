@@ -155,7 +155,8 @@ describe('HRMS Enterprise Keka-Parity Suite Tests', () => {
         year: 2026,
         apply_auto_tds: true,
         include_expenses: true,
-        include_loans: true
+        include_loans: true,
+        allow_unlocked: true
       }, hrSession);
 
       expect(res.generated).toHaveLength(1);

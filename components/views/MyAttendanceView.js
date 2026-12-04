@@ -157,6 +157,11 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
   // View Past Punches Modals
   const [viewSelfieModal, setViewSelfieModal] = useState(null);
   const [viewMapModal, setViewMapModal] = useState(null);
+  const [historyStartDate, setHistoryStartDate] = useState(() => {
+    const d = new Date(Date.now() - 29 * 86400000);
+    return getISTDateString(d);
+  });
+  const [historyEndDate, setHistoryEndDate] = useState(() => getISTDateString(new Date()));
 
   // Available project list
   const projectList = useMemo(() => {
@@ -193,7 +198,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
       const pApprovals = callRpc('getPendingApprovalsSummary').catch(() => null);
 
       // Start secondary calls immediately in parallel without blocking Wave 1 numbers
-      const pHistory = callRpc('getMyAttendanceHistory', { limit: 30 }).catch(() => []);
+      const pHistory = callRpc('getMyAttendanceHistory', { startDate: historyStartDate, endDate: historyEndDate }).catch(() => []);
       const pRegs = callRpc('listAttendanceRegularisations', {}).catch(() => []);
       const pTypes = callRpc('getLeaveTypes').catch(() => []);
       const pHolidays = callRpc('getHrmsHolidays', { year: holidayYearFilter }).catch(() => []);
@@ -658,7 +663,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
     setRegModalOpen(true);
   };
 
-  // ── Past 30 Days Full Attendance Register (All Calendar Dates with Punch / Absent / Holiday / Off) ──
+  // ── Date Range Attendance Register (All Calendar Dates with Punch / Absent / Holiday / Off) ──
   const full30DayRegister = useMemo(() => {
     const recordsMap = new Map();
     (historyRecords || []).forEach(r => {
@@ -679,10 +684,14 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
     const now = new Date();
     const rows = [];
     const todayStr = getISTDateString(now);
+    const startMs = historyStartDate ? Date.parse(`${historyStartDate}T00:00:00Z`) : (now.getTime() - 29 * 86400000);
+    const endMs = historyEndDate ? Date.parse(`${historyEndDate}T00:00:00Z`) : Date.parse(`${todayStr}T00:00:00Z`);
+    const totalDays = Math.min(366, Math.max(1, Math.round((endMs - startMs) / 86400000) + 1));
 
-    for (let i = 0; i < 30; i++) {
-      const d = new Date(now.getTime() - i * 24 * 60 * 60 * 1000);
-      const dateStr = getISTDateString(d);
+    for (let i = 0; i < totalDays; i++) {
+      const d = new Date(endMs - i * 86400000);
+      const dateStr = d.toISOString().split('T')[0];
+      if (dateStr > todayStr) continue;
       let dayName = 'day';
       try {
         dayName = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kolkata', weekday: 'long' }).format(d).toLowerCase();
@@ -780,7 +789,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
     }
 
     return rows;
-  }, [historyRecords, todayRecord, companyHolidays, myLeaveRequests, employeeProfile, activeProject]);
+  }, [historyRecords, todayRecord, companyHolidays, myLeaveRequests, employeeProfile, activeProject, historyStartDate, historyEndDate]);
 
   const registerKpis = useMemo(() => {
     let present = 0;
@@ -929,7 +938,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
               : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
           }`}
         >
-          <History className="w-3.5 h-3.5" /> My Attendance History (30 Days)
+          <History className="w-3.5 h-3.5" /> My Attendance
         </button>
         <button
           onClick={() => setActiveTab('regularisations')}
@@ -1807,14 +1816,48 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
           </div>
 
           <Card className="bg-card border-border shadow-xs">
-            <CardHeader className="border-b border-border py-3.5 px-6 flex items-center justify-between">
+            <CardHeader className="border-b border-border py-3.5 px-6 flex flex-wrap items-center justify-between gap-3">
               <CardTitle className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center gap-2">
                 <History className="w-4 h-4 text-amber-500" />
-                Past 30 Days Attendance Register
+                Attendance Register
               </CardTitle>
-              <Button variant="outline" size="sm" onClick={() => setRegModalOpen(true)} className="text-xs">
-                <Clock className="w-3.5 h-3.5 mr-1 text-amber-500" /> Request Correction
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-1.5 text-xs">
+                  <span className="text-muted-foreground font-medium">From</span>
+                  <Input
+                    type="date"
+                    value={historyStartDate}
+                    max={historyEndDate}
+                    onChange={async (e) => {
+                      const v = e.target.value;
+                      setHistoryStartDate(v);
+                      if (v && historyEndDate) {
+                        const rows = await callRpc('getMyAttendanceHistory', { startDate: v, endDate: historyEndDate }).catch(() => []);
+                        if (Array.isArray(rows)) setHistoryRecords(rows);
+                      }
+                    }}
+                    className="h-8 text-xs w-36"
+                  />
+                  <span className="text-muted-foreground font-medium">To</span>
+                  <Input
+                    type="date"
+                    value={historyEndDate}
+                    min={historyStartDate}
+                    onChange={async (e) => {
+                      const v = e.target.value;
+                      setHistoryEndDate(v);
+                      if (historyStartDate && v) {
+                        const rows = await callRpc('getMyAttendanceHistory', { startDate: historyStartDate, endDate: v }).catch(() => []);
+                        if (Array.isArray(rows)) setHistoryRecords(rows);
+                      }
+                    }}
+                    className="h-8 text-xs w-36"
+                  />
+                </div>
+                <Button variant="outline" size="sm" onClick={() => setRegModalOpen(true)} className="h-8 text-xs">
+                  <Clock className="w-3.5 h-3.5 mr-1 text-amber-500" /> Request Correction
+                </Button>
+              </div>
             </CardHeader>
             <CardContent className="p-0">
               <div className="overflow-x-auto">

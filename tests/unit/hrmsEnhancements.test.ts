@@ -21,6 +21,7 @@ import {
   reviewCompOffRequest,
   executeHrmsReminders,
   saveSalaryStructure,
+  savePayrollAdjustment,
   generateMonthlyPayslips,
   listPayslips,
   updatePayslip,
@@ -443,11 +444,21 @@ describe('HRMS Audit Fixes & Feature Enhancements Unit Tests', () => {
         .mockResolvedValueOnce(null) // payroll lock
         .mockResolvedValueOnce(null); // existing payslip
 
-      const genRes = await generateMonthlyPayslips({ month: 11, year: 2026 }, adminSession);
+      const genRes = await generateMonthlyPayslips({ month: 11, year: 2026, allow_unlocked: true }, adminSession);
       expect(genRes.success).toBe(true);
       expect(genRes.generated).toHaveLength(1);
       // 10 present + 5 Sundays in Nov 2026 = 15 / 30 = 0.5 => Gross 25000, Ded = 900 + 200 = 1100 => Net 23900
       expect(genRes.generated[0].net_salary).toBe(23900);
+
+      // Without allow_unlocked and with unlocked payroll, generateMonthlyPayslips must reject
+      vi.mocked(db.queryAll)
+        .mockResolvedValueOnce([]) // settings
+        .mockResolvedValueOnce([]) // holidays
+        .mockResolvedValueOnce([]) // employees
+        .mockResolvedValueOnce([]) // attendance
+        .mockResolvedValueOnce([]); // approved leaves
+      vi.mocked(db.queryGet).mockResolvedValueOnce(null); // unlocked payroll
+      await expect(generateMonthlyPayslips({ month: 11, year: 2026 }, adminSession)).rejects.toThrow(/not locked yet/i);
     });
 
     it('restricts employee payslip visibility strictly to own published payslips and publishes batch', async () => {
@@ -690,6 +701,32 @@ describe('HRMS Audit Fixes & Feature Enhancements Unit Tests', () => {
       expect(res.net_salary).toBe(42538);
       expect(res.ctc_monthly).toBe(50000);
       expect(res.ctc_annual).toBe(600000);
+    });
+
+    it('records monthly payroll additions & recoveries and applies them to payslips', async () => {
+      const addRes = await savePayrollAdjustment({
+        employee_id: 'EMP-001',
+        month: 11,
+        year: 2026,
+        adjustment_type: 'addition',
+        category: 'Site Allowance',
+        amount: 2500,
+        remarks: 'Remote site allowance'
+      }, adminSession);
+      expect(addRes.success).toBe(true);
+      expect(db.queryRun).toHaveBeenCalledWith(
+        expect.stringContaining('INSERT INTO hrms_payroll_adjustments'),
+        ['EMP-001', 11, 2026, 'addition', 'Site Allowance', 2500, 'Remote site allowance', 'hr@luxeworx.com']
+      );
+
+      await expect(savePayrollAdjustment({
+        employee_id: 'EMP-001',
+        month: 11,
+        year: 2026,
+        adjustment_type: 'recovery',
+        category: 'Damage Recovery',
+        amount: 0
+      }, adminSession)).rejects.toThrow(/greater than 0/i);
     });
   });
 });

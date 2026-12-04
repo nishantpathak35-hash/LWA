@@ -8,7 +8,7 @@ import {
 } from '../../ui/core';
 import {
   Calendar, CheckCircle2, XCircle, Plus, RefreshCw, IndianRupee,
-  Download, History, Send, FileText, Edit3
+  Download, History, Send, FileText, Edit3, Trash2
 } from 'lucide-react';
 import { cn } from '../../../app/lib/utils';
 import { exportToCSV } from '../../../app/lib/exportUtils';
@@ -301,22 +301,39 @@ export function HrmsSalaryPayslipsSection({ callRpc, isHR, showToast, companyDet
   const [draftBonus, setDraftBonus] = useState(0);
   const [draftOtherDed, setDraftOtherDed] = useState(0);
   const [draftRemarks, setDraftRemarks] = useState('');
+  const [payrollLocked, setPayrollLocked] = useState(false);
+  const [payrollLockInfo, setPayrollLockInfo] = useState(null);
+  const [lockingPayroll, setLockingPayroll] = useState(false);
+  const [adjustments, setAdjustments] = useState([]);
+  const [adjModalOpen, setAdjModalOpen] = useState(false);
+  const [adjForm, setAdjForm] = useState({
+    employee_id: '',
+    adjustment_type: 'addition',
+    category: 'Performance Bonus',
+    amount: '',
+    remarks: ''
+  });
 
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [sList, pList] = await Promise.all([
+      const [sList, pList, payrollStatus, adjList] = await Promise.all([
         callRpc('listSalaryStructures', {}),
-        callRpc('listPayslips', { month, year })
+        callRpc('listPayslips', { month, year }),
+        callRpc('getMonthlyPayrollAttendance', { month, year, cutoff_type: cutoffType }).catch(() => null),
+        callRpc('listPayrollAdjustments', { month, year }).catch(() => [])
       ]);
       if (Array.isArray(sList)) setStructures(sList);
       if (Array.isArray(pList)) setPayslips(pList);
+      setPayrollLocked(Boolean(payrollStatus?.isLocked));
+      setPayrollLockInfo(payrollStatus?.lockInfo || null);
+      if (Array.isArray(adjList)) setAdjustments(adjList);
     } catch (err) {
       console.error('Failed to load salary/payslips:', err);
     } finally {
       setLoading(false);
     }
-  }, [callRpc, month, year]);
+  }, [callRpc, month, year, cutoffType]);
 
   useEffect(() => {
     loadAll();
@@ -427,7 +444,49 @@ export function HrmsSalaryPayslipsSection({ callRpc, isHR, showToast, companyDet
     }
   };
 
+  const handleSaveAdjustment = async (e) => {
+    e.preventDefault();
+    try {
+      await callRpc('savePayrollAdjustment', { ...adjForm, month, year, amount: Number(adjForm.amount || 0) });
+      showToast(`${adjForm.adjustment_type === 'addition' ? 'Addition' : 'Recovery'} recorded for ${month}/${year}.`);
+      setAdjModalOpen(false);
+      setAdjForm({ employee_id: '', adjustment_type: 'addition', category: 'Performance Bonus', amount: '', remarks: '' });
+      await loadAll();
+    } catch (err) {
+      alert(err.message || 'Failed to save adjustment');
+    }
+  };
+
+  const handleDeleteAdjustment = async (id) => {
+    if (!window.confirm('Remove this monthly adjustment?')) return;
+    try {
+      await callRpc('deletePayrollAdjustment', { id });
+      showToast('Adjustment removed.');
+      await loadAll();
+    } catch (err) {
+      alert(err.message || 'Failed to delete adjustment');
+    }
+  };
+
+  const handleLockPayrollHere = async () => {
+    if (!window.confirm(`Finalize and lock Payroll Attendance for ${new Date(year, month - 1).toLocaleString('en-US', { month: 'long' })} ${year}? Once locked, you can generate payslips.`)) return;
+    setLockingPayroll(true);
+    try {
+      await callRpc('lockMonthlyAttendance', { month, year, cutoff_type: cutoffType, action: 'lock', notes: 'Locked before payslip generation' });
+      showToast(`Payroll for ${month}/${year} locked.`);
+      await loadAll();
+    } catch (err) {
+      alert(err.message || 'Failed to lock payroll');
+    } finally {
+      setLockingPayroll(false);
+    }
+  };
+
   const handleGeneratePayslips = async () => {
+    if (!payrollLocked) {
+      alert(`Payroll for ${month}/${year} is not locked yet. Please lock the monthly payroll first.`);
+      return;
+    }
     try {
       const res = await callRpc('generateMonthlyPayslips', {
         month,
@@ -521,9 +580,20 @@ export function HrmsSalaryPayslipsSection({ callRpc, isHR, showToast, companyDet
           >
             Monthly Payslips ({payslips.length})
           </Button>
+          <Button
+            variant={subTab === 'adjustments' ? 'primary' : 'outline'}
+            size="sm"
+            onClick={() => setSubTab('adjustments')}
+            className="text-xs"
+          >
+            Adjustments ({adjustments.length})
+          </Button>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" variant="outline" onClick={() => setAdjModalOpen(true)} className="text-xs gap-1">
+            <Plus className="w-3.5 h-3.5" /> Add Adjustment
+          </Button>
           <Select value={month} onChange={e => setMonth(Number(e.target.value))} className="h-8 text-xs w-32">
             {Array.from({ length: 12 }, (_, i) => (
               <option key={i + 1} value={i + 1}>{new Date(2026, i).toLocaleString('en-US', { month: 'long' })}</option>
@@ -538,7 +608,13 @@ export function HrmsSalaryPayslipsSection({ callRpc, isHR, showToast, companyDet
             <option value="calendar">1st – Last Day</option>
             <option value="26th_to_25th">26th – 25th</option>
           </Select>
-          <Button size="sm" onClick={handleGeneratePayslips} className="text-xs gap-1.5">
+          <Button
+            size="sm"
+            onClick={handleGeneratePayslips}
+            disabled={!payrollLocked}
+            title={!payrollLocked ? 'Lock monthly payroll before generating payslips' : 'Generate draft payslips from locked payroll'}
+            className="text-xs gap-1.5"
+          >
             <RefreshCw className="w-3.5 h-3.5" /> Generate Payslips
           </Button>
           {payslips.length > 0 && (
@@ -557,6 +633,32 @@ export function HrmsSalaryPayslipsSection({ callRpc, isHR, showToast, companyDet
             </Button>
           )}
         </div>
+      </div>
+
+      {/* Payroll Lock Gate Banner */}
+      <div className={cn(
+        'p-3 rounded-xl border text-xs flex flex-wrap items-center justify-between gap-2',
+        payrollLocked
+          ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-700 dark:text-emerald-300'
+          : 'bg-amber-500/10 border-amber-500/30 text-amber-800 dark:text-amber-300'
+      )}>
+        <div className="flex items-center gap-2">
+          <span className="font-bold">
+            {payrollLocked
+              ? `Payroll Locked (${new Date(year, month - 1).toLocaleString('en-US', { month: 'long' })} ${year})`
+              : `Payroll Unlocked (${new Date(year, month - 1).toLocaleString('en-US', { month: 'long' })} ${year})`}
+          </span>
+          <span className="opacity-85">
+            {payrollLocked
+              ? `Finalized${payrollLockInfo?.locked_by ? ` by ${payrollLockInfo.locked_by}` : ''} — Ready to generate & publish payslips.`
+              : 'Finalize attendance & Lock Payroll before generating payslips.'}
+          </span>
+        </div>
+        {!payrollLocked && (
+          <Button size="sm" variant="outline" disabled={lockingPayroll} onClick={handleLockPayrollHere} className="h-7 text-[11px] border-amber-500/40 hover:bg-amber-500/20">
+            {lockingPayroll ? 'Locking...' : 'Lock Payroll Now'}
+          </Button>
+        )}
       </div>
 
       {subTab === 'structures' && (
@@ -712,6 +814,150 @@ export function HrmsSalaryPayslipsSection({ callRpc, isHR, showToast, companyDet
             </Table>
           </CardContent>
         </Card>
+      )}
+
+      {subTab === 'adjustments' && (() => {
+        const totalAdditions = adjustments.filter(a => a.adjustment_type === 'addition').reduce((s, a) => s + Number(a.amount || 0), 0);
+        const totalRecoveries = adjustments.filter(a => a.adjustment_type === 'recovery').reduce((s, a) => s + Number(a.amount || 0), 0);
+        return (
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <Card className="p-3 bg-emerald-500/5 border-emerald-500/20">
+                <div className="text-[10px] font-bold uppercase text-muted-foreground">Monthly Additions</div>
+                <div className="text-lg font-black text-emerald-600 dark:text-emerald-400">+₹{totalAdditions.toLocaleString('en-IN')}</div>
+              </Card>
+              <Card className="p-3 bg-rose-500/5 border-rose-500/20">
+                <div className="text-[10px] font-bold uppercase text-muted-foreground">Monthly Recoveries</div>
+                <div className="text-lg font-black text-rose-600 dark:text-rose-400">-₹{totalRecoveries.toLocaleString('en-IN')}</div>
+              </Card>
+              <Card className="p-3 bg-card border-border">
+                <div className="text-[10px] font-bold uppercase text-muted-foreground">Net Adjustment Impact</div>
+                <div className="text-lg font-black text-foreground">₹{(totalAdditions - totalRecoveries).toLocaleString('en-IN')}</div>
+              </Card>
+            </div>
+            <Card className="bg-card border-border shadow-xs">
+              <CardContent className="p-0 overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="text-xs">Employee</TableHead>
+                      <TableHead className="text-xs">Type</TableHead>
+                      <TableHead className="text-xs">Category</TableHead>
+                      <TableHead className="text-xs text-right">Amount</TableHead>
+                      <TableHead className="text-xs">Remarks</TableHead>
+                      <TableHead className="text-xs">Added By</TableHead>
+                      <TableHead className="text-xs text-right">Action</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {adjustments.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={7} className="text-center py-8 text-xs text-muted-foreground">
+                          No additions or recoveries recorded for {month}/{year}. Add adjustments before generating payslips.
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      adjustments.map(a => (
+                        <TableRow key={a.id}>
+                          <TableCell>
+                            <div className="text-xs font-bold">{a.employee_name}</div>
+                            <div className="text-[11px] text-muted-foreground font-mono">{a.employee_id} · {a.department}</div>
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant="outline" className={cn('text-[10px] uppercase font-bold', a.adjustment_type === 'addition' ? 'text-emerald-500 border-emerald-500/30' : 'text-rose-500 border-rose-500/30')}>
+                              {a.adjustment_type === 'addition' ? '+ Addition' : '- Recovery'}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-xs font-medium">{a.category}</TableCell>
+                          <TableCell className={cn('text-xs text-right font-mono font-bold', a.adjustment_type === 'addition' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400')}>
+                            {a.adjustment_type === 'addition' ? '+' : '-'}₹{Number(a.amount || 0).toLocaleString('en-IN')}
+                          </TableCell>
+                          <TableCell className="text-xs text-muted-foreground max-w-xs truncate">{a.remarks || '—'}</TableCell>
+                          <TableCell className="text-[11px] text-muted-foreground">{a.created_by || 'HR'}</TableCell>
+                          <TableCell className="text-right">
+                            <Button variant="ghost" size="sm" onClick={() => handleDeleteAdjustment(a.id)} className="h-7 px-2 text-rose-500">
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          </div>
+        );
+      })()}
+
+      {adjModalOpen && (
+        <Dialog open={adjModalOpen} onClose={() => setAdjModalOpen(false)}>
+          <div className="p-6 max-w-md w-full bg-card border border-border rounded-xl space-y-4">
+            <h2 className="text-base font-bold">Add Monthly Payroll Adjustment ({month}/{year})</h2>
+            <form onSubmit={handleSaveAdjustment} className="space-y-3 text-xs">
+              <div>
+                <label className="font-medium">Employee *</label>
+                <Select required value={adjForm.employee_id} onChange={e => setAdjForm({ ...adjForm, employee_id: e.target.value })} className="mt-1 h-8 text-xs">
+                  <option value="">-- Select Employee --</option>
+                  {structures.map(s => <option key={s.employee_id} value={s.employee_id}>{s.employee_name} ({s.employee_id})</option>)}
+                </Select>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="font-medium">Adjustment Type *</label>
+                  <Select
+                    value={adjForm.adjustment_type}
+                    onChange={e => setAdjForm({
+                      ...adjForm,
+                      adjustment_type: e.target.value,
+                      category: e.target.value === 'addition' ? 'Performance Bonus' : 'Damage / Loss Recovery'
+                    })}
+                    className="mt-1 h-8 text-xs"
+                  >
+                    <option value="addition">+ Addition (Earning)</option>
+                    <option value="recovery">- Recovery (Deduction)</option>
+                  </Select>
+                </div>
+                <div>
+                  <label className="font-medium">Category *</label>
+                  <Select value={adjForm.category} onChange={e => setAdjForm({ ...adjForm, category: e.target.value })} className="mt-1 h-8 text-xs">
+                    {adjForm.adjustment_type === 'addition' ? (
+                      <>
+                        <option>Performance Bonus</option>
+                        <option>Site Allowance</option>
+                        <option>Overtime Payout</option>
+                        <option>Salary Arrears</option>
+                        <option>Festival / Joining Bonus</option>
+                        <option>Other Addition</option>
+                      </>
+                    ) : (
+                      <>
+                        <option>Damage / Loss Recovery</option>
+                        <option>Advance / Imprest Recovery</option>
+                        <option>Notice Shortfall Recovery</option>
+                        <option>Penalty / Fine</option>
+                        <option>Excess Paid Recovery</option>
+                        <option>Other Recovery</option>
+                      </>
+                    )}
+                  </Select>
+                </div>
+              </div>
+              <div>
+                <label className="font-medium">Amount (₹) *</label>
+                <Input type="number" min="1" required value={adjForm.amount} onChange={e => setAdjForm({ ...adjForm, amount: e.target.value })} className="mt-1 h-8 text-xs font-mono" />
+              </div>
+              <div>
+                <label className="font-medium">Remarks / Reason</label>
+                <Textarea rows={2} value={adjForm.remarks} onChange={e => setAdjForm({ ...adjForm, remarks: e.target.value })} placeholder="Reason for addition or recovery..." className="mt-1 text-xs" />
+              </div>
+              <div className="flex justify-end gap-2 pt-2 border-t border-border">
+                <Button type="button" variant="outline" size="sm" onClick={() => setAdjModalOpen(false)}>Cancel</Button>
+                <Button type="submit" size="sm">Save Adjustment</Button>
+              </div>
+            </form>
+          </div>
+        </Dialog>
       )}
 
       {/* Modal: Configure / Revise Salary */}

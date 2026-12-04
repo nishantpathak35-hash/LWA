@@ -659,6 +659,20 @@ export async function initHrmsTables() {
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )`,
 
+    // 29. Monthly Payroll Adjustments (Additions & Recoveries)
+    `CREATE TABLE IF NOT EXISTS hrms_payroll_adjustments (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      employee_id TEXT NOT NULL,
+      month INTEGER NOT NULL,
+      year INTEGER NOT NULL,
+      adjustment_type TEXT NOT NULL,
+      category TEXT NOT NULL,
+      amount REAL NOT NULL,
+      remarks TEXT,
+      created_by TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`,
+
     // Performance Indices
     `CREATE INDEX IF NOT EXISTS idx_hrms_leave_bal ON hrms_leave_balances(employee_id, year)`,
     `CREATE INDEX IF NOT EXISTS idx_hrms_leave_req ON hrms_leave_requests(employee_id, status)`,
@@ -2954,7 +2968,10 @@ async function calculatePayroll(params, session, captureLegacy = false) {
 }
 
 export async function lockMonthlyAttendance(params, session) {
-  requireHRAuthorized(session);
+  const user = requireAuth(session);
+  if (!isHRAuthorized(user) && !hasUserPermission(user, 'payroll_manage')) {
+    throw new Error('AUTH: Payroll lock permission required');
+  }
   await initHrmsTables();
   const { month, year, action, notes, reason } = unwrap(params);
 
@@ -3858,6 +3875,60 @@ export function calculateIndianTaxBreakdown({
   };
 }
 
+export async function listPayrollAdjustments(params, session) {
+  requirePayrollAuthorized(session);
+  await initHrmsTables();
+  const f = unwrap(params);
+  let sql = `
+    SELECT a.*, e.name as employee_name, e.department, e.designation
+    FROM hrms_payroll_adjustments a
+    JOIN site_employees e ON e.employee_id = a.employee_id
+    WHERE 1=1
+  `;
+  const args = [];
+  if (f.month) { sql += ` AND a.month = ?`; args.push(Number(f.month)); }
+  if (f.year) { sql += ` AND a.year = ?`; args.push(Number(f.year)); }
+  if (f.employee_id) { sql += ` AND a.employee_id = ?`; args.push(f.employee_id); }
+  sql += ` ORDER BY a.created_at DESC, a.id DESC`;
+  return (await queryAll(sql, args)) || [];
+}
+
+export async function savePayrollAdjustment(params, session) {
+  const user = requireAuth(session);
+  if (!isPayrollAuthorized(user) && !hasUserPermission(user, 'payroll_manage')) {
+    throw new Error('AUTH: Payroll access required');
+  }
+  await initHrmsTables();
+  const d = unwrap(params);
+  if (!d.employee_id || !d.month || !d.year) throw new Error('employee_id, month, and year are required');
+  const adjType = String(d.adjustment_type || '').toLowerCase();
+  if (!['addition', 'recovery'].includes(adjType)) throw new Error('adjustment_type must be addition or recovery');
+  const amount = Math.round(Number(d.amount || 0) * 100) / 100;
+  if (!Number.isFinite(amount) || amount <= 0) throw new Error('Adjustment amount must be greater than 0');
+  const category = String(d.category || (adjType === 'addition' ? 'Bonus / Allowance' : 'Recovery')).trim();
+
+  const res = await queryRun(`
+    INSERT INTO hrms_payroll_adjustments (employee_id, month, year, adjustment_type, category, amount, remarks, created_by)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  `, [d.employee_id, Number(d.month), Number(d.year), adjType, category, amount, String(d.remarks || '').trim(), user.email]);
+
+  await recordAuditLog(user, 'SAVE_PAYROLL_ADJUSTMENT', `${adjType} ₹${amount} (${category}) for ${d.employee_id} (${d.month}/${d.year})`);
+  return { success: true, id: res?.lastInsertRowid };
+}
+
+export async function deletePayrollAdjustment(params, session) {
+  const user = requireAuth(session);
+  if (!isPayrollAuthorized(user) && !hasUserPermission(user, 'payroll_manage')) {
+    throw new Error('AUTH: Payroll access required');
+  }
+  await initHrmsTables();
+  const { id } = unwrap(params);
+  if (!id) throw new Error('Adjustment id is required');
+  await queryRun(`DELETE FROM hrms_payroll_adjustments WHERE id = ?`, [Number(id)]);
+  await recordAuditLog(user, 'DELETE_PAYROLL_ADJUSTMENT', `Deleted payroll adjustment #${id}`);
+  return { success: true };
+}
+
 export async function generateMonthlyPayslips(params, session) {
   const user = requirePayrollAuthorized(session);
   await initHrmsTables();
@@ -3869,6 +3940,9 @@ export async function generateMonthlyPayslips(params, session) {
   const fy = getFiscalYearForMonth(month, year);
 
   const payroll = await calculatePayroll({ month, year, cutoff_type: cutoffType, department: data.department, project: data.project }, session);
+  if (!payroll.isLocked && !data.allow_unlocked) {
+    throw new Error(`Payroll for ${month}/${year} is not locked yet. Please finalize and lock the Monthly Payroll Attendance Register before generating payslips.`);
+  }
   const structures = (await queryAll(`SELECT * FROM hrms_salary_structures WHERE is_current = 1`)) || [];
   const structMap = new Map(structures.map(s => [s.employee_id, s]));
 
@@ -3895,6 +3969,24 @@ export async function generateMonthlyPayslips(params, session) {
       loanMap.set(l.employee_id, (loanMap.get(l.employee_id) || 0) + emi);
     });
   }
+
+  const adjMap = new Map();
+  const adjRows = (await queryAll(
+    `SELECT employee_id, adjustment_type, category, amount FROM hrms_payroll_adjustments WHERE month = ? AND year = ?`,
+    [month, year]
+  ).catch(() => [])) || [];
+  adjRows.forEach(a => {
+    const cur = adjMap.get(a.employee_id) || { additions: 0, recoveries: 0, notes: [] };
+    const amt = Number(a.amount || 0);
+    if (a.adjustment_type === 'addition') {
+      cur.additions += amt;
+      cur.notes.push(`+₹${amt} (${a.category})`);
+    } else if (a.adjustment_type === 'recovery') {
+      cur.recoveries += amt;
+      cur.notes.push(`-₹${amt} (${a.category})`);
+    }
+    adjMap.set(a.employee_id, cur);
+  });
 
   const generated = [];
   const skipped = [];
@@ -3929,7 +4021,8 @@ export async function generateMonthlyPayslips(params, session) {
     const specEarned = round2(Number(struct.special_allowance || 0) * ratio);
     const medEarned = round2(Number(struct.medical_allowance || 0) * ratio);
     const otherAllowEarned = round2(Number(struct.other_allowances || 0) * ratio);
-    const bonusOT = round2(Number(data.bonus_by_emp?.[row.employee_id] || 0));
+    const empAdj = adjMap.get(row.employee_id) || { additions: 0, recoveries: 0, notes: [] };
+    const bonusOT = round2(Number(data.bonus_by_emp?.[row.employee_id] || 0) + empAdj.additions);
     const reimbursements = data.include_expenses ? round2(expenseMap.get(row.employee_id) || 0) : 0;
 
     const grossEarned = round2(basicEarned + hraEarned + convEarned + specEarned + medEarned + otherAllowEarned + bonusOT + reimbursements);
@@ -3960,10 +4053,11 @@ export async function generateMonthlyPayslips(params, session) {
     }
 
     const loanEmiDed = (data.include_loans && payDays > 0) ? round2(loanMap.get(row.employee_id) || 0) : 0;
-    const otherDed = round2(Number(struct.other_deductions || 0));
+    const otherDed = round2(Number(struct.other_deductions || 0) + empAdj.recoveries);
     const totalDed = round2(pfDed + esicDed + ptDed + tdsDed + otherDed + loanEmiDed);
     const netSalary = Math.max(0, Math.round(grossEarned - totalDed));
     const lopDays = round2(Number(row.unpaid_leave_days || 0) + Number(row.absent_days || 0));
+    const adjRemarks = empAdj.notes.length > 0 ? `Adjustments: ${empAdj.notes.join(', ')}` : null;
 
     await queryRun(`
       INSERT INTO hrms_payslips (
@@ -3972,8 +4066,8 @@ export async function generateMonthlyPayslips(params, session) {
         lop_days, weekly_off_days, paid_holiday_days, overtime_hours,
         basic_earned, hra_earned, conveyance_earned, special_allowance_earned, medical_earned, other_allowances_earned, bonus_or_overtime, reimbursements,
         gross_earnings, pf_deduction, esic_deduction, pt_deduction, tds_deduction, other_deductions, loan_emi_deduction, total_deductions, net_salary,
-        status, generated_by
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?)
+        remarks, status, generated_by
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?)
       ON CONFLICT(employee_id, month, year) DO UPDATE SET
         salary_structure_id = excluded.salary_structure_id,
         pay_period_start = excluded.pay_period_start,
@@ -4005,6 +4099,7 @@ export async function generateMonthlyPayslips(params, session) {
         loan_emi_deduction = excluded.loan_emi_deduction,
         total_deductions = excluded.total_deductions,
         net_salary = excluded.net_salary,
+        remarks = COALESCE(excluded.remarks, hrms_payslips.remarks),
         generated_by = excluded.generated_by,
         updated_at = CURRENT_TIMESTAMP
     `, [
@@ -4013,7 +4108,7 @@ export async function generateMonthlyPayslips(params, session) {
       lopDays, row.weekly_off_days, row.paid_holiday_days, row.overtime_hours,
       basicEarned, hraEarned, convEarned, specEarned, medEarned, otherAllowEarned, bonusOT, reimbursements,
       grossEarned, pfDed, esicDed, ptDed, tdsDed, otherDed, loanEmiDed, totalDed, netSalary,
-      user.email
+      adjRemarks, user.email
     ]);
 
     generated.push({ employee_id: row.employee_id, name: row.name, net_salary: netSalary });

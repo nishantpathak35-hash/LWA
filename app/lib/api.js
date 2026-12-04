@@ -216,4 +216,10 @@ export {
   getManagementTaskDashboard
 } from './api/task-dashboard.js';
 
+export {
+  listPayrollAdjustments,
+  savePayrollAdjustment,
+  deletePayrollAdjustment
+} from './api/hrms.js';
+
 

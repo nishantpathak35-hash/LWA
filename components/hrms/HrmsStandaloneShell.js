@@ -102,7 +102,7 @@ function TrendingUpIcon(props) {
 const SELF_ITEMS = [
   { id: 'my_dashboard', label: 'My Dashboard', icon: LayoutDashboard },
   { id: 'punch', label: 'Punch In / Out', icon: Camera },
-  { id: 'history', label: 'Attendance (30 Days)', icon: History },
+  { id: 'history', label: 'My Attendance', icon: History },
   { id: 'regularisations', label: 'Regularisations', icon: Clock },
   { id: 'leaves', label: 'Leaves & Balances', icon: Calendar },
   { id: 'comp_off', label: 'My Comp-Off', icon: Calendar },
