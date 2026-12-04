@@ -5,7 +5,7 @@ import { queryAll, queryGet, queryRun, withWriteTransaction } from '../db.js';
 import { isSuperAdmin } from '../config.js';
 import { initSiteAttendanceTables, getLocalDateString, getISTParts } from './attendance.js';
 import { uploadAttachment } from './attachments.js';
-import { sendPunchReminderEmail, sendBirthdayReminderEmail, sendInviteEmail } from '../email.js';
+import { sendPunchReminderEmail, sendBirthdayReminderEmail, sendInviteEmail, sendAnnouncementEmail } from '../email.js';
 import { createNotification } from './notifications.js';
 import bcrypt from 'bcryptjs';
 import crypto from 'node:crypto';
@@ -486,6 +486,8 @@ export async function initHrmsTables() {
       self_rating REAL,
       manager_rating REAL,
       status TEXT DEFAULT 'in_progress',
+      due_date TEXT,
+      assigned_by TEXT,
       created_by TEXT,
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )`,
@@ -710,7 +712,19 @@ export async function initHrmsTables() {
     `ALTER TABLE hrms_salary_structures ADD COLUMN custom_deduction_label TEXT`,
     `ALTER TABLE hrms_salary_structures ADD COLUMN ctc_annual REAL DEFAULT 0`,
     `ALTER TABLE hrms_payslips ADD COLUMN reimbursements REAL DEFAULT 0`,
-    `ALTER TABLE hrms_payslips ADD COLUMN loan_emi_deduction REAL DEFAULT 0`
+    `ALTER TABLE hrms_payslips ADD COLUMN loan_emi_deduction REAL DEFAULT 0`,
+    `ALTER TABLE hrms_goals ADD COLUMN due_date TEXT`,
+    `ALTER TABLE hrms_goals ADD COLUMN assigned_by TEXT`,
+    `ALTER TABLE hrms_assets ADD COLUMN brand_model TEXT`,
+    `ALTER TABLE hrms_assets ADD COLUMN purchase_date TEXT`,
+    `ALTER TABLE hrms_assets ADD COLUMN asset_value REAL DEFAULT 0`,
+    `ALTER TABLE hrms_assets ADD COLUMN assigned_to_employee_id TEXT`,
+    `ALTER TABLE hrms_assets ADD COLUMN assigned_date TEXT`,
+    `ALTER TABLE hrms_assets ADD COLUMN returned_date TEXT`,
+    `ALTER TABLE hrms_assets ADD COLUMN condition_status TEXT DEFAULT 'good'`,
+    `ALTER TABLE hrms_assets ADD COLUMN status TEXT DEFAULT 'available'`,
+    `ALTER TABLE hrms_assets ADD COLUMN notes TEXT`,
+    `ALTER TABLE hrms_assets ADD COLUMN updated_at DATETIME DEFAULT CURRENT_TIMESTAMP`
   ];
 
   await Promise.all(alterColumns.map(alterSql => queryRun(alterSql).catch(() => {})));
@@ -2468,7 +2482,7 @@ export async function getHrmsAnnouncements(params, session) {
 }
 
 export async function saveHrmsAnnouncement(params, session) {
-  requireHRAuthorized(session);
+  const user = requireHRAuthorized(session);
   await initHrmsTables();
   const data = unwrap(params);
 
@@ -2476,20 +2490,80 @@ export async function saveHrmsAnnouncement(params, session) {
     throw new Error('Title and content are required');
   }
 
+  const targetDept = data.target_dept || 'All';
+  const targetProject = data.target_project || 'All';
+  const category = data.category || 'announcement';
+
   if (data.id) {
     await queryRun(`
       UPDATE hrms_announcements SET 
         title = ?, category = ?, content = ?, doc_url = ?, target_dept = ?, target_project = ?, is_pinned = ?
       WHERE id = ?
-    `, [data.title, data.category || 'announcement', data.content, data.doc_url || null, data.target_dept || 'All', data.target_project || 'All', data.is_pinned ? 1 : 0, data.id]);
-  } else {
-    await queryRun(`
-      INSERT INTO hrms_announcements (title, category, content, doc_url, target_dept, target_project, is_pinned, published_by)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    `, [data.title, data.category || 'announcement', data.content, data.doc_url || null, data.target_dept || 'All', data.target_project || 'All', data.is_pinned ? 1 : 0, session.user.email]);
+    `, [data.title, category, data.content, data.doc_url || null, targetDept, targetProject, data.is_pinned ? 1 : 0, data.id]);
+    return { success: true };
   }
 
-  return { success: true };
+  const ins = await queryRun(`
+    INSERT INTO hrms_announcements (title, category, content, doc_url, target_dept, target_project, is_pinned, published_by)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  `, [data.title, category, data.content, data.doc_url || null, targetDept, targetProject, data.is_pinned ? 1 : 0, user.email]);
+
+  // Notify and email active employees in scope (non-blocking)
+  try {
+    let empSql = `
+      SELECT DISTINCT e.employee_id, e.name, COALESCE(NULLIF(e.user_email, ''), e.email) AS notify_email
+      FROM site_employees e
+      WHERE e.status IN ('active', 'on_leave', 'on_notice')
+    `;
+    const empArgs = [];
+    if (targetDept && targetDept !== 'All') {
+      empSql += ` AND e.department = ?`;
+      empArgs.push(targetDept);
+    }
+    if (targetProject && targetProject !== 'All' && targetProject !== 'All Projects') {
+      empSql += ` AND e.employee_id IN (SELECT employee_id FROM site_project_allocations WHERE project = ? AND status = 'active')`;
+      empArgs.push(targetProject);
+    }
+    const recipients = await queryAll(empSql, empArgs);
+    const seenEmails = new Set();
+    const emailList = [];
+    const notifJobs = [];
+    for (const r of (recipients || [])) {
+      const em = String(r.notify_email || '').trim().toLowerCase();
+      if (!em || seenEmails.has(em)) continue;
+      seenEmails.add(em);
+      emailList.push(em);
+      notifJobs.push(
+        createNotification({
+          recipientEmail: em,
+          type: 'company_notice',
+          title: `Notice: ${String(data.title).trim()}`,
+          body: String(data.content).trim().slice(0, 180),
+          recordType: 'Announcement',
+          recordId: String(ins?.lastInsertRowid || ''),
+          actorName: user.name || user.email,
+          actorEmail: user.email
+        }).catch(() => {})
+      );
+    }
+    if (notifJobs.length > 0) await Promise.all(notifJobs);
+    if (emailList.length > 0) {
+      for (let i = 0; i < emailList.length; i += 45) {
+        await sendAnnouncementEmail({
+          toEmail: emailList.slice(i, i + 45),
+          title: String(data.title).trim(),
+          content: String(data.content).trim(),
+          priority: category,
+          targetProject,
+          postedBy: user.name || user.email
+        }).catch(() => {});
+      }
+    }
+  } catch (notifyErr) {
+    console.warn('[saveHrmsAnnouncement] Notification/email warning:', notifyErr?.message);
+  }
+
+  return { success: true, id: ins?.lastInsertRowid };
 }
 
 export async function deleteHrmsAnnouncement(params, session) {
@@ -2692,6 +2766,7 @@ async function calculatePayroll(params, session, captureLegacy = false) {
 
   const payrollSummary = [];
   const dailyMatrix = {};
+  const todayStr = getISTToday();
 
   for (const emp of employees) {
     let eligibleDays = 0;
@@ -2722,6 +2797,10 @@ async function calculatePayroll(params, session, captureLegacy = false) {
       }
       if (empExit && dt > empExit) {
         dailyMatrix[emp.employee_id][dt] = { code: 'EX', status: 'Relieved' };
+        continue;
+      }
+      if (dt > todayStr) {
+        dailyMatrix[emp.employee_id][dt] = { code: 'UP', status: 'Upcoming' };
         continue;
       }
 
@@ -2995,31 +3074,52 @@ export async function getOnboardingChecklist(params, session) {
 }
 
 export async function updateOnboardingTask(params, session) {
-  requireHRAuthorized(session);
+  const user = requireHRAuthorized(session);
   await initHrmsTables();
   const { task_id, employee_id, task_key, status, remarks } = unwrap(params);
   if (!['pending', 'in_review', 'completed', 'waived'].includes(status)) {
     throw new Error('Valid onboarding status is required');
   }
 
+  let targetEmpId = employee_id;
+  let taskTitle = task_key || 'Onboarding Task';
+
   if (task_id) {
-    const row = await queryGet(`SELECT employee_id FROM hrms_onboarding_tasks WHERE id = ?`, [task_id]);
+    const row = await queryGet(`SELECT employee_id, title FROM hrms_onboarding_tasks WHERE id = ?`, [task_id]);
     if (!row) throw new Error('Onboarding task not found');
+    targetEmpId = row.employee_id;
+    taskTitle = row.title || taskTitle;
     await queryRun(
       `UPDATE hrms_onboarding_tasks SET status = ?, remarks = COALESCE(?, remarks), completed_by = ?, completed_at = ? WHERE id = ?`,
-      [status, remarks ?? null, status === 'completed' ? session.user.email : null, status === 'completed' ? new Date().toISOString() : null, task_id]
+      [status, remarks ?? null, status === 'completed' ? user.email : null, status === 'completed' ? new Date().toISOString() : null, task_id]
     );
     await syncEmployeeOnboardingStatus(row.employee_id);
   } else if (employee_id && task_key) {
     await ensureOnboardingChecklistForEmployee(employee_id);
     await queryRun(
       `UPDATE hrms_onboarding_tasks SET status = ?, remarks = COALESCE(?, remarks), completed_by = ?, completed_at = ? WHERE employee_id = ? AND task_key = ?`,
-      [status, remarks ?? null, status === 'completed' ? session.user.email : null, status === 'completed' ? new Date().toISOString() : null, employee_id, task_key]
+      [status, remarks ?? null, status === 'completed' ? user.email : null, status === 'completed' ? new Date().toISOString() : null, employee_id, task_key]
     );
     await syncEmployeeOnboardingStatus(employee_id);
   } else {
     throw new Error('task_id or (employee_id and task_key) is required');
   }
+
+  try {
+    const emp = await queryGet(`SELECT COALESCE(NULLIF(user_email, ''), email) AS notify_email FROM site_employees WHERE employee_id = ?`, [targetEmpId]);
+    if (emp?.notify_email) {
+      await createNotification({
+        recipientEmail: emp.notify_email,
+        type: 'task_assigned',
+        title: `Onboarding Task Updated: ${taskTitle}`,
+        body: `Status changed to ${status.replace(/_/g, ' ')}${remarks ? ` — ${remarks}` : ''}`,
+        recordType: 'Onboarding Task',
+        recordId: String(task_id || task_key || targetEmpId),
+        actorName: user.name || user.email,
+        actorEmail: user.email
+      });
+    }
+  } catch {}
 
   return { success: true };
 }

@@ -3332,12 +3332,40 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                 </div>
 
                 <div>
-                  <label className="font-medium text-foreground">Reporting Manager Email</label>
-                  <Input
-                    value={employeeFormData.reporting_manager}
+                  <label className="font-medium text-foreground">Reporting Manager</label>
+                  <Select
+                    value={employeeFormData.reporting_manager || ''}
                     onChange={(e) => setEmployeeFormData({ ...employeeFormData, reporting_manager: e.target.value })}
                     className="mt-1 h-8 text-xs"
-                  />
+                  >
+                    <option value="">-- Select Reporting Manager --</option>
+                    {(() => {
+                      const opts = [];
+                      const seen = new Set();
+                      if (user?.email) {
+                        const ue = user.email.trim().toLowerCase();
+                        seen.add(ue);
+                        opts.push({ email: user.email, label: `${user.name || 'Current Admin'} (${user.email})` });
+                      }
+                      employees.forEach((emp) => {
+                        if (editingEmployee?.employee_id && emp.employee_id === editingEmployee.employee_id) return;
+                        const em = (emp.user_email || emp.email || '').trim();
+                        if (!em || seen.has(em.toLowerCase())) return;
+                        seen.add(em.toLowerCase());
+                        opts.push({
+                          email: em,
+                          label: `${emp.name}${emp.designation ? ` · ${emp.designation}` : ''} (${em})`
+                        });
+                      });
+                      const cur = (employeeFormData.reporting_manager || '').trim();
+                      if (cur && !seen.has(cur.toLowerCase())) {
+                        opts.unshift({ email: cur, label: cur });
+                      }
+                      return opts.map((o) => (
+                        <option key={o.email} value={o.email}>{o.label}</option>
+                      ));
+                    })()}
+                  </Select>
                 </div>
               </div>
 

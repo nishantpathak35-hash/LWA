@@ -1260,12 +1260,38 @@ export default function SiteEmployeesView() {
 
               <div>
                 <label className="text-[11px] font-bold text-muted-foreground uppercase block mb-1">Reporting Manager</label>
-                <Input
+                <Select
                   name="reporting_manager"
                   defaultValue={editingEmployee?.reporting_manager || ''}
-                  placeholder="Project Director / PM"
                   className="text-xs"
-                />
+                >
+                  <option value="">-- Select Reporting Manager --</option>
+                  {(() => {
+                    const opts = [];
+                    const seen = new Set();
+                    if (user?.email) {
+                      seen.add(user.email.trim().toLowerCase());
+                      opts.push({ email: user.email, label: `${user.name || 'Current Admin'} (${user.email})` });
+                    }
+                    employees.forEach((emp) => {
+                      if (editingEmployee?.employee_id && emp.employee_id === editingEmployee.employee_id) return;
+                      const em = (emp.user_email || emp.email || '').trim();
+                      if (!em || seen.has(em.toLowerCase())) return;
+                      seen.add(em.toLowerCase());
+                      opts.push({
+                        email: em,
+                        label: `${emp.name}${emp.designation ? ` · ${emp.designation}` : ''} (${em})`
+                      });
+                    });
+                    const cur = (editingEmployee?.reporting_manager || '').trim();
+                    if (cur && !seen.has(cur.toLowerCase())) {
+                      opts.unshift({ email: cur, label: cur });
+                    }
+                    return opts.map((o) => (
+                      <option key={o.email} value={o.email}>{o.label}</option>
+                    ));
+                  })()}
+                </Select>
               </div>
             </div>
 

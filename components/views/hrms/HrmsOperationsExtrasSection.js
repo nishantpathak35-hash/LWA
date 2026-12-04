@@ -42,7 +42,7 @@ export function HrmsAssetsSection({ employees = [], callRpc, isHR, showToast, se
           <p className="text-xs text-muted-foreground">Track laptops, mobiles, safety PPE kits, ID cards, and asset clearance during exit</p>
         </div>
         {isHR && !selfEmployeeId && (
-          <Button size="sm" onClick={() => { setForm({ id: null, asset_code: `AST-${Math.floor(100 + Math.random() * 900)}`, name: '', category: 'Laptop / IT', serial_no: '', brand_model: '', asset_value: 0, assigned_to_employee_id: '', status: 'available', condition_status: 'good' }); setModalOpen(true); }} className="text-xs gap-1">
+          <Button size="sm" onClick={() => { setForm({ id: null, asset_code: `AST-${Math.floor(10000 + Math.random() * 90000)}`, name: '', category: 'Laptop / IT', serial_no: '', brand_model: '', asset_value: 0, assigned_to_employee_id: '', status: 'available', condition_status: 'good' }); setModalOpen(true); }} className="text-xs gap-1">
             <Plus className="w-3.5 h-3.5" /> Add Asset
           </Button>
         )}

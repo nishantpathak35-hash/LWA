@@ -279,10 +279,12 @@ export default function PaymentListTable({
                     const relatedPO = poByNumber.get(req.po_no || req.poNo || req.po_number);
                     const poValue = Number(relatedPO ? (relatedPO.po_value || relatedPO.poValue) : (req.po_value || 0));
                     const paidAmount = Number(relatedPO ? (relatedPO.paid ?? relatedPO.legacy_paid ?? 0) : 0);
-                    const paidPct = poValue > 0 ? ((paidAmount / poValue) * 100).toFixed(0) : '0';
+                    const paidPct = poValue > 0 ? String(Math.min(100, Math.max(0, Math.round((paidAmount / poValue) * 100)))) : '0';
                     const netAmount = Number(req.net_amount ?? req.approved_amount ?? req.approvedAmount ?? req.amount_requested ?? req.gross_amount ?? 0);
-                    const balanceAmount = poValue - paidAmount - netAmount;
-                    const balancePct = poValue > 0 ? ((balanceAmount / poValue) * 100).toFixed(0) : '—';
+                    const claimGross = Number(req.approved_amount ?? req.approvedAmount ?? req.amount_requested ?? req.gross_amount ?? 0);
+                    const isSettledOrClosed = isPaymentSettled(req) || ['rejected', 'cancelled', 'canceled'].includes(String(req.stage || req.approval_stage || req.status || '').toLowerCase());
+                    const balanceAmount = isSettledOrClosed ? Math.max(0, poValue - paidAmount) : (poValue - paidAmount - claimGross);
+                    const balancePct = poValue > 0 ? String(Math.max(0, Math.round((balanceAmount / poValue) * 100))) : '—';
                     const isSelected = selectedIds.has(req.id);
                     const isActionable = canActOnReq(req);
                     const reqStage = isPaymentSettled(req) ? 'Remitted' : req.stage || req.approval_stage || 'Pending';

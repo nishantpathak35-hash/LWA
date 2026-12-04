@@ -94,14 +94,23 @@ export function HrmsExpensesLoansSection({ employees = [], callRpc, isHR, canAcc
   };
 
   const handleReviewExpense = async (claimId, action) => {
-    const remarks = window.prompt(`Remarks to ${action} expense claim:`);
+    const promptLabel = action === 'mark_paid'
+      ? 'Payment Reference / Remarks (e.g. UTR / NEFT / Cash Ref):'
+      : `Remarks to ${action} expense claim:`;
+    const remarks = window.prompt(promptLabel);
     if (remarks === null) return;
     try {
       const res = await callRpc('reviewExpenseClaim', { claim_id: claimId, action, remarks });
-      showToast(res.status === 'pending_l2' ? 'Approved Level 1 — sent to HR/Finance.' : `Expense claim ${res.status}.`);
+      showToast(
+        res.status === 'reimbursed'
+          ? 'Expense marked as paid.'
+          : res.status === 'pending_l2'
+            ? 'Approved Level 1 — sent to HR/Finance.'
+            : `Expense claim ${res.status}.`
+      );
       loadData();
     } catch (err) {
-      alert(err.message);
+      alert(err.message || 'Failed to update expense claim');
     }
   };
 
@@ -215,6 +224,9 @@ export function HrmsExpensesLoansSection({ employees = [], callRpc, isHR, canAcc
                             <Button size="sm" onClick={() => handleReviewExpense(c.id, 'approve')} className="h-7 px-2 text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white">Approve</Button>
                             <Button variant="outline" size="sm" onClick={() => handleReviewExpense(c.id, 'reject')} className="h-7 px-2 text-[11px] text-rose-500 border-rose-500/30">Reject</Button>
                           </>
+                        )}
+                        {!selfEmployeeId && (isHR || canAccessPayroll) && c.status === 'approved' && (
+                          <Button size="sm" onClick={() => handleReviewExpense(c.id, 'mark_paid')} className="h-7 px-2 text-[11px] bg-blue-600 hover:bg-blue-700 text-white">Mark Paid</Button>
                         )}
                       </TableCell>
                     </TableRow>

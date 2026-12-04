@@ -332,5 +332,36 @@ describe('HRMS Enterprise Keka-Parity Suite Tests', () => {
       vi.mocked(db.queryRun).mockResolvedValueOnce({ changes: 0, rowsAffected: 0 });
       await expect(reviewLoanAdvance({ loan_id: 5, action: 'approve' }, hrSession)).rejects.toThrow(/already been processed/);
     });
+
+    it('allows Finance/HR to mark an approved expense claim as paid and saves goal due_date & assigned_by', async () => {
+      vi.mocked(db.queryGet).mockResolvedValueOnce({
+        id: 11,
+        employee_id: 'EMP-001',
+        amount: 2500,
+        category: 'Site Travel & Fuel',
+        expense_date: '2026-12-01',
+        status: 'approved',
+        review_remarks: 'Approved by PM'
+      });
+      const paidRes = await reviewExpenseClaim({ claim_id: 11, action: 'mark_paid', remarks: 'UTR12345' }, hrSession);
+      expect(paidRes.status).toBe('reimbursed');
+      expect(db.queryRun).toHaveBeenCalledWith(
+        expect.stringContaining(`status = 'reimbursed'`),
+        ['hr@luxeworx.com', 'Paid: UTR12345', 11]
+      );
+
+      const gRes = await saveGoal({
+        cycle_id: 1,
+        employee_id: 'EMP-001',
+        title: 'Handover Drawings',
+        due_date: '2026-12-20',
+        assigned_by: 'EMP-MGR'
+      }, hrSession);
+      expect(gRes.success).toBe(true);
+      expect(db.queryRun).toHaveBeenCalledWith(
+        expect.stringContaining('due_date, assigned_by'),
+        expect.arrayContaining(['2026-12-20', 'EMP-MGR'])
+      );
+    });
   });
 });

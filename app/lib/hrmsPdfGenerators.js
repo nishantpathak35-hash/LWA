@@ -215,5 +215,16 @@ export function generateFnfPdf({ settlement, employee, companyDetails }) {
   doc.setTextColor(6, 95, 70);
   doc.text(`NET SETTLEMENT PAYABLE: ${formatINR(settlement?.net_settlement_amount)}`, 20, netY + 9);
 
-  doc.save(`FnF_Settlement_${settlement?.employee_id || 'EMP'}.pdf`);
+  const filename = `FnF_Settlement_${settlement?.employee_id || 'EMP'}.pdf`;
+  if (typeof window !== 'undefined') {
+    const blobUrl = doc.output('bloburl');
+    const win = window.open(blobUrl, '_blank', 'noopener,noreferrer');
+    if (!win) {
+      doc.save(filename);
+    } else {
+      doc.save(filename);
+    }
+  } else {
+    doc.save(filename);
+  }
 }

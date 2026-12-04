@@ -25,7 +25,7 @@ export function HrmsPmsSection({ employees = [], callRpc, isHR, showToast }) {
   });
 
   const [goalModalOpen, setGoalModalOpen] = useState(false);
-  const [goalForm, setGoalForm] = useState({ employee_id: '', title: '', metric_target: '', weightage: 25, progress_pct: 0 });
+  const [goalForm, setGoalForm] = useState({ employee_id: '', title: '', metric_target: '', weightage: 25, progress_pct: 0, due_date: '', assigned_by: '' });
 
   const [reviewModal, setReviewModal] = useState(null);
   const [reviewForm, setReviewForm] = useState({ stage: 'manager', manager_rating: 4, manager_feedback: '', recommended_hike_pct: 10, final_rating: 4, final_hike_pct: 10, hr_remarks: '' });
@@ -210,6 +210,7 @@ export function HrmsPmsSection({ employees = [], callRpc, isHR, showToast }) {
                 <TableHead className="text-xs">Employee</TableHead>
                 <TableHead className="text-xs">Goal / KRA</TableHead>
                 <TableHead className="text-xs">Target</TableHead>
+                <TableHead className="text-xs">Timeline &amp; Assigned By</TableHead>
                 <TableHead className="text-xs text-right">Weight</TableHead>
                 <TableHead className="text-xs text-right">Progress</TableHead>
                 <TableHead className="text-xs">Status</TableHead>
@@ -217,13 +218,17 @@ export function HrmsPmsSection({ employees = [], callRpc, isHR, showToast }) {
             </TableHeader>
             <TableBody>
               {goals.length === 0 ? (
-                <TableRow><TableCell colSpan={6} className="text-center py-6 text-xs text-muted-foreground">No goals assigned yet.</TableCell></TableRow>
+                <TableRow><TableCell colSpan={7} className="text-center py-6 text-xs text-muted-foreground">No goals assigned yet.</TableCell></TableRow>
               ) : (
                 goals.map(g => (
                   <TableRow key={g.id}>
                     <TableCell className="text-xs font-bold">{g.employee_name}</TableCell>
                     <TableCell className="text-xs font-medium">{g.title}</TableCell>
                     <TableCell className="text-xs text-muted-foreground">{g.metric_target || '—'}</TableCell>
+                    <TableCell className="text-xs">
+                      <div className="font-mono text-[11px]">{g.due_date ? `Due: ${g.due_date}` : 'No deadline'}</div>
+                      <div className="text-[10px] text-muted-foreground">By: {g.assigned_by_name || g.assigned_by || 'HR'}</div>
+                    </TableCell>
                     <TableCell className="text-xs text-right">{g.weightage}%</TableCell>
                     <TableCell className="text-xs text-right font-bold text-primary">{g.progress_pct}%</TableCell>
                     <TableCell><Badge variant="outline" className="text-[10px] capitalize">{String(g.status).replace(/_/g, ' ')}</Badge></TableCell>
@@ -269,7 +274,20 @@ export function HrmsPmsSection({ employees = [], callRpc, isHR, showToast }) {
               <div><label className="font-medium">Goal Title *</label><Input required value={goalForm.title} onChange={e => setGoalForm({ ...goalForm, title: e.target.value })} placeholder="e.g. Zero safety incidents on site" className="mt-1 h-8 text-xs" /></div>
               <div className="grid grid-cols-2 gap-2">
                 <div><label className="font-medium">Target Metric</label><Input value={goalForm.metric_target} onChange={e => setGoalForm({ ...goalForm, metric_target: e.target.value })} placeholder="100% timely DPR" className="mt-1 h-8 text-xs" /></div>
-                <div><label className="font-medium">Weightage (%)</label><Input type="number" value={goalForm.weightage} onChange={e => setGoalForm({ ...goalForm, weightage: Number(e.target.value) })} className="mt-1 h-8 text-xs" /></div>
+                <div><label className="font-medium">Weightage (%)</label><Input type="number" min="1" max="100" value={goalForm.weightage} onChange={e => setGoalForm({ ...goalForm, weightage: Number(e.target.value) })} className="mt-1 h-8 text-xs" /></div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="font-medium">Completion Timeline</label>
+                  <Input type="date" value={goalForm.due_date || ''} onChange={e => setGoalForm({ ...goalForm, due_date: e.target.value })} className="mt-1 h-8 text-xs" />
+                </div>
+                <div>
+                  <label className="font-medium">Assigned By</label>
+                  <Select value={goalForm.assigned_by || ''} onChange={e => setGoalForm({ ...goalForm, assigned_by: e.target.value })} className="mt-1 h-8 text-xs">
+                    <option value="">Current User (Self / HR)</option>
+                    {employees.map(e => <option key={e.employee_id} value={e.employee_id}>{e.name} ({e.employee_id})</option>)}
+                  </Select>
+                </div>
               </div>
               <div className="flex justify-end gap-2 pt-2 border-t border-border">
                 <Button type="button" variant="outline" size="sm" onClick={() => setGoalModalOpen(false)}>Cancel</Button>

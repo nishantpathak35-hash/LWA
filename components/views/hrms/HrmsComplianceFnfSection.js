@@ -364,7 +364,13 @@ export function HrmsComplianceFnfSection({ employees = [], callRpc, isHR, showTo
                         <TableCell className="text-xs text-right font-bold text-emerald-500">₹{Number(f.net_settlement_amount || 0).toLocaleString('en-IN')}</TableCell>
                         <TableCell><Badge variant="outline" className="text-[10px] uppercase">{f.status}</Badge></TableCell>
                         <TableCell className="text-right">
-                          <Button variant="outline" size="sm" onClick={() => generateFnfPdf({ settlement: f, employee: employees.find(e => e.employee_id === f.employee_id), companyDetails })} className="h-7 text-xs gap-1">
+                          <Button variant="outline" size="sm" onClick={() => {
+                            try {
+                              generateFnfPdf({ settlement: f, employee: employees.find(e => e.employee_id === f.employee_id), companyDetails });
+                            } catch (err) {
+                              alert(err?.message || 'Failed to generate F&F PDF');
+                            }
+                          }} className="h-7 text-xs gap-1">
                             <FileText className="w-3.5 h-3.5" /> Statement
                           </Button>
                         </TableCell>

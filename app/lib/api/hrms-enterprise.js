@@ -295,39 +295,31 @@ export async function calculateFnfSettlement(params, session) {
   const emp = await queryGet(`SELECT * FROM site_employees WHERE employee_id = ?`, [employee_id]);
   if (!emp) throw new Error('Employee not found');
 
-  const struct = await queryGet(
-    `SELECT * FROM hrms_salary_structures WHERE employee_id = ? AND is_current = 1`,
-    [employee_id]
-  );
-  const monthlyGross = Number(struct?.gross_salary || 0);
-  const monthlyBasic = Number(struct?.basic_salary || 0);
-  const dailyGross = monthlyGross / 30;
   const lwd = last_working_date || emp.exit_date || emp.expected_exit_date || getISTToday();
-
-  // Unpaid days in exit month (present + paid leave days since 1st of LWD month not yet covered by a published payslip)
   const exitYear = Number(lwd.slice(0, 4));
   const exitMonth = Number(lwd.slice(5, 7));
-  const existingSlip = await queryGet(
-    `SELECT status FROM hrms_payslips WHERE employee_id = ? AND month = ? AND year = ?`,
-    [employee_id, exitMonth, exitYear]
-  );
-  let unpaidDays = 0;
-  if (existingSlip?.status !== 'published') {
-    const monthStart = `${lwd.slice(0, 7)}-01`;
-    const attRow = await queryGet(
+  const monthStart = `${lwd.slice(0, 7)}-01`;
+
+  // Execute all independent F&F queries in parallel for fast settlement calculation
+  const [struct, existingSlip, attRow, elRow, expRow, loanRow, saved] = await Promise.all([
+    queryGet(`SELECT * FROM hrms_salary_structures WHERE employee_id = ? AND is_current = 1`, [employee_id]),
+    queryGet(`SELECT status FROM hrms_payslips WHERE employee_id = ? AND month = ? AND year = ?`, [employee_id, exitMonth, exitYear]),
+    queryGet(
       `SELECT COALESCE(SUM(CASE WHEN status = 'present' THEN 1 WHEN status = 'half_day' THEN 0.5 ELSE 0 END), 0) as days
        FROM site_attendance_records WHERE employee_id = ? AND date >= ? AND date <= ?`,
       [employee_id, monthStart, lwd]
-    );
-    unpaidDays = Number(attRow?.days || 0);
-  }
-  const unpaidSalaryAmount = Math.round(unpaidDays * dailyGross);
+    ),
+    queryGet(`SELECT balance FROM hrms_leave_balances WHERE employee_id = ? AND leave_type_code = 'EL' AND year = ?`, [employee_id, exitYear]),
+    queryGet(`SELECT COALESCE(SUM(amount), 0) as total FROM hrms_expense_claims WHERE employee_id = ? AND status = 'approved' AND reimbursed_payslip_id IS NULL`, [employee_id]),
+    queryGet(`SELECT COALESCE(SUM(remaining_amount), 0) as total FROM hrms_loans_advances WHERE employee_id = ? AND status = 'active' AND remaining_amount > 0`, [employee_id]),
+    queryGet(`SELECT * FROM hrms_fnf_settlements WHERE employee_id = ?`, [employee_id])
+  ]);
 
-  // Earned Leave (EL) encashment balance
-  const elRow = await queryGet(
-    `SELECT balance FROM hrms_leave_balances WHERE employee_id = ? AND leave_type_code = 'EL' AND year = ?`,
-    [employee_id, exitYear]
-  );
+  const monthlyGross = Number(struct?.gross_salary || 0);
+  const monthlyBasic = Number(struct?.basic_salary || 0);
+  const dailyGross = monthlyGross / 30;
+  const unpaidDays = existingSlip?.status !== 'published' ? Number(attRow?.days || 0) : 0;
+  const unpaidSalaryAmount = Math.round(unpaidDays * dailyGross);
   const elDays = Math.max(0, Number(elRow?.balance || 0));
   const leaveEncashmentAmount = Math.round(elDays * (monthlyBasic / 30 || dailyGross));
 
@@ -343,18 +335,7 @@ export async function calculateFnfSettlement(params, session) {
     }
   }
 
-  // Approved unreimbursed expenses
-  const expRow = await queryGet(
-    `SELECT COALESCE(SUM(amount), 0) as total FROM hrms_expense_claims WHERE employee_id = ? AND status = 'approved' AND reimbursed_payslip_id IS NULL`,
-    [employee_id]
-  );
   const approvedExpenseReimbursement = Math.round(Number(expRow?.total || 0));
-
-  // Outstanding active loans/advances
-  const loanRow = await queryGet(
-    `SELECT COALESCE(SUM(remaining_amount), 0) as total FROM hrms_loans_advances WHERE employee_id = ? AND status = 'active' AND remaining_amount > 0`,
-    [employee_id]
-  );
   const loanRecoveryAmount = Math.round(Number(loanRow?.total || 0));
 
   // Notice shortfall calculation
@@ -370,8 +351,6 @@ export async function calculateFnfSettlement(params, session) {
   const grossPayable = unpaidSalaryAmount + leaveEncashmentAmount + gratuityAmount + approvedExpenseReimbursement;
   const totalRecoveries = noticeRecoveryAmount + loanRecoveryAmount;
   const netSettlementAmount = grossPayable - totalRecoveries;
-
-  const saved = await queryGet(`SELECT * FROM hrms_fnf_settlements WHERE employee_id = ?`, [employee_id]);
 
   return {
     employee: emp,
@@ -677,10 +656,12 @@ export async function listGoals(params, session) {
 
   let sql = `
     SELECT g.*, e.name as employee_name, e.department, e.designation, e.reporting_manager,
-           c.title as cycle_title
+           c.title as cycle_title,
+           COALESCE(ab.name, g.assigned_by, g.created_by) as assigned_by_name
     FROM hrms_goals g
     JOIN site_employees e ON e.employee_id = g.employee_id
     LEFT JOIN hrms_appraisal_cycles c ON c.id = g.cycle_id
+    LEFT JOIN site_employees ab ON ab.employee_id = g.assigned_by
     WHERE 1=1
   `;
   const args = [];
@@ -718,7 +699,7 @@ export async function saveGoal(params, session) {
     await queryRun(`
       UPDATE hrms_goals SET
         title = ?, description = ?, metric_target = ?, weightage = ?, progress_pct = ?,
-        self_rating = ?, manager_rating = ?, status = ?, updated_at = CURRENT_TIMESTAMP
+        self_rating = ?, manager_rating = ?, status = ?, due_date = ?, assigned_by = ?, updated_at = CURRENT_TIMESTAMP
       WHERE id = ?
     `, [
       d.title.trim(), d.description || '', d.metric_target || '',
@@ -727,14 +708,18 @@ export async function saveGoal(params, session) {
       d.self_rating != null && d.self_rating !== '' ? Number(d.self_rating) : existing.self_rating,
       d.manager_rating != null && d.manager_rating !== '' ? Number(d.manager_rating) : existing.manager_rating,
       d.status || existing.status || 'in_progress',
+      d.due_date || existing.due_date || null,
+      d.assigned_by || existing.assigned_by || user.email,
       d.id
     ]);
     return { success: true, id: d.id };
   }
 
+  const assignedByVal = d.assigned_by || user.email;
+  const dueDateVal = d.due_date || null;
   const res = await queryRun(`
-    INSERT INTO hrms_goals (cycle_id, employee_id, title, description, metric_target, weightage, progress_pct, status, created_by)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO hrms_goals (cycle_id, employee_id, title, description, metric_target, weightage, progress_pct, status, due_date, assigned_by, created_by)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `, [
     d.cycle_id ? Number(d.cycle_id) : null,
     employeeId,
@@ -744,8 +729,28 @@ export async function saveGoal(params, session) {
     Number(d.weightage || 25),
     Math.min(100, Math.max(0, Number(d.progress_pct || 0))),
     d.status || 'in_progress',
+    dueDateVal,
+    assignedByVal,
     user.email
   ]);
+
+  // Notify assignee about new Goal / Task
+  try {
+    const emp = await queryGet(`SELECT COALESCE(NULLIF(user_email, ''), email) AS notify_email FROM site_employees WHERE employee_id = ?`, [employeeId]);
+    if (emp?.notify_email) {
+      await createNotification({
+        recipientEmail: emp.notify_email,
+        type: 'goal_assigned',
+        title: `New Goal Assigned: ${d.title.trim()}`,
+        body: `${d.metric_target ? `Target: ${d.metric_target}` : 'New KRA/Goal assigned'}${dueDateVal ? ` · Due: ${dueDateVal}` : ''}`,
+        recordType: 'Goal',
+        recordId: String(res?.lastInsertRowid || employeeId),
+        actorName: user.name || user.email,
+        actorEmail: user.email
+      });
+    }
+  } catch {}
+
   return { success: true, id: res.lastInsertRowid };
 }
 
@@ -985,11 +990,43 @@ export async function reviewExpenseClaim(params, session) {
   const user = requireAuth(session);
   await initHrmsTables();
   const { claim_id, action, remarks } = unwrap(params);
-  if (!claim_id || !['approve', 'reject'].includes(action)) {
-    throw new Error('claim_id and valid action (approve/reject) required');
+  if (!claim_id || !['approve', 'reject', 'mark_paid'].includes(action)) {
+    throw new Error('claim_id and valid action (approve/reject/mark_paid) required');
   }
   const claim = await queryGet(`SELECT * FROM hrms_expense_claims WHERE id = ?`, [claim_id]);
   if (!claim) throw new Error('Expense claim not found');
+
+  if (action === 'mark_paid') {
+    requirePayrollAuthorized(session);
+    if (claim.status === 'reimbursed') throw new Error('Expense claim is already marked as paid');
+    if (claim.status !== 'approved') throw new Error('Only approved expense claims can be marked as paid');
+    const paidRemark = remarks?.trim() ? `Paid: ${remarks.trim()}` : (claim.review_remarks || 'Marked as paid by Finance');
+    const paidUpd = await queryRun(
+      `UPDATE hrms_expense_claims SET status = 'reimbursed', reviewed_by = ?, reviewed_at = CURRENT_TIMESTAMP, review_remarks = ? WHERE id = ? AND status = 'approved'`,
+      [user.email, paidRemark, claim_id]
+    );
+    if ((paidUpd?.rowsAffected ?? paidUpd?.changes ?? 1) === 0) {
+      throw new Error('Expense claim has already been processed.');
+    }
+    await recordAuditLog(user, 'MARK_EXPENSE_PAID', `Marked expense claim #${claim_id} (₹${claim.amount}) as paid`);
+    try {
+      const emp = await queryGet(`SELECT COALESCE(NULLIF(user_email, ''), email) AS notify_email FROM site_employees WHERE employee_id = ?`, [claim.employee_id]);
+      if (emp?.notify_email) {
+        await createNotification({
+          recipientEmail: emp.notify_email,
+          type: 'expense_paid',
+          title: `Expense Reimbursed: ₹${Number(claim.amount || 0).toLocaleString('en-IN')}`,
+          body: `${claim.category} (${claim.expense_date}) marked as paid${remarks?.trim() ? ` — Ref: ${remarks.trim()}` : ''}`,
+          recordType: 'Expense Claim',
+          recordId: String(claim_id),
+          actorName: user.name || user.email,
+          actorEmail: user.email
+        });
+      }
+    } catch {}
+    return { success: true, status: 'reimbursed' };
+  }
+
   await requireApproverAccess(claim.employee_id, user);
   if (claim.status !== 'pending') throw new Error(`Expense claim already ${claim.status}`);
 
@@ -1157,34 +1194,86 @@ export async function saveHrmsAsset(params, session) {
   const status = d.status || (assignedEmp ? 'assigned' : 'available');
   const returnedDate = isReturnedOrUnassigned && d.id ? (d.returned_date || getISTToday()) : (d.returned_date || null);
 
+  const cleanCode = d.asset_code.trim().toUpperCase();
+  const cleanVal = Number.isFinite(Number(d.asset_value)) ? Number(d.asset_value) : 0;
+
   if (d.id) {
-    await queryRun(`
-      UPDATE hrms_assets SET
-        asset_code = ?, name = ?, category = ?, serial_no = ?, brand_model = ?, purchase_date = ?,
-        asset_value = ?, assigned_to_employee_id = ?, assigned_date = ?, returned_date = ?,
-        condition_status = ?, status = ?, notes = ?, updated_at = CURRENT_TIMESTAMP
-      WHERE id = ?
-    `, [
-      d.asset_code.trim().toUpperCase(), d.name.trim(), d.category || 'IT Equipment',
-      d.serial_no || '', d.brand_model || '', d.purchase_date || null, Number(d.asset_value || 0),
-      assignedEmp, assignedEmp ? (d.assigned_date || getISTToday()) : null, returnedDate,
-      d.condition_status || 'good', status, d.notes || '', d.id
-    ]);
+    try {
+      await queryRun(`
+        UPDATE hrms_assets SET
+          asset_code = ?, name = ?, category = ?, serial_no = ?, brand_model = ?, purchase_date = ?,
+          asset_value = ?, assigned_to_employee_id = ?, assigned_date = ?, returned_date = ?,
+          condition_status = ?, status = ?, notes = ?, updated_at = CURRENT_TIMESTAMP
+        WHERE id = ?
+      `, [
+        cleanCode, d.name.trim(), d.category || 'IT Equipment',
+        d.serial_no || '', d.brand_model || '', d.purchase_date || null, cleanVal,
+        assignedEmp, assignedEmp ? (d.assigned_date || getISTToday()) : null, returnedDate,
+        d.condition_status || 'good', status, d.notes || '', Number(d.id)
+      ]);
+    } catch (err) {
+      if (/UNIQUE constraint/i.test(err?.message || '')) {
+        throw new Error(`Asset code "${cleanCode}" already exists. Please use a unique asset code.`);
+      }
+      throw err;
+    }
+    if (status === 'assigned' && assignedEmp) {
+      try {
+        const emp = await queryGet(`SELECT COALESCE(NULLIF(user_email, ''), email) AS notify_email FROM site_employees WHERE employee_id = ?`, [assignedEmp]);
+        if (emp?.notify_email) {
+          await createNotification({
+            recipientEmail: emp.notify_email,
+            type: 'asset_assigned',
+            title: `Asset Allocated: ${d.name.trim()} (${cleanCode})`,
+            body: `Category: ${d.category || 'IT Equipment'}`,
+            recordType: 'Asset',
+            recordId: String(d.id),
+            actorName: user.name || user.email,
+            actorEmail: user.email
+          });
+        }
+      } catch {}
+    }
     return { success: true, id: d.id };
   }
 
-  const res = await queryRun(`
-    INSERT INTO hrms_assets (
-      asset_code, name, category, serial_no, brand_model, purchase_date, asset_value,
-      assigned_to_employee_id, assigned_date, condition_status, status, notes
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `, [
-    d.asset_code.trim().toUpperCase(), d.name.trim(), d.category || 'IT Equipment',
-    d.serial_no || '', d.brand_model || '', d.purchase_date || null, Number(d.asset_value || 0),
-    assignedEmp, assignedEmp ? (d.assigned_date || getISTToday()) : null,
-    d.condition_status || 'good', status, d.notes || ''
-  ]);
-  await recordAuditLog(user, 'SAVE_HRMS_ASSET', `Asset ${d.asset_code} (${status}) saved`);
+  let res;
+  try {
+    res = await queryRun(`
+      INSERT INTO hrms_assets (
+        asset_code, name, category, serial_no, brand_model, purchase_date, asset_value,
+        assigned_to_employee_id, assigned_date, condition_status, status, notes
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `, [
+      cleanCode, d.name.trim(), d.category || 'IT Equipment',
+      d.serial_no || '', d.brand_model || '', d.purchase_date || null, cleanVal,
+      assignedEmp, assignedEmp ? (d.assigned_date || getISTToday()) : null,
+      d.condition_status || 'good', status, d.notes || ''
+    ]);
+  } catch (err) {
+    if (/UNIQUE constraint/i.test(err?.message || '')) {
+      throw new Error(`Asset code "${cleanCode}" already exists. Please use a unique asset code.`);
+    }
+    throw err;
+  }
+  await recordAuditLog(user, 'SAVE_HRMS_ASSET', `Asset ${cleanCode} (${status}) saved`);
+  if (status === 'assigned' && assignedEmp) {
+    try {
+      const emp = await queryGet(`SELECT COALESCE(NULLIF(user_email, ''), email) AS notify_email FROM site_employees WHERE employee_id = ?`, [assignedEmp]);
+      if (emp?.notify_email) {
+        await createNotification({
+          recipientEmail: emp.notify_email,
+          type: 'asset_assigned',
+          title: `Asset Allocated: ${d.name.trim()} (${cleanCode})`,
+          body: `Category: ${d.category || 'IT Equipment'}`,
+          recordType: 'Asset',
+          recordId: String(res?.lastInsertRowid || cleanCode),
+          actorName: user.name || user.email,
+          actorEmail: user.email
+        });
+      }
+    } catch {}
+  }
   return { success: true, id: res.lastInsertRowid };
 }
 

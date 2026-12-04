@@ -738,3 +738,48 @@ export async function sendBirthdayReminderEmail({ toEmail, employeeName, isHrDig
   return sendEmailData({ toEmail, subject, html });
 }
 
+// ── HRMS: Company Notice / Announcement Email ─────────────────────────────────
+export async function sendAnnouncementEmail({ toEmail, title, content, priority = 'normal', targetProject = 'All Projects', postedBy = 'HR / Management' }) {
+  const cleanTo = Array.isArray(toEmail) ? toEmail.filter(Boolean) : [toEmail].filter(Boolean);
+  if (cleanTo.length === 0) return { skipped: true };
+
+  const badgeColor = priority === 'urgent' ? '#dc2626' : priority === 'important' ? '#d97706' : '#0284c7';
+  const badgeLabel = String(priority || 'normal').toUpperCase();
+  const safeContent = String(content || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br/>');
+
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title></head>
+<body style="margin:0;padding:0;background:#f4f5f7;font-family:Arial,sans-serif">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f5f7;padding:32px 16px">
+    <tr><td align="center">
+      <table width="100%" style="max-width:560px;background:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 4px 20px rgba(0,0,0,0.08)">
+        <tr><td style="background:#0f172a;padding:22px 28px">
+          <span style="display:inline-block;background:${badgeColor};color:#ffffff;font-size:10px;font-weight:700;padding:3px 9px;border-radius:99px;letter-spacing:1px;margin-bottom:8px">${badgeLabel} NOTICE</span>
+          <h1 style="margin:0;color:#ffffff;font-size:18px;line-height:1.4">${title}</h1>
+          <p style="margin:6px 0 0;color:#94a3b8;font-size:11px">${COMPANY} · Scope: ${targetProject}</p>
+        </td></tr>
+        <tr><td style="padding:26px 28px">
+          <div style="color:#1e293b;font-size:14px;line-height:1.7">${safeContent}</div>
+          <p style="margin:20px 0 0;color:#64748b;font-size:12px">Posted by: <strong>${postedBy}</strong></p>
+          <div style="text-align:center;margin:22px 0 4px">
+            <a href="${APP_URL}/hrms" style="background:#b8873f;color:#ffffff;padding:10px 24px;border-radius:8px;text-decoration:none;font-size:12.5px;font-weight:700;display:inline-block">View in HRMS Portal</a>
+          </div>
+        </td></tr>
+        <tr><td style="background:#f8fafc;padding:14px 28px;text-align:center;border-top:1px solid #e2e8f0">
+          <p style="margin:0;color:#94a3b8;font-size:11px">${COMPANY} · Official Company Notice</p>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>`;
+
+  return sendEmailData({
+    toEmail: cleanTo,
+    subject: `[${badgeLabel}] ${title} — ${COMPANY}`,
+    html
+  });
+}
+
+
