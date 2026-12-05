@@ -150,6 +150,7 @@ export function HrmsHelpdeskSection({ callRpc, isHR, showToast, selfEmployeeId =
   const [tickets, setTickets] = useState([]);
   const [newOpen, setNewOpen] = useState(false);
   const [form, setForm] = useState({ category: 'Payroll & Tax', priority: 'medium', subject: '', description: '' });
+  const [resolveModal, setResolveModal] = useState(null);
 
   const loadTickets = useCallback(async () => {
     const res = await callRpc('listHelpdeskTickets', {}).catch(() => []);
@@ -167,19 +168,26 @@ export function HrmsHelpdeskSection({ callRpc, isHR, showToast, selfEmployeeId =
       setForm({ category: 'Payroll & Tax', priority: 'medium', subject: '', description: '' });
       loadTickets();
     } catch (err) {
-      alert(err.message);
+      showToast(err.message || 'Failed to raise ticket', 'error');
     }
   };
 
-  const handleUpdate = async (ticketId, status) => {
-    const resolution_notes = window.prompt(`Resolution / HR note for marking ticket ${status}:`);
-    if (resolution_notes === null) return;
+  const handleUpdate = (ticketId, status) => {
+    setResolveModal({ ticketId, status, notes: '', submitting: false });
+  };
+
+  const handleConfirmTicketUpdate = async (e) => {
+    e.preventDefault();
+    if (!resolveModal) return;
+    setResolveModal(prev => ({ ...prev, submitting: true }));
     try {
-      await callRpc('updateHelpdeskTicket', { ticket_id: ticketId, status, resolution_notes });
-      showToast(`Ticket marked ${status.replace('_', ' ')}.`);
+      await callRpc('updateHelpdeskTicket', { ticket_id: resolveModal.ticketId, status: resolveModal.status, resolution_notes: resolveModal.notes });
+      showToast(`Ticket marked ${resolveModal.status.replace('_', ' ')}.`);
+      setResolveModal(null);
       loadTickets();
     } catch (err) {
-      alert(err.message);
+      showToast(err.message || 'Failed to update ticket', 'error');
+      setResolveModal(prev => prev ? { ...prev, submitting: false } : null);
     }
   };
 
@@ -257,6 +265,29 @@ export function HrmsHelpdeskSection({ callRpc, isHR, showToast, selfEmployeeId =
               </div>
             </form>
           </div>
+        </Dialog>
+      )}
+      {resolveModal && (
+        <Dialog open={!!resolveModal} onClose={() => setResolveModal(null)} title={`Update Helpdesk Ticket (${resolveModal.status.replace('_', ' ')})`} maxWidth="max-w-md">
+          <form onSubmit={handleConfirmTicketUpdate} className="space-y-3 text-xs">
+            <div>
+              <label className="font-medium block mb-1">Resolution / HR Notes</label>
+              <Textarea
+                rows={3}
+                value={resolveModal.notes}
+                onChange={(e) => setResolveModal(prev => ({ ...prev, notes: e.target.value }))}
+                placeholder="Enter resolution details for the employee..."
+                required
+                className="text-xs"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2 border-t border-border">
+              <Button type="button" variant="outline" size="sm" onClick={() => setResolveModal(null)}>Cancel</Button>
+              <Button type="submit" size="sm" disabled={resolveModal.submitting}>
+                {resolveModal.submitting ? 'Updating...' : 'Save Resolution'}
+              </Button>
+            </div>
+          </form>
         </Dialog>
       )}
     </div>

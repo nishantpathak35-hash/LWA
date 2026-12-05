@@ -261,6 +261,8 @@ export const RPC_CONTRACT = Object.freeze({
   getHrmsNotificationLogs: {"args":1,"sessionIndex":1,"access":"internal"},
   listSalaryStructures: {"args":1,"sessionIndex":1,"access":"internal"},
   saveSalaryStructure: {"args":1,"sessionIndex":1,"access":"internal"},
+  listHrmsDepartments: {"args":1,"sessionIndex":1,"access":"internal"},
+  saveHrmsDepartment: {"args":1,"sessionIndex":1,"access":"internal"},
   listPayrollAdjustments: {"args":1,"sessionIndex":1,"access":"internal"},
   savePayrollAdjustment: {"args":1,"sessionIndex":1,"access":"internal"},
   deletePayrollAdjustment: {"args":1,"sessionIndex":1,"access":"internal"},

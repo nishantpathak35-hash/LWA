@@ -673,6 +673,14 @@ export async function initHrmsTables() {
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )`,
 
+    // 30. Shared Department Master
+    `CREATE TABLE IF NOT EXISTS hrms_departments (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT UNIQUE NOT NULL,
+      created_by TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`,
+
     // Performance Indices
     `CREATE INDEX IF NOT EXISTS idx_hrms_leave_bal ON hrms_leave_balances(employee_id, year)`,
     `CREATE INDEX IF NOT EXISTS idx_hrms_leave_req ON hrms_leave_requests(employee_id, status)`,
@@ -1924,7 +1932,7 @@ export async function reviewLeaveRequest(params, session) {
   return withWriteTransaction(async () => {
     const req = await queryGet(`SELECT * FROM hrms_leave_requests WHERE id = ?`, [request_id]);
     if (!req) throw new Error('Leave request not found');
-    await requireApproverAccess(req.employee_id, user);
+    await requireApproverAccess(req.employee_id, user, 'leave_approve');
     if (req.status !== 'pending') throw new Error(`Request has already been ${req.status}`);
 
     if (action === 'approve') {
@@ -2295,12 +2303,77 @@ export async function getPendingApprovalsSummary(params, session) {
   compOffQuery += ` ORDER BY c.created_at ASC`;
   const compOffs = (await queryAll(compOffQuery, compOffArgs)) || [];
 
+  // Expense Claims (Pending)
+  let expenses = [];
+  try {
+    const canExp = isHR || isPayrollAuthorized(session.user) || hasUserPermission(session.user, 'expense_approve');
+    let expSql = `
+      SELECT c.*, e.name as employee_name, e.department, e.designation, e.reporting_manager
+      FROM hrms_expense_claims c
+      JOIN site_employees e ON e.employee_id = c.employee_id
+      WHERE c.status = 'pending'
+    `;
+    const expArgs = [];
+    if (!canExp) {
+      expSql += ` AND LOWER(TRIM(COALESCE(e.reporting_manager, ''))) = LOWER(TRIM(?))`;
+      expArgs.push(mgrEmail);
+    }
+    expSql += ` ORDER BY c.created_at ASC`;
+    expenses = (await queryAll(expSql, expArgs).catch(() => [])) || [];
+  } catch { expenses = []; }
+
+  // Salary Loans / Advances (Pending)
+  let loans = [];
+  try {
+    const canLoan = isHR || isPayrollAuthorized(session.user) || hasUserPermission(session.user, 'loan_approve');
+    if (canLoan) {
+      loans = (await queryAll(`
+        SELECT l.*, e.name as employee_name, e.department, e.designation
+        FROM hrms_loans_advances l
+        JOIN site_employees e ON e.employee_id = l.employee_id
+        WHERE l.status = 'pending'
+        ORDER BY l.created_at ASC
+      `).catch(() => [])) || [];
+    }
+  } catch { loans = []; }
+
   return {
     leaves,
     regularisations,
     compOffs,
-    totalPending: leaves.length + regularisations.length + compOffs.length
+    expenses,
+    loans,
+    totalPending: leaves.length + regularisations.length + compOffs.length + expenses.length + loans.length
   };
+}
+
+export async function listHrmsDepartments(params, session) {
+  requireAuth(session);
+  await initHrmsTables();
+  const [saved, fromEmps] = await Promise.all([
+    queryAll(`SELECT name FROM hrms_departments ORDER BY name ASC`).catch(() => []),
+    queryAll(`SELECT DISTINCT department AS name FROM site_employees WHERE department IS NOT NULL AND TRIM(department) != ''`).catch(() => [])
+  ]);
+  const defaults = [
+    'Operations', 'Site Operations', 'Project Management', 'Procurement',
+    'Finance & Accounts', 'Architecture & Design', 'Quality & Safety',
+    'MEP Engineering', 'Billing & Estimation', 'Human Resources & Admin'
+  ];
+  const set = new Set(defaults);
+  (saved || []).forEach(r => { if (r?.name?.trim()) set.add(r.name.trim()); });
+  (fromEmps || []).forEach(r => { if (r?.name?.trim()) set.add(r.name.trim()); });
+  return Array.from(set);
+}
+
+export async function saveHrmsDepartment(params, session) {
+  const user = requireHRAuthorized(session);
+  await initHrmsTables();
+  const { name } = unwrap(params);
+  const clean = String(name || '').trim();
+  if (!clean) throw new Error('Department name is required');
+  await queryRun(`INSERT OR IGNORE INTO hrms_departments (name, created_by) VALUES (?, ?)`, [clean, user.email]);
+  await recordAuditLog(user, 'SAVE_HRMS_DEPARTMENT', `Department "${clean}" added`);
+  return { success: true, name: clean };
 }
 
 // ---------------------------------------------------------------------------
@@ -3358,7 +3431,7 @@ export async function reviewCompOffRequest(params, session) {
   return withWriteTransaction(async () => {
     const req = await queryGet(`SELECT * FROM hrms_comp_off_requests WHERE id = ?`, [request_id]);
     if (!req) throw new Error('Comp-Off request not found');
-    await requireApproverAccess(req.employee_id, user);
+    await requireApproverAccess(req.employee_id, user, 'attendance_approve');
     if (req.status !== 'pending') throw new Error(`Comp-Off request has already been ${req.status}`);
 
     const validityRow = await queryGet(`SELECT value FROM hrms_policies_settings WHERE key = 'comp_off_validity_days'`);

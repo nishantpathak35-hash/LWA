@@ -62,7 +62,7 @@ export function HrmsPmsSection({ employees = [], callRpc, isHR, showToast }) {
       setCycleModalOpen(false);
       loadData();
     } catch (err) {
-      alert(err.message);
+      showToast(err.message || 'Failed to create appraisal cycle', 'error');
     }
   };
 
@@ -70,11 +70,11 @@ export function HrmsPmsSection({ employees = [], callRpc, isHR, showToast }) {
     e.preventDefault();
     try {
       await callRpc('saveGoal', { ...goalForm, cycle_id: selectedCycleId ? Number(selectedCycleId) : null });
-      showToast('Goal/OKR saved.');
+      showToast(goalForm.id ? 'Goal/OKR updated.' : 'Goal/OKR assigned.');
       setGoalModalOpen(false);
       loadData();
     } catch (err) {
-      alert(err.message);
+      showToast(err.message || 'Failed to save goal', 'error');
     }
   };
 
@@ -91,7 +91,7 @@ export function HrmsPmsSection({ employees = [], callRpc, isHR, showToast }) {
       setReviewModal(null);
       loadData();
     } catch (err) {
-      alert(err.message);
+      showToast(err.message || 'Failed to submit review', 'error');
     }
   };
 
@@ -102,7 +102,7 @@ export function HrmsPmsSection({ employees = [], callRpc, isHR, showToast }) {
       showToast(`Applied +${res.hike_pct}% increment. New Gross: ₹${Number(res.gross_salary).toLocaleString('en-IN')}`);
       loadData();
     } catch (err) {
-      alert(err.message);
+      showToast(err.message || 'Failed to apply increment', 'error');
     }
   };
 
@@ -123,7 +123,14 @@ export function HrmsPmsSection({ employees = [], callRpc, isHR, showToast }) {
               <Plus className="w-3.5 h-3.5" /> New Cycle
             </Button>
           )}
-          <Button size="sm" onClick={() => setGoalModalOpen(true)} className="text-xs gap-1">
+          <Button
+            size="sm"
+            onClick={() => {
+              setGoalForm({ id: null, employee_id: '', title: '', metric_target: '', weightage: 25, progress_pct: 0, due_date: '', assigned_by: '', status: 'in_progress' });
+              setGoalModalOpen(true);
+            }}
+            className="text-xs gap-1"
+          >
             <Target className="w-3.5 h-3.5" /> Assign Goal
           </Button>
           <Button variant="ghost" size="sm" onClick={loadData} className="h-8 px-2">
@@ -214,11 +221,12 @@ export function HrmsPmsSection({ employees = [], callRpc, isHR, showToast }) {
                 <TableHead className="text-xs text-right">Weight</TableHead>
                 <TableHead className="text-xs text-right">Progress</TableHead>
                 <TableHead className="text-xs">Status</TableHead>
+                <TableHead className="text-xs text-right">Action</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {goals.length === 0 ? (
-                <TableRow><TableCell colSpan={7} className="text-center py-6 text-xs text-muted-foreground">No goals assigned yet.</TableCell></TableRow>
+                <TableRow><TableCell colSpan={8} className="text-center py-6 text-xs text-muted-foreground">No goals assigned yet.</TableCell></TableRow>
               ) : (
                 goals.map(g => (
                   <TableRow key={g.id}>
@@ -232,6 +240,29 @@ export function HrmsPmsSection({ employees = [], callRpc, isHR, showToast }) {
                     <TableCell className="text-xs text-right">{g.weightage}%</TableCell>
                     <TableCell className="text-xs text-right font-bold text-primary">{g.progress_pct}%</TableCell>
                     <TableCell><Badge variant="outline" className="text-[10px] capitalize">{String(g.status).replace(/_/g, ' ')}</Badge></TableCell>
+                    <TableCell className="text-right">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setGoalForm({
+                            id: g.id,
+                            employee_id: g.employee_id,
+                            title: g.title || '',
+                            metric_target: g.metric_target || '',
+                            weightage: g.weightage ?? 25,
+                            progress_pct: g.progress_pct ?? 0,
+                            due_date: g.due_date || '',
+                            assigned_by: g.assigned_by || '',
+                            status: g.status || 'in_progress'
+                          });
+                          setGoalModalOpen(true);
+                        }}
+                        className="h-7 text-[11px]"
+                      >
+                        Update
+                      </Button>
+                    </TableCell>
                   </TableRow>
                 ))
               )}
@@ -262,11 +293,11 @@ export function HrmsPmsSection({ employees = [], callRpc, isHR, showToast }) {
       {goalModalOpen && (
         <Dialog open={goalModalOpen} onClose={() => setGoalModalOpen(false)}>
           <div className="p-6 max-w-md w-full bg-card border border-border rounded-xl space-y-4">
-            <h2 className="text-base font-bold">Assign Goal / OKR</h2>
+            <h2 className="text-base font-bold">{goalForm.id ? 'Update Goal / Progress' : 'Assign Goal / OKR'}</h2>
             <form onSubmit={handleSaveGoal} className="space-y-3 text-xs">
               <div>
                 <label className="font-medium">Employee *</label>
-                <Select required value={goalForm.employee_id} onChange={e => setGoalForm({ ...goalForm, employee_id: e.target.value })} className="mt-1 h-8 text-xs">
+                <Select required disabled={!!goalForm.id} value={goalForm.employee_id} onChange={e => setGoalForm({ ...goalForm, employee_id: e.target.value })} className="mt-1 h-8 text-xs">
                   <option value="">-- Select Employee --</option>
                   {employees.map(e => <option key={e.employee_id} value={e.employee_id}>{e.name} ({e.employee_id})</option>)}
                 </Select>
@@ -276,6 +307,19 @@ export function HrmsPmsSection({ employees = [], callRpc, isHR, showToast }) {
                 <div><label className="font-medium">Target Metric</label><Input value={goalForm.metric_target} onChange={e => setGoalForm({ ...goalForm, metric_target: e.target.value })} placeholder="100% timely DPR" className="mt-1 h-8 text-xs" /></div>
                 <div><label className="font-medium">Weightage (%)</label><Input type="number" min="1" max="100" value={goalForm.weightage} onChange={e => setGoalForm({ ...goalForm, weightage: Number(e.target.value) })} className="mt-1 h-8 text-xs" /></div>
               </div>
+              {goalForm.id && (
+                <div className="grid grid-cols-2 gap-2">
+                  <div><label className="font-medium">Progress (%)</label><Input type="number" min="0" max="100" value={goalForm.progress_pct ?? 0} onChange={e => setGoalForm({ ...goalForm, progress_pct: Number(e.target.value) })} className="mt-1 h-8 text-xs" /></div>
+                  <div>
+                    <label className="font-medium">Status</label>
+                    <Select value={goalForm.status || 'in_progress'} onChange={e => setGoalForm({ ...goalForm, status: e.target.value })} className="mt-1 h-8 text-xs">
+                      <option value="in_progress">In Progress</option>
+                      <option value="completed">Completed</option>
+                      <option value="on_hold">On Hold</option>
+                    </Select>
+                  </div>
+                </div>
+              )}
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="font-medium">Completion Timeline</label>

@@ -5,6 +5,7 @@ import { hasSiteManagementRole } from '../siteRoles.js';
 import { queryAll, queryGet, queryRun, queryBatch, withWriteTransaction } from '../db.js';
 import { randomUUID } from 'node:crypto';
 import { isSuperAdmin } from '../config.js';
+import { hasUserPermission } from '../permissions.js';
 import { v2 as cloudinary } from 'cloudinary';
 
 // Configure Cloudinary (Free cloud tier for attachments & selfies)
@@ -1595,8 +1596,12 @@ export async function reviewAttendanceRegularisation(data, session) {
     const reg = await queryGet(`SELECT * FROM site_attendance_regularisations WHERE id = ?`, [id]);
     if (!reg) throw new Error('Regularisation request not found');
 
+    if (session?.permissions?.attendance_approve === false && !isSuperAdmin(session?.email)) {
+      throw new Error('AUTH: Attendance approval permission is disabled for your account.');
+    }
     const isHrApprover = Array.isArray(session.roles) && session.roles.some(r => ['hr', 'hr_admin'].includes(r));
-    if (!isManager(session) && !isHrApprover) {
+    const hasExplicitAttPerm = session?.permissions?.attendance_approve === true || hasUserPermission(session, 'attendance_approve');
+    if (!hasExplicitAttPerm && !isManager(session) && !isHrApprover) {
       const emp = await queryGet(`SELECT reporting_manager FROM site_employees WHERE employee_id = ?`, [reg.employee_id]);
       if (!emp?.reporting_manager || emp.reporting_manager.trim().toLowerCase() !== session.email.trim().toLowerCase()) {
         throw new Error('AUTH: Site management access required');

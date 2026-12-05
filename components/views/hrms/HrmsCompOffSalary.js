@@ -635,6 +635,34 @@ export function HrmsSalaryPayslipsSection({ callRpc, isHR, showToast, companyDet
         </div>
       </div>
 
+      {/* 4-Step Guided Payroll Pipeline */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-[11px]">
+        {[
+          { step: 1, label: 'Lock Attendance', done: payrollLocked, onClick: !payrollLocked ? handleLockPayrollHere : undefined },
+          { step: 2, label: `Adjustments (${adjustments.length})`, done: adjustments.length > 0, onClick: () => setSubTab('adjustments') },
+          { step: 3, label: `Draft Payslips (${payslips.length})`, done: payslips.length > 0, onClick: () => setSubTab('payslips') },
+          { step: 4, label: 'Publish & Notify', done: payslips.length > 0 && payslips.every(p => p.status === 'published'), onClick: () => setSubTab('payslips') }
+        ].map(s => (
+          <button
+            key={s.step}
+            type="button"
+            onClick={s.onClick}
+            className={cn(
+              'p-2.5 rounded-xl border text-left transition-all flex items-center gap-2',
+              s.done ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300' : 'bg-card border-border text-muted-foreground hover:border-primary/40'
+            )}
+          >
+            <span className={cn(
+              'w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0',
+              s.done ? 'bg-emerald-600 text-white' : 'bg-muted text-foreground'
+            )}>
+              {s.done ? '✓' : s.step}
+            </span>
+            <span className="font-semibold truncate">{s.label}</span>
+          </button>
+        ))}
+      </div>
+
       {/* Payroll Lock Gate Banner */}
       <div className={cn(
         'p-3 rounded-xl border text-xs flex flex-wrap items-center justify-between gap-2',

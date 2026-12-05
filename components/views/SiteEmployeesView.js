@@ -122,6 +122,15 @@ export default function SiteEmployeesView() {
         search: searchTerm || undefined
       });
       if (Array.isArray(res)) setEmployees(res);
+      callRpc('listHrmsDepartments', {}).then(depts => {
+        if (Array.isArray(depts) && depts.length > 0) {
+          setCustomDepartments(prev => {
+            const merged = Array.from(new Set([...prev, ...depts]));
+            try { localStorage.setItem('hrms_custom_departments', JSON.stringify(merged)); } catch {}
+            return merged;
+          });
+        }
+      }).catch(() => {});
     } catch (err) {
       console.error('Failed to load site employees:', err);
     } finally {
@@ -1280,6 +1289,7 @@ export default function SiteEmployeesView() {
                             try { localStorage.setItem('hrms_custom_departments', JSON.stringify(next)); } catch {}
                             return next;
                           });
+                          callRpc('saveHrmsDepartment', { name: clean }).catch(() => {});
                           setSelectedDept(clean);
                           setCustomDeptInput('');
                           setAddingCustomDept(false);
@@ -1300,6 +1310,7 @@ export default function SiteEmployeesView() {
                           try { localStorage.setItem('hrms_custom_departments', JSON.stringify(next)); } catch {}
                           return next;
                         });
+                        callRpc('saveHrmsDepartment', { name: clean }).catch(() => {});
                         setSelectedDept(clean);
                         setCustomDeptInput('');
                         setAddingCustomDept(false);

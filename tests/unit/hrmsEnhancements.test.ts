@@ -22,6 +22,8 @@ import {
   executeHrmsReminders,
   saveSalaryStructure,
   savePayrollAdjustment,
+  saveHrmsDepartment,
+  listHrmsDepartments,
   generateMonthlyPayslips,
   listPayslips,
   updatePayslip,
@@ -727,6 +729,23 @@ describe('HRMS Audit Fixes & Feature Enhancements Unit Tests', () => {
         category: 'Damage Recovery',
         amount: 0
       }, adminSession)).rejects.toThrow(/greater than 0/i);
+    });
+
+    it('persists custom departments in shared DB and merges them with defaults', async () => {
+      const saveRes = await saveHrmsDepartment({ name: 'Interior Fit-Out' }, adminSession);
+      expect(saveRes.success).toBe(true);
+      expect(db.queryRun).toHaveBeenCalledWith(
+        expect.stringContaining('INSERT OR IGNORE INTO hrms_departments'),
+        ['Interior Fit-Out', 'hr@luxeworx.com']
+      );
+
+      vi.mocked(db.queryAll)
+        .mockResolvedValueOnce([{ name: 'Interior Fit-Out' }])
+        .mockResolvedValueOnce([{ name: 'Luxury Joinery' }]);
+      const depts = await listHrmsDepartments({}, adminSession);
+      expect(depts).toContain('Interior Fit-Out');
+      expect(depts).toContain('Luxury Joinery');
+      expect(depts).toContain('Operations');
     });
   });
 });

@@ -7,6 +7,7 @@ import { Card, CardHeader, CardTitle, CardContent, Table, TableHeader, TableBody
 import { formatCurrency, formatDate } from '../../app/lib/utils';
 import { isPOEligibleForPayment } from '../../app/lib/poEligibility';
 import { isSuperAdmin } from '../../app/lib/config';
+import { hasUserPermission } from '../../app/lib/permissions';
 import { PlusCircle, Search, CreditCard, ShieldCheck, ShieldAlert, History, Ban, CheckSquare, Eye, Mail, AlertTriangle } from 'lucide-react';
 
 import PaymentFilters from './payments/PaymentFilters';
@@ -426,11 +427,18 @@ export default function PaymentsView() {
     const isRemitStage = stage.includes('remit');
     const isPending = status === 'pending' || stage.includes('pending') || stage.includes('proc') || stage.includes('finance') || stage.includes('director') || isRemitStage;
     if (!isPending && !isRemitStage) return false;
+    if (isSuperAdmin(user?.email)) return true;
+    if (isRemitStage) {
+      if (user?.permissions?.pts_payment_remit === false) return false;
+      if (hasUserPermission(user, 'pts_payment_remit')) return true;
+      return isAdmin || isFinance;
+    }
+    if (user?.permissions?.pts_payment_approve === false) return false;
+    if (user?.permissions?.pts_payment_approve === true) return true;
     if (isAdmin) return true;
     if (isProcurement && (stage.includes('proc') || stage.includes('procurement'))) return true;
     if (isFinance && stage.includes('finance')) return true;
     if (isDirector && stage.includes('director')) return true;
-    if (isFinance && stage.includes('remit')) return true;
     return false;
   };
 
@@ -770,16 +778,20 @@ export default function PaymentsView() {
     if (!isPending && !isRemitStage) return null;
 
     let showActions = false;
-    let isRemit = false;
+    let isRemit = isRemitStage;
 
-    if (isProcurement && (stage.includes('proc') || stage.includes('procurement'))) showActions = true;
-    if (isFinance && stage.includes('finance')) showActions = true;
-    if (isDirector && stage.includes('director')) showActions = true;
-    if (isFinance && stage.includes('remit')) { showActions = true; isRemit = true; }
-
-    if (isAdmin) {
+    if (isSuperAdmin(user?.email)) {
       showActions = true;
-      if (stage.includes('remit')) isRemit = true;
+    } else if (isRemitStage) {
+      showActions = user?.permissions?.pts_payment_remit !== false && (hasUserPermission(user, 'pts_payment_remit') || isAdmin || isFinance);
+    } else if (user?.permissions?.pts_payment_approve === false) {
+      showActions = false;
+    } else if (user?.permissions?.pts_payment_approve === true || isAdmin) {
+      showActions = true;
+    } else {
+      if (isProcurement && (stage.includes('proc') || stage.includes('procurement'))) showActions = true;
+      if (isFinance && stage.includes('finance')) showActions = true;
+      if (isDirector && stage.includes('director')) showActions = true;
     }
 
     if (!showActions) return null;

@@ -4,7 +4,8 @@ import { sendPaymentAdviceEmail } from '../../email.js';
 import { PaymentService } from '../../../../src/modules/payments/services/PaymentService';
 import { AuthService } from '../../../../src/modules/core/services/AuthService';
 import { logAudit } from '../core.js';
-import { SYSTEM_FALLBACK_EMAIL } from '../../config.js';
+import { SYSTEM_FALLBACK_EMAIL, isSuperAdmin } from '../../config.js';
+import { hasUserPermission } from '../../permissions.js';
 import { listPaymentRequests } from './read.js';
 import { getDefaultCCRecipients } from '../settings.js';
 import { emitBroadcast } from '../../broadcast.js';
@@ -134,13 +135,19 @@ export async function sendPaymentAdvice(rowNumberOrId, emailOverride, session) {
 
 export async function bulkApprovePayments(ids, approvalData, session) {
   requireAuth(session);
+  if (session?.permissions?.pts_payment_approve === false && !isSuperAdmin(session?.email)) {
+    throw new Error('AUTH: Payment approval permission is disabled for your account.');
+  }
+  const effectiveRoles = session?.permissions?.pts_payment_approve === true
+    ? Array.from(new Set([...(session?.roles || []), 'admin']))
+    : (session?.roles || []);
   const approvedIds = [];
   const failedIds = [];
   const errors = [];
 
   for (const id of ids) {
     try {
-      await PaymentService.approvePaymentRequest(id, session?.email || SYSTEM_FALLBACK_EMAIL, session?.roles || [], approvalData?.tds_configs?.[id] || {});
+      await PaymentService.approvePaymentRequest(id, session?.email || SYSTEM_FALLBACK_EMAIL, effectiveRoles, approvalData?.tds_configs?.[id] || {});
       approvedIds.push(id);
     } catch (e) {
       failedIds.push(id);
@@ -252,7 +259,13 @@ export async function bulkRejectPayments(ids, rejectionData, session) {
 
 
 export async function bulkRemitPayments(requestIds, remittanceData, session) {
-  PaymentService.requireFinance(session);
+  requireAuth(session);
+  if (session?.permissions?.pts_payment_remit === false && !isSuperAdmin(session?.email)) {
+    throw new Error('AUTH: Payment remittance permission is disabled for your account.');
+  }
+  if (!hasUserPermission(session, 'pts_payment_remit')) {
+    PaymentService.requireFinance(session);
+  }
   const remittedIds = [];
   const failedIds = [];
   const errors = [];

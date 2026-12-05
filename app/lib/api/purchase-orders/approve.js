@@ -4,6 +4,7 @@ import { AuthService } from '../../../../src/modules/core/services/AuthService';
 import { logAudit } from '../core.js';
 import { emitBroadcast } from '../../broadcast.js';
 import { createNotification } from '../notifications.js';
+import { hasUserPermission } from '../../permissions.js';
 
 function requireAuth(session) {
   AuthService.requireAuth(session);
@@ -23,10 +24,10 @@ export async function submitPOForApproval(poNo, session) {
     throw new Error(`PO is already in status "${po.approval_status || po.status}" and cannot be submitted again.`);
   }
 
-  const isSuper = AuthService.isSuperAdmin(session?.email);
+  const hasExplicitPoPerm = session?.permissions?.pts_po_approve === true || hasUserPermission(session, 'pts_po_approve');
   const userRoles = isSuper
     ? Array.from(new Set([...(session?.roles || []), 'admin', 'director', 'finance', 'procurement', 'proc', 'maker', 'accountant']))
-    : (session?.roles || []);
+    : (hasExplicitPoPerm ? Array.from(new Set([...(session?.roles || []), 'director'])) : (session?.roles || []));
 
   const wf = await ApprovalWorkflowService.getActiveWorkflowForModule('purchase_order');
   const initialStage = wf?.stages?.[0]?.stage_name || 'Pending Approval';
@@ -75,6 +76,11 @@ export async function approvePO(poNo, action, remarks, session) {
   if (!poNo) throw new Error('PO Number is required');
   if (!action || !['approve', 'reject'].includes(action)) throw new Error('Action must be approve or reject');
 
+  const isSuper = AuthService.isSuperAdmin(session?.email);
+  if (session?.permissions?.pts_po_approve === false && !isSuper) {
+    throw new Error('AUTH: PO approval permission is disabled for your account.');
+  }
+
   const po = await queryGet(`SELECT * FROM purchase_orders WHERE po_no = ?`, [poNo]);
   if (!po) throw new Error('PO not found: ' + poNo);
   
@@ -83,10 +89,10 @@ export async function approvePO(poNo, action, remarks, session) {
     throw new Error(`PO cannot be approved/rejected from current status: ${currentStage}`);
   }
 
-  const isSuper = AuthService.isSuperAdmin(session?.email);
+  const hasExplicitPoPerm = session?.permissions?.pts_po_approve === true || hasUserPermission(session, 'pts_po_approve');
   const userRoles = isSuper
     ? Array.from(new Set([...(session?.roles || []), 'admin', 'director', 'finance', 'procurement', 'proc', 'maker', 'accountant']))
-    : (session?.roles || []);
+    : (hasExplicitPoPerm ? Array.from(new Set([...(session?.roles || []), 'director'])) : (session?.roles || []));
 
   let newStatus = '';
   

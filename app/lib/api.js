@@ -219,7 +219,9 @@ export {
 export {
   listPayrollAdjustments,
   savePayrollAdjustment,
-  deletePayrollAdjustment
+  deletePayrollAdjustment,
+  listHrmsDepartments,
+  saveHrmsDepartment
 } from './api/hrms.js';
 
 

@@ -11,6 +11,7 @@ import {
 import AttachmentsSection from '../ui/AttachmentsSection';
 import { formatCurrency, formatDate } from '../../app/lib/utils';
 import { isSuperAdmin } from '../../app/lib/config';
+import { hasUserPermission } from '../../app/lib/permissions';
 import {
   PlusCircle, Search, Receipt, Send, ShieldAlert, Plus, Trash2, Edit2,
   Eye, CheckCircle, XCircle, Clock, History, Wallet, ChevronDown, ChevronUp,
@@ -166,7 +167,7 @@ export default function POsView() {
   const isFinance    = isSuper || roles.includes('finance');
   const isAccountant = isSuper || roles.includes('accountant');
   const canCreate    = isProcurement || isAdmin || isDirector;
-  const canApprove   = isDirector || isAdmin || isFinance;
+  const canApprove   = isSuper || (user?.permissions?.pts_po_approve !== false && (hasUserPermission(user, 'pts_po_approve') || isDirector || isAdmin || isFinance));
   const canManualPay = isAccountant || isAdmin; // Manual Payment: Accountant role only (+ Admin)
 
   // ── Derived Totals ──

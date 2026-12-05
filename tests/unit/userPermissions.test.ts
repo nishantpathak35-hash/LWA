@@ -1,6 +1,8 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { hasUserPermission, canViewHrmsSubmodule } from '../../app/lib/permissions.js';
 import { reviewExpenseClaim, reviewLoanAdvance } from '../../app/lib/api/hrms-enterprise.js';
+import { bulkApprovePayments, bulkRemitPayments } from '../../app/lib/api/payments/other.js';
+import { approvePO } from '../../app/lib/api/purchase-orders/approve.js';
 import * as db from '../../app/lib/db.js';
 
 describe('User-Wise Approval & Feature Access System', () => {
@@ -70,5 +72,21 @@ describe('User-Wise Approval & Feature Access System', () => {
 
     const loanRes = await reviewLoanAdvance({ loan_id: 9, action: 'approve' }, customFinanceSession);
     expect(loanRes.status).toBe('active');
+  });
+
+  it('blocks PTS payment approval, remittance, and PO approval when explicitly denied per user', async () => {
+    const deniedUser = {
+      email: 'hr@luxeworxatelier.com',
+      roles: ['admin', 'finance', 'director'],
+      permissions: {
+        pts_payment_approve: false,
+        pts_payment_remit: false,
+        pts_po_approve: false
+      }
+    };
+
+    await expect(bulkApprovePayments([1], {}, deniedUser)).rejects.toThrow(/disabled for your account/i);
+    await expect(bulkRemitPayments([1], {}, deniedUser)).rejects.toThrow(/disabled for your account/i);
+    await expect(approvePO('PO-1', 'approve', '', deniedUser)).rejects.toThrow(/disabled for your account/i);
   });
 });

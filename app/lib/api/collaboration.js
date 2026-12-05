@@ -283,6 +283,9 @@ export async function getUserTasks(user) {
   const isFinance = isSuper || roles.includes('finance') || roles.includes('accountant') || roles.includes('admin') || roles.includes('director');
   const isProcurement = isSuper || roles.some(r => ['proc', 'procurement', 'maker', 'admin', 'director'].includes(r));
   const isAdmin = isSuper || roles.includes('admin');
+  const canApprovePR = isSuper || (user?.permissions?.pts_payment_approve !== false && (user?.permissions?.pts_payment_approve === true || isProcurement || isFinance || isDirector || isAdmin));
+  const canRemitPR = isSuper || (user?.permissions?.pts_payment_remit !== false && (user?.permissions?.pts_payment_remit === true || isFinance || isDirector || isAdmin));
+  const canApprovePO = isSuper || (user?.permissions?.pts_po_approve !== false && (user?.permissions?.pts_po_approve === true || isDirector || isAdmin));
 
   // 1. Fetch Explicit Tasks assigned to this user from user_tasks
   const rolePlaceholders = roles.map(() => '?').join(', ');
@@ -367,7 +370,7 @@ export async function getUserTasks(user) {
 
       // Procurement approval (Level 1)
       if (stage.includes('proc') || stage === 'pending' || String(pr.proc_approval || '').toLowerCase() === 'pending') {
-        if (isProcurement || isAdmin || isDirector) {
+        if (canApprovePR && (isProcurement || isAdmin || isDirector || user?.permissions?.pts_payment_approve === true)) {
           workflowActions.push({
             id: `approval-proc-pr-${pr.pr_id}`,
             task_type: 'payment_approval',
@@ -388,7 +391,7 @@ export async function getUserTasks(user) {
       }
       // Finance approval (Level 2)
       else if (stage.includes('finance') || String(pr.finance_approval || '').toLowerCase() === 'pending') {
-        if (isFinance || isAdmin || isDirector) {
+        if (canApprovePR && (isFinance || isAdmin || isDirector || user?.permissions?.pts_payment_approve === true)) {
           workflowActions.push({
             id: `approval-fin-pr-${pr.pr_id}`,
             task_type: 'payment_approval',
@@ -409,7 +412,7 @@ export async function getUserTasks(user) {
       }
       // Director approval (Level 3 or Overbudget)
       else if (stage.includes('director') || String(pr.director_approval || '').toLowerCase() === 'pending' || pr.is_overbudget_approval) {
-        if (isDirector || isAdmin) {
+        if (canApprovePR && (isDirector || isAdmin || user?.permissions?.pts_payment_approve === true)) {
           workflowActions.push({
             id: `approval-dir-pr-${pr.pr_id}`,
             task_type: 'payment_approval',
@@ -430,7 +433,7 @@ export async function getUserTasks(user) {
       }
       // Remittance Disbursal (only Ready to Remit / Approved, never already Remitted)
       else if (stage === 'ready to remit' || stage === 'ready_to_remit' || stage === 'approved') {
-        if (isFinance || isAdmin || isDirector) {
+        if (canRemitPR && (isFinance || isAdmin || isDirector || user?.permissions?.pts_payment_remit === true)) {
           workflowActions.push({
             id: `remit-pr-${pr.pr_id}`,
             task_type: 'payment_remittance',
@@ -455,7 +458,7 @@ export async function getUserTasks(user) {
   }
 
   // B. Purchase Orders Pending Approval (For Director & Admin)
-  if (isDirector || isAdmin) {
+  if (canApprovePO && (isDirector || isAdmin || user?.permissions?.pts_po_approve === true)) {
     try {
       const pendingPOs = await queryAll(`
         SELECT po_no, vendor_name, project, po_value, status, approval_status, created_at

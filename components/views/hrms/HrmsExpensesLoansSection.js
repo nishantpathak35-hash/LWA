@@ -20,6 +20,8 @@ export function HrmsExpensesLoansSection({ employees = [], callRpc, isHR, canAcc
   const [loans, setLoans] = useState([]);
   const [loading, setLoading] = useState(false);
   const [receiptPreview, setReceiptPreview] = useState(null);
+  const [expReviewModal, setExpReviewModal] = useState(null);
+  const [loanReviewModal, setLoanReviewModal] = useState(null);
 
   const handleOpenReceipt = async (claim) => {
     if (!claim?.receipt_url) return;
@@ -108,18 +110,44 @@ export function HrmsExpensesLoansSection({ employees = [], callRpc, isHR, canAcc
       setExpForm({ ...expForm, amount: '', description: '', file: null });
       loadData();
     } catch (err) {
-      alert(err.message || 'Failed to submit expense claim');
+      showToast(err.message || 'Failed to submit expense claim', 'error');
     }
   };
 
-  const handleReviewExpense = async (claimId, action) => {
-    const promptLabel = action === 'mark_paid'
-      ? 'Payment Reference / Remarks (e.g. UTR / NEFT / Cash Ref):'
-      : `Remarks to ${action} expense claim:`;
-    const remarks = window.prompt(promptLabel);
-    if (remarks === null) return;
+  const openExpenseReviewModal = async (claim, action) => {
+    setExpReviewModal({
+      claim,
+      action,
+      remarks: '',
+      submitting: false,
+      previewBlobUrl: null,
+      previewMimeType: '',
+      previewLoading: Boolean(claim?.receipt_url)
+    });
+    if (claim?.receipt_url) {
+      try {
+        const { blobUrl, mimeType } = await previewProtectedFile(claim.receipt_url);
+        setExpReviewModal(prev => prev && prev.claim?.id === claim.id
+          ? { ...prev, previewBlobUrl: blobUrl, previewMimeType: mimeType, previewLoading: false }
+          : prev);
+      } catch {
+        setExpReviewModal(prev => prev && prev.claim?.id === claim.id ? { ...prev, previewLoading: false } : prev);
+      }
+    }
+  };
+
+  const closeExpenseReviewModal = () => {
+    if (expReviewModal?.previewBlobUrl) URL.revokeObjectURL(expReviewModal.previewBlobUrl);
+    setExpReviewModal(null);
+  };
+
+  const handleConfirmExpenseReview = async (e) => {
+    e.preventDefault();
+    if (!expReviewModal) return;
+    const { claim, action, remarks } = expReviewModal;
+    setExpReviewModal(prev => ({ ...prev, submitting: true }));
     try {
-      const res = await callRpc('reviewExpenseClaim', { claim_id: claimId, action, remarks });
+      const res = await callRpc('reviewExpenseClaim', { claim_id: claim.id, action, remarks });
       showToast(
         res.status === 'reimbursed'
           ? 'Expense marked as paid.'
@@ -127,9 +155,11 @@ export function HrmsExpensesLoansSection({ employees = [], callRpc, isHR, canAcc
             ? 'Approved Level 1 — sent to HR/Finance.'
             : `Expense claim ${res.status}.`
       );
+      closeExpenseReviewModal();
       loadData();
     } catch (err) {
-      alert(err.message || 'Failed to update expense claim');
+      showToast(err.message || 'Failed to update expense claim', 'error');
+      setExpReviewModal(prev => prev ? { ...prev, submitting: false } : null);
     }
   };
 
@@ -147,19 +177,23 @@ export function HrmsExpensesLoansSection({ employees = [], callRpc, isHR, canAcc
       setLoanForm({ ...loanForm, principal_amount: '', reason: '' });
       loadData();
     } catch (err) {
-      alert(err.message || 'Failed to submit loan request');
+      showToast(err.message || 'Failed to submit loan request', 'error');
     }
   };
 
-  const handleReviewLoan = async (loanId, action) => {
-    const remarks = window.prompt(`Remarks to ${action} loan/advance:`);
-    if (remarks === null) return;
+  const handleConfirmLoanReview = async (e) => {
+    e.preventDefault();
+    if (!loanReviewModal) return;
+    const { loan, action, remarks } = loanReviewModal;
+    setLoanReviewModal(prev => ({ ...prev, submitting: true }));
     try {
-      await callRpc('reviewLoanAdvance', { loan_id: loanId, action, remarks });
+      await callRpc('reviewLoanAdvance', { loan_id: loan.id, action, remarks });
       showToast(`Loan ${action === 'approve' ? 'approved' : 'rejected'}.`);
+      setLoanReviewModal(null);
       loadData();
     } catch (err) {
-      alert(err.message);
+      showToast(err.message || 'Failed to review loan request', 'error');
+      setLoanReviewModal(prev => prev ? { ...prev, submitting: false } : null);
     }
   };
 
@@ -250,12 +284,12 @@ export function HrmsExpensesLoansSection({ employees = [], callRpc, isHR, canAcc
                       <TableCell className="text-right space-x-1 whitespace-nowrap">
                         {!selfEmployeeId && allowApproveExp && c.status === 'pending' && (
                           <>
-                            <Button size="sm" onClick={() => handleReviewExpense(c.id, 'approve')} className="h-7 px-2 text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white">Approve</Button>
-                            <Button variant="outline" size="sm" onClick={() => handleReviewExpense(c.id, 'reject')} className="h-7 px-2 text-[11px] text-rose-500 border-rose-500/30">Reject</Button>
+                            <Button size="sm" onClick={() => openExpenseReviewModal(c, 'approve')} className="h-7 px-2 text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white">Approve</Button>
+                            <Button variant="outline" size="sm" onClick={() => openExpenseReviewModal(c, 'reject')} className="h-7 px-2 text-[11px] text-rose-500 border-rose-500/30">Reject</Button>
                           </>
                         )}
                         {!selfEmployeeId && allowMarkPaidExp && c.status === 'approved' && (
-                          <Button size="sm" onClick={() => handleReviewExpense(c.id, 'mark_paid')} className="h-7 px-2 text-[11px] bg-blue-600 hover:bg-blue-700 text-white">Mark Paid</Button>
+                          <Button size="sm" onClick={() => openExpenseReviewModal(c, 'mark_paid')} className="h-7 px-2 text-[11px] bg-blue-600 hover:bg-blue-700 text-white">Mark Paid</Button>
                         )}
                       </TableCell>
                     </TableRow>
@@ -312,8 +346,8 @@ export function HrmsExpensesLoansSection({ employees = [], callRpc, isHR, canAcc
                         <TableCell className="text-right space-x-1">
                           {(isHR || canAccessPayroll) && l.status === 'pending' && (
                             <>
-                              <Button size="sm" onClick={() => handleReviewLoan(l.id, 'approve')} className="h-7 px-2 text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white">Approve</Button>
-                              <Button variant="outline" size="sm" onClick={() => handleReviewLoan(l.id, 'reject')} className="h-7 px-2 text-[11px] text-rose-500 border-rose-500/30">Reject</Button>
+                              <Button size="sm" onClick={() => setLoanReviewModal({ loan: l, action: 'approve', remarks: '', submitting: false })} className="h-7 px-2 text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white">Approve</Button>
+                              <Button variant="outline" size="sm" onClick={() => setLoanReviewModal({ loan: l, action: 'reject', remarks: '', submitting: false })} className="h-7 px-2 text-[11px] text-rose-500 border-rose-500/30">Reject</Button>
                             </>
                           )}
                         </TableCell>
@@ -398,6 +432,118 @@ export function HrmsExpensesLoansSection({ employees = [], callRpc, isHR, canAcc
               </div>
             </form>
           </div>
+        </Dialog>
+      )}
+
+      {expReviewModal && (
+        <Dialog
+          open={!!expReviewModal}
+          onClose={closeExpenseReviewModal}
+          title={
+            expReviewModal.action === 'mark_paid'
+              ? 'Mark Expense Claim as Paid'
+              : expReviewModal.action === 'approve'
+                ? 'Review & Approve Expense Claim'
+                : 'Reject Expense Claim'
+          }
+          maxWidth="max-w-3xl"
+        >
+          <form onSubmit={handleConfirmExpenseReview} className="space-y-4 text-xs">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Left: Claim Details & Remarks */}
+              <div className="space-y-3">
+                <div className="p-3 rounded-xl bg-muted/40 border border-border space-y-1.5">
+                  <div className="font-bold text-sm text-foreground">{expReviewModal.claim.employee_name} ({expReviewModal.claim.employee_id})</div>
+                  <div className="text-muted-foreground">{expReviewModal.claim.expense_date} · {expReviewModal.claim.category}</div>
+                  <div className="text-base font-black text-primary">₹{Number(expReviewModal.claim.amount || 0).toLocaleString('en-IN')}</div>
+                  <div className="text-foreground pt-1 border-t border-border/60">{expReviewModal.claim.description}</div>
+                </div>
+                <div>
+                  <label className="font-medium block mb-1">
+                    {expReviewModal.action === 'mark_paid' ? 'Payment Reference / UTR / Mode' : 'Approval / Review Remarks'}
+                  </label>
+                  <Textarea
+                    rows={3}
+                    value={expReviewModal.remarks}
+                    onChange={(e) => setExpReviewModal(prev => ({ ...prev, remarks: e.target.value }))}
+                    placeholder={expReviewModal.action === 'mark_paid' ? 'e.g. UTR / NEFT / Cash Ref...' : 'Enter review remarks (optional)...'}
+                    className="text-xs"
+                    required={expReviewModal.action === 'reject'}
+                  />
+                </div>
+              </div>
+
+              {/* Right: Inline Supporting Document */}
+              <div className="rounded-xl border border-border bg-muted/20 p-2 flex flex-col justify-between min-h-[220px]">
+                <div className="text-[11px] font-bold uppercase text-muted-foreground px-1 pb-1">Supporting Document</div>
+                {expReviewModal.previewLoading ? (
+                  <div className="flex-1 flex items-center justify-center text-muted-foreground">Loading document preview...</div>
+                ) : expReviewModal.previewBlobUrl ? (
+                  String(expReviewModal.previewMimeType || '').startsWith('image/') ? (
+                    <img src={expReviewModal.previewBlobUrl} alt="Receipt" className="max-h-60 w-auto mx-auto object-contain rounded-lg" />
+                  ) : (
+                    <iframe src={expReviewModal.previewBlobUrl} title="Receipt Preview" className="w-full h-60 border-0 rounded-lg" />
+                  )
+                ) : (
+                  <div className="flex-1 flex items-center justify-center text-muted-foreground">No supporting document attached</div>
+                )}
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-border">
+              <Button type="button" variant="outline" size="sm" onClick={closeExpenseReviewModal}>Cancel</Button>
+              <Button
+                type="submit"
+                size="sm"
+                disabled={expReviewModal.submitting}
+                className={cn(
+                  'text-white',
+                  expReviewModal.action === 'reject' ? 'bg-rose-600 hover:bg-rose-700' :
+                  expReviewModal.action === 'mark_paid' ? 'bg-blue-600 hover:bg-blue-700' :
+                  'bg-emerald-600 hover:bg-emerald-700'
+                )}
+              >
+                {expReviewModal.submitting ? 'Processing...' : (
+                  expReviewModal.action === 'mark_paid' ? 'Confirm Mark as Paid' :
+                  expReviewModal.action === 'approve' ? 'Confirm Approve' : 'Confirm Reject'
+                )}
+              </Button>
+            </div>
+          </form>
+        </Dialog>
+      )}
+
+      {loanReviewModal && (
+        <Dialog
+          open={!!loanReviewModal}
+          onClose={() => setLoanReviewModal(null)}
+          title={loanReviewModal.action === 'approve' ? 'Approve Salary Advance / Loan' : 'Reject Salary Advance / Loan'}
+          maxWidth="max-w-md"
+        >
+          <form onSubmit={handleConfirmLoanReview} className="space-y-3 text-xs">
+            <div className="p-3 rounded-xl bg-muted/40 border border-border space-y-1">
+              <div className="font-bold">{loanReviewModal.loan.employee_name} ({loanReviewModal.loan.employee_id})</div>
+              <div className="text-primary font-black text-sm">₹{Number(loanReviewModal.loan.principal_amount || 0).toLocaleString('en-IN')} · {loanReviewModal.loan.total_installments} EMIs</div>
+              <div className="text-muted-foreground">{loanReviewModal.loan.reason}</div>
+            </div>
+            <div>
+              <label className="font-medium block mb-1">Review Remarks</label>
+              <Textarea
+                rows={2}
+                value={loanReviewModal.remarks}
+                onChange={(e) => setLoanReviewModal(prev => ({ ...prev, remarks: e.target.value }))}
+                placeholder="Enter remarks..."
+                required={loanReviewModal.action === 'reject'}
+                className="text-xs"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2 border-t border-border">
+              <Button type="button" variant="outline" size="sm" onClick={() => setLoanReviewModal(null)}>Cancel</Button>
+              <Button type="submit" size="sm" disabled={loanReviewModal.submitting} className={loanReviewModal.action === 'reject' ? 'bg-rose-600 text-white' : 'bg-emerald-600 text-white'}>
+                {loanReviewModal.submitting ? 'Saving...' : (loanReviewModal.action === 'approve' ? 'Confirm Approve' : 'Confirm Reject')}
+              </Button>
+            </div>
+          </form>
         </Dialog>
       )}
 

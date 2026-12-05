@@ -47,15 +47,24 @@ export function HrmsComplianceFnfSection({ employees = [], callRpc, isHR, showTo
     loadData();
   }, [loadData]);
 
-  const handleReviewTax = async (id, status) => {
-    const remarks = window.prompt(`Remarks for ${status}:`);
-    if (remarks === null) return;
+  const [taxReviewModal, setTaxReviewModal] = useState(null);
+
+  const handleReviewTax = (id, status) => {
+    setTaxReviewModal({ id, status, remarks: '', submitting: false });
+  };
+
+  const handleConfirmTaxReview = async (e) => {
+    e.preventDefault();
+    if (!taxReviewModal) return;
+    setTaxReviewModal(prev => ({ ...prev, submitting: true }));
     try {
-      await callRpc('reviewTaxDeclaration', { declaration_id: id, status, review_remarks: remarks });
-      showToast(`Tax declaration marked ${status}.`);
+      await callRpc('reviewTaxDeclaration', { declaration_id: taxReviewModal.id, status: taxReviewModal.status, review_remarks: taxReviewModal.remarks });
+      showToast(`Tax declaration marked ${taxReviewModal.status}.`);
+      setTaxReviewModal(null);
       loadData();
     } catch (err) {
-      alert(err.message || 'Review failed');
+      showToast(err.message || 'Review failed', 'error');
+      setTaxReviewModal(prev => prev ? { ...prev, submitting: false } : null);
     }
   };
 
@@ -382,6 +391,29 @@ export function HrmsComplianceFnfSection({ employees = [], callRpc, isHR, showTo
             </CardContent>
           </Card>
         </div>
+      )}
+      {taxReviewModal && (
+        <Dialog open={!!taxReviewModal} onClose={() => setTaxReviewModal(null)} title={`Tax Declaration Review (${taxReviewModal.status})`} maxWidth="max-w-md">
+          <form onSubmit={handleConfirmTaxReview} className="space-y-3 text-xs">
+            <div>
+              <label className="font-medium block mb-1">Review Remarks</label>
+              <Textarea
+                rows={3}
+                value={taxReviewModal.remarks}
+                onChange={(e) => setTaxReviewModal(prev => ({ ...prev, remarks: e.target.value }))}
+                placeholder="Enter verification / rejection remarks..."
+                required={taxReviewModal.status === 'rejected'}
+                className="text-xs"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2 border-t border-border">
+              <Button type="button" variant="outline" size="sm" onClick={() => setTaxReviewModal(null)}>Cancel</Button>
+              <Button type="submit" size="sm" disabled={taxReviewModal.submitting}>
+                {taxReviewModal.submitting ? 'Saving...' : 'Confirm'}
+              </Button>
+            </div>
+          </form>
+        </Dialog>
       )}
     </div>
   );

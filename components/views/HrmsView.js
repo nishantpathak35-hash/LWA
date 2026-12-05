@@ -33,6 +33,14 @@ import {
   HrmsLeaveAutomationSection
 } from './hrms/HrmsOperationsExtrasSection';
 
+const SUBMODULE_GROUPS = [
+  { id: 'people', label: 'Overview & Staff', tabs: ['dashboard', 'directory', 'allocation', 'documents', 'onboarding_exit', 'hr_letters', 'org_chart'] },
+  { id: 'time', label: 'Time & Leave', tabs: ['attendance', 'live_tracking', 'leave', 'leave_automation', 'comp_off', 'shifts', 'holidays', 'approvals'] },
+  { id: 'payroll', label: 'Payroll & Tax', tabs: ['salary_payslips', 'tax_compliance', 'expenses_loans', 'payroll_export'] },
+  { id: 'growth', label: 'Operations & Growth', tabs: ['pms', 'assets', 'helpdesk', 'policies', 'analytics'] },
+  { id: 'config', label: 'Settings', tabs: ['settings'] }
+];
+
 // Submodules
 const SUBMODULES = [
   { id: 'dashboard', label: 'HR Dashboard', icon: TrendingUp },
@@ -215,7 +223,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
     return Array.from(set);
   }, [baseDepartments, customDepartments, employees, employeeFormData?.department]);
 
-  const handleAddCustomDepartment = () => {
+  const handleAddCustomDepartment = async () => {
     const clean = customDeptInput.trim();
     if (!clean) return;
     setCustomDepartments(prev => {
@@ -223,11 +231,24 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
       try { localStorage.setItem('hrms_custom_departments', JSON.stringify(next)); } catch {}
       return next;
     });
+    try { await callRpc('saveHrmsDepartment', { name: clean }); } catch {}
     setEmployeeFormData(prev => ({ ...prev, department: clean }));
     setCustomDeptInput('');
     setAddingCustomDept(false);
-    showToast(`Department "${clean}" added.`);
+    showToast(`Department "${clean}" saved.`);
   };
+
+  useEffect(() => {
+    callRpc('listHrmsDepartments', {}).then(res => {
+      if (Array.isArray(res) && res.length > 0) {
+        setCustomDepartments(prev => {
+          const merged = Array.from(new Set([...prev, ...res]));
+          try { localStorage.setItem('hrms_custom_departments', JSON.stringify(merged)); } catch {}
+          return merged;
+        });
+      }
+    }).catch(() => {});
+  }, [callRpc]);
 
   const [leaveTypeModalOpen, setLeaveTypeModalOpen] = useState(false);
   const [allLeaveTypes, setAllLeaveTypes] = useState([]);
@@ -942,37 +963,76 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
         </div>
       </div>
 
-      {/* Submodule Navigation Tabs */}
-      {!hideTabsBar && (
-        <div className="border-b border-border bg-muted/30 px-6 py-2 overflow-x-auto scrollbar-none flex items-center gap-1.5">
-          {SUBMODULES.filter(t => canViewHrmsSubmodule(user, t.id) && (!t.payrollOnly || canAccessPayroll)).map(tab => {
-            const Icon = tab.icon;
-            const isActive = activeTab === tab.id;
-            const badgeCount = tab.badgeKey === 'approvals' ? approvalsSummary.totalPending : 0;
+      {/* Grouped Submodule Navigation Tabs */}
+      {!hideTabsBar && (() => {
+        const visibleTabs = SUBMODULES.filter(t => canViewHrmsSubmodule(user, t.id) && (!t.payrollOnly || canAccessPayroll));
+        const visibleSet = new Set(visibleTabs.map(t => t.id));
+        const activeGroup = SUBMODULE_GROUPS.find(g => g.tabs.includes(activeTab)) || SUBMODULE_GROUPS[0];
+        const groupTabs = visibleTabs.filter(t => activeGroup.tabs.includes(t.id));
 
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={cn(
-                  'flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all',
-                  isActive
-                    ? 'bg-background text-foreground shadow-xs font-semibold border border-border'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-background/50'
-                )}
-              >
-                <Icon className={cn('w-3.5 h-3.5', isActive ? 'text-primary' : 'text-muted-foreground')} />
-                <span>{tab.label}</span>
-                {badgeCount > 0 && (
-                  <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-500 border border-amber-500/40">
-                    {badgeCount}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      )}
+        return (
+          <div className="border-b border-border bg-muted/30 px-6 py-2 space-y-2">
+            {/* Category Pills */}
+            <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none">
+              {SUBMODULE_GROUPS.filter(g => g.tabs.some(tid => visibleSet.has(tid))).map(g => {
+                const isGroupActive = activeGroup.id === g.id;
+                const groupBadge = g.tabs.includes('approvals') ? approvalsSummary.totalPending : 0;
+                return (
+                  <button
+                    key={g.id}
+                    type="button"
+                    onClick={() => {
+                      const firstTab = g.tabs.find(tid => visibleSet.has(tid));
+                      if (firstTab && !g.tabs.includes(activeTab)) setActiveTab(firstTab);
+                    }}
+                    className={cn(
+                      'px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider whitespace-nowrap transition-all flex items-center gap-1.5',
+                      isGroupActive
+                        ? 'bg-primary text-primary-foreground shadow-xs'
+                        : 'bg-background/60 text-muted-foreground hover:text-foreground border border-border/60'
+                    )}
+                  >
+                    <span>{g.label}</span>
+                    {groupBadge > 0 && (
+                      <span className={cn('px-1.5 rounded-full text-[10px]', isGroupActive ? 'bg-white/20 text-white' : 'bg-amber-500/20 text-amber-600 dark:text-amber-400')}>
+                        {groupBadge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+            {/* Active Group Submodules */}
+            <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none">
+              {groupTabs.map(tab => {
+                const Icon = tab.icon;
+                const isActive = activeTab === tab.id;
+                const badgeCount = tab.badgeKey === 'approvals' ? approvalsSummary.totalPending : 0;
+                return (
+                  <button
+                    key={tab.id}
+                    onClick={() => setActiveTab(tab.id)}
+                    className={cn(
+                      'flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all',
+                      isActive
+                        ? 'bg-background text-foreground shadow-xs font-semibold border border-border'
+                        : 'text-muted-foreground hover:text-foreground hover:bg-background/50'
+                    )}
+                  >
+                    <Icon className={cn('w-3.5 h-3.5', isActive ? 'text-primary' : 'text-muted-foreground')} />
+                    <span>{tab.label}</span>
+                    {badgeCount > 0 && (
+                      <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-500 border border-amber-500/40">
+                        {badgeCount}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Main Workspace */}
       <div className="flex-1 overflow-y-auto p-6 space-y-6">
@@ -1415,6 +1475,61 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                 </Table>
               </CardContent>
             </Card>
+
+            {/* Pending Expenses & Loans Summary */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <Card className="bg-card border-border shadow-xs">
+                <CardHeader className="p-4 border-b border-border flex items-center justify-between">
+                  <CardTitle className="text-xs font-bold flex items-center gap-2">
+                    <Receipt className="w-4 h-4 text-primary" /> Pending Expense Claims ({(approvalsSummary.expenses || []).length})
+                  </CardTitle>
+                  <Button size="sm" variant="outline" onClick={() => setActiveTab('expenses_loans')} className="h-7 text-[11px]">
+                    Review &amp; View Docs
+                  </Button>
+                </CardHeader>
+                <CardContent className="p-3 space-y-2">
+                  {(approvalsSummary.expenses || []).length === 0 ? (
+                    <div className="text-xs text-muted-foreground py-3 text-center">No pending expense claims.</div>
+                  ) : (
+                    (approvalsSummary.expenses || []).slice(0, 5).map(exp => (
+                      <div key={exp.id} className="p-2.5 rounded-lg border border-border flex items-center justify-between gap-2 text-xs">
+                        <div>
+                          <div className="font-bold">{exp.employee_name} <span className="text-muted-foreground font-normal">({exp.category})</span></div>
+                          <div className="text-[11px] text-muted-foreground">{exp.expense_date} · {exp.description}</div>
+                        </div>
+                        <div className="font-mono font-bold text-primary shrink-0">₹{Number(exp.amount || 0).toLocaleString('en-IN')}</div>
+                      </div>
+                    ))
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card className="bg-card border-border shadow-xs">
+                <CardHeader className="p-4 border-b border-border flex items-center justify-between">
+                  <CardTitle className="text-xs font-bold flex items-center gap-2">
+                    <IndianRupee className="w-4 h-4 text-primary" /> Pending Salary Advances &amp; Loans ({(approvalsSummary.loans || []).length})
+                  </CardTitle>
+                  <Button size="sm" variant="outline" onClick={() => setActiveTab('expenses_loans')} className="h-7 text-[11px]">
+                    Review Loans
+                  </Button>
+                </CardHeader>
+                <CardContent className="p-3 space-y-2">
+                  {(approvalsSummary.loans || []).length === 0 ? (
+                    <div className="text-xs text-muted-foreground py-3 text-center">No pending advance or loan requests.</div>
+                  ) : (
+                    (approvalsSummary.loans || []).slice(0, 5).map(ln => (
+                      <div key={ln.id} className="p-2.5 rounded-lg border border-border flex items-center justify-between gap-2 text-xs">
+                        <div>
+                          <div className="font-bold">{ln.employee_name}</div>
+                          <div className="text-[11px] text-muted-foreground">{ln.total_installments} EMIs · {ln.reason}</div>
+                        </div>
+                        <div className="font-mono font-bold text-amber-500 shrink-0">₹{Number(ln.principal_amount || 0).toLocaleString('en-IN')}</div>
+                      </div>
+                    ))
+                  )}
+                </CardContent>
+              </Card>
+            </div>
           </div>
         )}
 
@@ -1663,6 +1778,61 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                 </Table>
               </CardContent>
             </Card>
+
+            {/* Pending Expenses & Loans Summary */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <Card className="bg-card border-border shadow-xs">
+                <CardHeader className="p-4 border-b border-border flex items-center justify-between">
+                  <CardTitle className="text-xs font-bold flex items-center gap-2">
+                    <Receipt className="w-4 h-4 text-primary" /> Pending Expense Claims ({(approvalsSummary.expenses || []).length})
+                  </CardTitle>
+                  <Button size="sm" variant="outline" onClick={() => setActiveTab('expenses_loans')} className="h-7 text-[11px]">
+                    Review &amp; View Docs
+                  </Button>
+                </CardHeader>
+                <CardContent className="p-3 space-y-2">
+                  {(approvalsSummary.expenses || []).length === 0 ? (
+                    <div className="text-xs text-muted-foreground py-3 text-center">No pending expense claims.</div>
+                  ) : (
+                    (approvalsSummary.expenses || []).slice(0, 5).map(exp => (
+                      <div key={exp.id} className="p-2.5 rounded-lg border border-border flex items-center justify-between gap-2 text-xs">
+                        <div>
+                          <div className="font-bold">{exp.employee_name} <span className="text-muted-foreground font-normal">({exp.category})</span></div>
+                          <div className="text-[11px] text-muted-foreground">{exp.expense_date} · {exp.description}</div>
+                        </div>
+                        <div className="font-mono font-bold text-primary shrink-0">₹{Number(exp.amount || 0).toLocaleString('en-IN')}</div>
+                      </div>
+                    ))
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card className="bg-card border-border shadow-xs">
+                <CardHeader className="p-4 border-b border-border flex items-center justify-between">
+                  <CardTitle className="text-xs font-bold flex items-center gap-2">
+                    <IndianRupee className="w-4 h-4 text-primary" /> Pending Salary Advances &amp; Loans ({(approvalsSummary.loans || []).length})
+                  </CardTitle>
+                  <Button size="sm" variant="outline" onClick={() => setActiveTab('expenses_loans')} className="h-7 text-[11px]">
+                    Review Loans
+                  </Button>
+                </CardHeader>
+                <CardContent className="p-3 space-y-2">
+                  {(approvalsSummary.loans || []).length === 0 ? (
+                    <div className="text-xs text-muted-foreground py-3 text-center">No pending advance or loan requests.</div>
+                  ) : (
+                    (approvalsSummary.loans || []).slice(0, 5).map(ln => (
+                      <div key={ln.id} className="p-2.5 rounded-lg border border-border flex items-center justify-between gap-2 text-xs">
+                        <div>
+                          <div className="font-bold">{ln.employee_name}</div>
+                          <div className="text-[11px] text-muted-foreground">{ln.total_installments} EMIs · {ln.reason}</div>
+                        </div>
+                        <div className="font-mono font-bold text-amber-500 shrink-0">₹{Number(ln.principal_amount || 0).toLocaleString('en-IN')}</div>
+                      </div>
+                    ))
+                  )}
+                </CardContent>
+              </Card>
+            </div>
           </div>
         )}
 
@@ -1873,6 +2043,61 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                 </Table>
               </CardContent>
             </Card>
+
+            {/* Pending Expenses & Loans Summary */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <Card className="bg-card border-border shadow-xs">
+                <CardHeader className="p-4 border-b border-border flex items-center justify-between">
+                  <CardTitle className="text-xs font-bold flex items-center gap-2">
+                    <Receipt className="w-4 h-4 text-primary" /> Pending Expense Claims ({(approvalsSummary.expenses || []).length})
+                  </CardTitle>
+                  <Button size="sm" variant="outline" onClick={() => setActiveTab('expenses_loans')} className="h-7 text-[11px]">
+                    Review &amp; View Docs
+                  </Button>
+                </CardHeader>
+                <CardContent className="p-3 space-y-2">
+                  {(approvalsSummary.expenses || []).length === 0 ? (
+                    <div className="text-xs text-muted-foreground py-3 text-center">No pending expense claims.</div>
+                  ) : (
+                    (approvalsSummary.expenses || []).slice(0, 5).map(exp => (
+                      <div key={exp.id} className="p-2.5 rounded-lg border border-border flex items-center justify-between gap-2 text-xs">
+                        <div>
+                          <div className="font-bold">{exp.employee_name} <span className="text-muted-foreground font-normal">({exp.category})</span></div>
+                          <div className="text-[11px] text-muted-foreground">{exp.expense_date} · {exp.description}</div>
+                        </div>
+                        <div className="font-mono font-bold text-primary shrink-0">₹{Number(exp.amount || 0).toLocaleString('en-IN')}</div>
+                      </div>
+                    ))
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card className="bg-card border-border shadow-xs">
+                <CardHeader className="p-4 border-b border-border flex items-center justify-between">
+                  <CardTitle className="text-xs font-bold flex items-center gap-2">
+                    <IndianRupee className="w-4 h-4 text-primary" /> Pending Salary Advances &amp; Loans ({(approvalsSummary.loans || []).length})
+                  </CardTitle>
+                  <Button size="sm" variant="outline" onClick={() => setActiveTab('expenses_loans')} className="h-7 text-[11px]">
+                    Review Loans
+                  </Button>
+                </CardHeader>
+                <CardContent className="p-3 space-y-2">
+                  {(approvalsSummary.loans || []).length === 0 ? (
+                    <div className="text-xs text-muted-foreground py-3 text-center">No pending advance or loan requests.</div>
+                  ) : (
+                    (approvalsSummary.loans || []).slice(0, 5).map(ln => (
+                      <div key={ln.id} className="p-2.5 rounded-lg border border-border flex items-center justify-between gap-2 text-xs">
+                        <div>
+                          <div className="font-bold">{ln.employee_name}</div>
+                          <div className="text-[11px] text-muted-foreground">{ln.total_installments} EMIs · {ln.reason}</div>
+                        </div>
+                        <div className="font-mono font-bold text-amber-500 shrink-0">₹{Number(ln.principal_amount || 0).toLocaleString('en-IN')}</div>
+                      </div>
+                    ))
+                  )}
+                </CardContent>
+              </Card>
+            </div>
           </div>
         )}
 
@@ -2467,6 +2692,61 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                 </Table>
               </CardContent>
             </Card>
+
+            {/* Pending Expenses & Loans Summary */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <Card className="bg-card border-border shadow-xs">
+                <CardHeader className="p-4 border-b border-border flex items-center justify-between">
+                  <CardTitle className="text-xs font-bold flex items-center gap-2">
+                    <Receipt className="w-4 h-4 text-primary" /> Pending Expense Claims ({(approvalsSummary.expenses || []).length})
+                  </CardTitle>
+                  <Button size="sm" variant="outline" onClick={() => setActiveTab('expenses_loans')} className="h-7 text-[11px]">
+                    Review &amp; View Docs
+                  </Button>
+                </CardHeader>
+                <CardContent className="p-3 space-y-2">
+                  {(approvalsSummary.expenses || []).length === 0 ? (
+                    <div className="text-xs text-muted-foreground py-3 text-center">No pending expense claims.</div>
+                  ) : (
+                    (approvalsSummary.expenses || []).slice(0, 5).map(exp => (
+                      <div key={exp.id} className="p-2.5 rounded-lg border border-border flex items-center justify-between gap-2 text-xs">
+                        <div>
+                          <div className="font-bold">{exp.employee_name} <span className="text-muted-foreground font-normal">({exp.category})</span></div>
+                          <div className="text-[11px] text-muted-foreground">{exp.expense_date} · {exp.description}</div>
+                        </div>
+                        <div className="font-mono font-bold text-primary shrink-0">₹{Number(exp.amount || 0).toLocaleString('en-IN')}</div>
+                      </div>
+                    ))
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card className="bg-card border-border shadow-xs">
+                <CardHeader className="p-4 border-b border-border flex items-center justify-between">
+                  <CardTitle className="text-xs font-bold flex items-center gap-2">
+                    <IndianRupee className="w-4 h-4 text-primary" /> Pending Salary Advances &amp; Loans ({(approvalsSummary.loans || []).length})
+                  </CardTitle>
+                  <Button size="sm" variant="outline" onClick={() => setActiveTab('expenses_loans')} className="h-7 text-[11px]">
+                    Review Loans
+                  </Button>
+                </CardHeader>
+                <CardContent className="p-3 space-y-2">
+                  {(approvalsSummary.loans || []).length === 0 ? (
+                    <div className="text-xs text-muted-foreground py-3 text-center">No pending advance or loan requests.</div>
+                  ) : (
+                    (approvalsSummary.loans || []).slice(0, 5).map(ln => (
+                      <div key={ln.id} className="p-2.5 rounded-lg border border-border flex items-center justify-between gap-2 text-xs">
+                        <div>
+                          <div className="font-bold">{ln.employee_name}</div>
+                          <div className="text-[11px] text-muted-foreground">{ln.total_installments} EMIs · {ln.reason}</div>
+                        </div>
+                        <div className="font-mono font-bold text-amber-500 shrink-0">₹{Number(ln.principal_amount || 0).toLocaleString('en-IN')}</div>
+                      </div>
+                    ))
+                  )}
+                </CardContent>
+              </Card>
+            </div>
           </div>
         )}
 
@@ -3014,6 +3294,61 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                 </Table>
               </CardContent>
             </Card>
+
+            {/* Pending Expenses & Loans Summary */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <Card className="bg-card border-border shadow-xs">
+                <CardHeader className="p-4 border-b border-border flex items-center justify-between">
+                  <CardTitle className="text-xs font-bold flex items-center gap-2">
+                    <Receipt className="w-4 h-4 text-primary" /> Pending Expense Claims ({(approvalsSummary.expenses || []).length})
+                  </CardTitle>
+                  <Button size="sm" variant="outline" onClick={() => setActiveTab('expenses_loans')} className="h-7 text-[11px]">
+                    Review &amp; View Docs
+                  </Button>
+                </CardHeader>
+                <CardContent className="p-3 space-y-2">
+                  {(approvalsSummary.expenses || []).length === 0 ? (
+                    <div className="text-xs text-muted-foreground py-3 text-center">No pending expense claims.</div>
+                  ) : (
+                    (approvalsSummary.expenses || []).slice(0, 5).map(exp => (
+                      <div key={exp.id} className="p-2.5 rounded-lg border border-border flex items-center justify-between gap-2 text-xs">
+                        <div>
+                          <div className="font-bold">{exp.employee_name} <span className="text-muted-foreground font-normal">({exp.category})</span></div>
+                          <div className="text-[11px] text-muted-foreground">{exp.expense_date} · {exp.description}</div>
+                        </div>
+                        <div className="font-mono font-bold text-primary shrink-0">₹{Number(exp.amount || 0).toLocaleString('en-IN')}</div>
+                      </div>
+                    ))
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card className="bg-card border-border shadow-xs">
+                <CardHeader className="p-4 border-b border-border flex items-center justify-between">
+                  <CardTitle className="text-xs font-bold flex items-center gap-2">
+                    <IndianRupee className="w-4 h-4 text-primary" /> Pending Salary Advances &amp; Loans ({(approvalsSummary.loans || []).length})
+                  </CardTitle>
+                  <Button size="sm" variant="outline" onClick={() => setActiveTab('expenses_loans')} className="h-7 text-[11px]">
+                    Review Loans
+                  </Button>
+                </CardHeader>
+                <CardContent className="p-3 space-y-2">
+                  {(approvalsSummary.loans || []).length === 0 ? (
+                    <div className="text-xs text-muted-foreground py-3 text-center">No pending advance or loan requests.</div>
+                  ) : (
+                    (approvalsSummary.loans || []).slice(0, 5).map(ln => (
+                      <div key={ln.id} className="p-2.5 rounded-lg border border-border flex items-center justify-between gap-2 text-xs">
+                        <div>
+                          <div className="font-bold">{ln.employee_name}</div>
+                          <div className="text-[11px] text-muted-foreground">{ln.total_installments} EMIs · {ln.reason}</div>
+                        </div>
+                        <div className="font-mono font-bold text-amber-500 shrink-0">₹{Number(ln.principal_amount || 0).toLocaleString('en-IN')}</div>
+                      </div>
+                    ))
+                  )}
+                </CardContent>
+              </Card>
+            </div>
           </div>
         )}
 

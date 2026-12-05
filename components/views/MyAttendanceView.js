@@ -31,6 +31,16 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [successToast, setSuccessToast] = useState(null);
+  const [errorToast, setErrorToast] = useState(null);
+  const triggerToast = useCallback((msg, type = 'success') => {
+    if (type === 'error') {
+      setErrorToast(msg);
+      setTimeout(() => setErrorToast(null), 5000);
+    } else {
+      setSuccessToast(msg);
+      setTimeout(() => setSuccessToast(null), 4000);
+    }
+  }, []);
 
   // Profile and today's state
   const [employeeProfile, setEmployeeProfile] = useState(null);
@@ -894,7 +904,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
         </div>
       </div>
 
-      {/* ── Success Alert Toast ── */}
+      {/* ── Success / Error Alert Toast ── */}
       {successToast && (
         <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-medium flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -902,6 +912,17 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
             <span>{successToast}</span>
           </div>
           <button onClick={() => setSuccessToast(null)} className="p-1 hover:text-emerald-300">
+            ✕
+          </button>
+        </div>
+      )}
+      {errorToast && (
+        <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-600 dark:text-rose-400 text-xs font-medium flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0 text-rose-500" />
+            <span>{errorToast}</span>
+          </div>
+          <button onClick={() => setErrorToast(null)} className="p-1 hover:text-rose-300">
             ✕
           </button>
         </div>
@@ -2463,7 +2484,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
           callRpc={callRpc}
           isHR={false}
           selfEmployeeId={employeeProfile.employee_id}
-          showToast={(m) => { setSuccessToast(m); setTimeout(() => setSuccessToast(null), 4000); }}
+          showToast={triggerToast}
         />
       )}
 
@@ -2726,7 +2747,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
       {activeTab === 'tax' && employeeProfile?.employee_id && (
         <EmployeeTaxDeclarationSection
           callRpc={callRpc}
-          showToast={(m) => { setSuccessToast(m); setTimeout(() => setSuccessToast(null), 4000); }}
+          showToast={triggerToast}
           companyDetails={companySettings}
           selfEmployeeId={employeeProfile.employee_id}
         />
@@ -2739,7 +2760,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
           isHR={false}
           canAccessPayroll={false}
           selfEmployeeId={employeeProfile.employee_id}
-          showToast={(m) => { setSuccessToast(m); setTimeout(() => setSuccessToast(null), 4000); }}
+          showToast={triggerToast}
         />
       )}
 
@@ -2747,7 +2768,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
       {activeTab === 'pms' && employeeProfile?.employee_id && (
         <EmployeePmsSection
           callRpc={callRpc}
-          showToast={(m) => { setSuccessToast(m); setTimeout(() => setSuccessToast(null), 4000); }}
+          showToast={triggerToast}
           selfEmployeeId={employeeProfile.employee_id}
         />
       )}
@@ -2758,7 +2779,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
           callRpc={callRpc}
           isHR={false}
           selfEmployeeId={employeeProfile.employee_id}
-          showToast={(m) => { setSuccessToast(m); setTimeout(() => setSuccessToast(null), 4000); }}
+          showToast={triggerToast}
         />
       )}
 
@@ -2769,7 +2790,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
           isHR={false}
           selfEmployeeId={employeeProfile.employee_id}
           companyDetails={companySettings}
-          showToast={(m) => { setSuccessToast(m); setTimeout(() => setSuccessToast(null), 4000); }}
+          showToast={triggerToast}
         />
       )}
 
@@ -2779,7 +2800,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
           callRpc={callRpc}
           isHR={false}
           selfEmployeeId={employeeProfile.employee_id}
-          showToast={(m) => { setSuccessToast(m); setTimeout(() => setSuccessToast(null), 4000); }}
+          showToast={triggerToast}
         />
       )}
 
