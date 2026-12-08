@@ -32,13 +32,14 @@ import {
   HrmsOrgChartSection,
   HrmsLeaveAutomationSection
 } from './hrms/HrmsOperationsExtrasSection';
+import HrmsUsersAccessSection from './hrms/HrmsUsersAccessSection';
 
 const SUBMODULE_GROUPS = [
   { id: 'people', label: 'Overview & Staff', tabs: ['dashboard', 'directory', 'allocation', 'documents', 'onboarding_exit', 'hr_letters', 'org_chart'] },
   { id: 'time', label: 'Time & Leave', tabs: ['attendance', 'live_tracking', 'leave', 'leave_automation', 'comp_off', 'shifts', 'holidays', 'approvals'] },
   { id: 'payroll', label: 'Payroll & Tax', tabs: ['salary_payslips', 'tax_compliance', 'expenses_loans', 'payroll_export'] },
   { id: 'growth', label: 'Operations & Growth', tabs: ['pms', 'assets', 'helpdesk', 'policies', 'analytics'] },
-  { id: 'config', label: 'Settings', tabs: ['settings'] }
+  { id: 'config', label: 'Settings', tabs: ['settings', 'users_access'] }
 ];
 
 // Submodules
@@ -67,7 +68,8 @@ const SUBMODULES = [
   { id: 'policies', label: 'Policies & Announcements', icon: Bell },
   { id: 'analytics', label: 'Reports & Analytics', icon: Sparkles },
   { id: 'payroll_export', label: 'Payroll Attendance Export', icon: FileSpreadsheet, payrollOnly: true },
-  { id: 'settings', label: 'HRMS Settings', icon: Settings }
+  { id: 'settings', label: 'HRMS Settings', icon: Settings },
+  { id: 'users_access', label: 'Users & Access', icon: ShieldCheck }
 ];
 
 export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTabChange, hideTabsBar = false }) {
@@ -76,7 +78,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
   const isHR = useMemo(() => {
     if (!user) return false;
     if (isSuperAdmin(user.email)) return true;
-    const roles = user.roles || [];
+    const roles = (user.roles || []).map(r => String(r).toLowerCase().trim());
     return roles.some(r => ['admin', 'director', 'hr', 'hr_admin', 'operations'].includes(r));
   }, [user]);
 
@@ -88,7 +90,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
     }
     if (hasUserPermission(user, 'view_payroll') || hasUserPermission(user, 'payroll_manage')) return true;
     if (isHR) return true;
-    const roles = user?.roles || [];
+    const roles = (user?.roles || []).map(r => String(r).toLowerCase().trim());
     return roles.some(r => ['finance', 'accountant'].includes(r));
   }, [isHR, user]);
 
@@ -3066,6 +3068,10 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
 
         {activeTab === 'leave_automation' && (
           <HrmsLeaveAutomationSection callRpc={callRpc} isHR={isHR} showToast={showToast} />
+        )}
+
+        {activeTab === 'users_access' && (
+          <HrmsUsersAccessSection showToast={showToast} />
         )}
 
         {/* ───────────────────────────────────────────────────────── */}

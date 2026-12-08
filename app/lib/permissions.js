@@ -37,24 +37,38 @@ export const PTS_MODULE_KEYS = [
 
 export const HRMS_SUBMODULE_KEYS = [
   { key: 'dashboard', label: 'HRMS Dashboard' },
-  { key: 'employees', label: 'Employee Master' },
+  { key: 'directory', label: 'Employee Directory' },
+  { key: 'allocation', label: 'Site & Project Allocation' },
+  { key: 'documents', label: 'Employee Documents' },
+  { key: 'onboarding_exit', label: 'Onboarding & Exit' },
+  { key: 'hr_letters', label: 'HR Letters' },
   { key: 'attendance', label: 'Daily Attendance' },
-  { key: 'leaves', label: 'Leave Requests' },
+  { key: 'live_tracking', label: 'Live Site Tracking' },
+  { key: 'leave', label: 'Leave Management' },
+  { key: 'leave_automation', label: 'Accrual & Workflows' },
+  { key: 'comp_off', label: 'Compensatory Off' },
   { key: 'shifts', label: 'Shifts & Roster' },
   { key: 'holidays', label: 'Holiday Calendar' },
-  { key: 'approvals', label: 'Approval Queue' },
+  { key: 'approvals', label: 'Approvals Center' },
   { key: 'salary_payslips', label: 'Salary & Payslips' },
-  { key: 'tax_compliance', label: 'Tax, PF & F&F' },
-  { key: 'pms', label: 'Appraisals & OKRs' },
-  { key: 'expenses_loans', label: 'Expenses & Loans' },
+  { key: 'tax_compliance', label: 'Tax, PF ECR & F&F' },
+  { key: 'expenses_loans', label: 'Expenses & Advances' },
+  { key: 'payroll_export', label: 'Payroll Export' },
+  { key: 'pms', label: 'Performance & OKRs' },
   { key: 'assets', label: 'Company Assets' },
   { key: 'helpdesk', label: 'HR Helpdesk' },
   { key: 'org_chart', label: 'Org Chart' },
   { key: 'policies', label: 'Notices & Policies' },
-  { key: 'analytics', label: 'HR Analytics' },
-  { key: 'payroll_export', label: 'Payroll Export' },
+  { key: 'analytics', label: 'Reports & Analytics' },
   { key: 'settings', label: 'HRMS Settings' }
 ];
+
+const HRMS_TAB_ALIASES = {
+  directory: 'employees',
+  employees: 'directory',
+  leave: 'leaves',
+  leaves: 'leave'
+};
 
 export function parseUserPermissions(raw) {
   if (!raw) return {};
@@ -134,19 +148,36 @@ export function hasUserPermission(user, key, activeRole = null) {
 export function canViewHrmsSubmodule(user, tabId, activeRole = null) {
   if (!user) return false;
   const email = user.email || (typeof user === 'string' ? user : '');
-  if (!activeRole && isSuperAdmin(email)) return true;
+  const isSuper = !activeRole && isSuperAdmin(email);
+  if (tabId === 'users_access') return isSuper;
+  if (isSuper) return true;
 
   const perms = parseUserPermissions(user.permissions);
-  if (perms.hrms_tabs && typeof perms.hrms_tabs[tabId] === 'boolean' && !activeRole) {
-    return perms.hrms_tabs[tabId];
+  if (perms.hrms_tabs && !activeRole) {
+    if (typeof perms.hrms_tabs[tabId] === 'boolean') {
+      return perms.hrms_tabs[tabId];
+    }
+    const alias = HRMS_TAB_ALIASES[tabId];
+    if (alias && typeof perms.hrms_tabs[alias] === 'boolean') {
+      return perms.hrms_tabs[alias];
+    }
   }
 
+  const normRoles = (activeRole ? [activeRole] : (user.roles || [])).map(r => String(r).toLowerCase().trim());
+  const isHrSuiteRole = normRoles.some(r => ['admin', 'director', 'hr', 'hr_admin', 'operations'].includes(r));
+
   if (tabId === 'salary_payslips' || tabId === 'tax_compliance' || tabId === 'payroll_export') {
-    return hasUserPermission(user, 'view_payroll', activeRole) || hasUserPermission(user, 'payroll_manage', activeRole);
+    if (hasUserPermission(user, 'view_payroll', activeRole) || hasUserPermission(user, 'payroll_manage', activeRole)) {
+      return true;
+    }
+    if (isHrSuiteRole && typeof perms.view_payroll !== 'boolean' && typeof perms.payroll_manage !== 'boolean') {
+      return true;
+    }
+    return false;
   }
   if (tabId === 'settings') {
-    const roles = (activeRole ? [activeRole] : (user.roles || [])).map(r => String(r).toLowerCase().trim());
-    return roles.some(r => ['admin', 'director', 'hr', 'hr_admin', 'operations'].includes(r));
+    return isHrSuiteRole;
   }
+  if (isHrSuiteRole) return true;
   return hasUserPermission(user, 'hrms', activeRole);
 }

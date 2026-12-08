@@ -118,11 +118,28 @@ describe('User-Wise Approval & Feature Access System', () => {
     const hrUser = {
       email: 'hr@luxeworx.com',
       roles: ['hr'],
+      permissions: { pts_tabs: { hrms: false } }
+    };
+    expect(hasUserPermission(hrUser, 'hrms')).toBe(false);
+    expect(canViewHrmsSubmodule(hrUser, 'directory')).toBe(true);
+    expect(canViewHrmsSubmodule(hrUser, 'salary_payslips')).toBe(true);
+    expect(canViewHrmsSubmodule(hrUser, 'payroll_export')).toBe(true);
+    expect(canViewHrmsSubmodule(hrUser, 'settings')).toBe(true);
+    expect(canViewHrmsSubmodule(hrUser, 'users_access')).toBe(false);
+
+    const adminUser = {
+      email: 'admin@luxeworx.com',
+      roles: ['admin'],
       permissions: {}
     };
-    expect(hasUserPermission(hrUser, 'hrms')).toBe(true);
-    expect(canViewHrmsSubmodule(hrUser, 'directory')).toBe(true);
-    expect(canViewHrmsSubmodule(hrUser, 'settings')).toBe(true);
+    expect(canViewHrmsSubmodule(adminUser, 'users_access')).toBe(false);
+
+    const superAdminUser = {
+      email: 'nishant@luxeworxatelier.com',
+      roles: ['admin'],
+      permissions: {}
+    };
+    expect(canViewHrmsSubmodule(superAdminUser, 'users_access')).toBe(true);
   });
 
   it('notifies HR and Admin on helpdesk ticket creation and employee on ticket update', async () => {

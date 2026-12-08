@@ -90,7 +90,8 @@ const HR_GROUPS = [
     label: 'Configuration',
     items: [
       { id: 'policies', label: 'Policies & Notices', icon: Bell },
-      { id: 'settings', label: 'HRMS Settings', icon: Settings }
+      { id: 'settings', label: 'HRMS Settings', icon: Settings },
+      { id: 'users_access', label: 'Users & Access', icon: ShieldCheck }
     ]
   }
 ];
@@ -154,13 +155,16 @@ export default function HrmsStandaloneShell() {
   const [copiedLink, setCopiedLink] = useState(false);
   const [pendingCounts, setPendingCounts] = useState({ totalPending: 0 });
 
-  const roles = useMemo(() => user?.roles || [], [user]);
+  const roles = useMemo(() => (user?.roles || []).map(r => String(r).toLowerCase().trim()), [user]);
   const isSuper = user && isSuperAdmin(user.email);
 
   const hasHrmsPortalAccess = useMemo(() => {
     if (!user) return false;
     if (isSuper) return true;
-    return roles.some(r => ['admin', 'director', 'operations', 'hr', 'hr_admin', 'finance', 'accountant', 'pm', 'site_supervisor', 'manager'].includes(r));
+    if (roles.some(r => ['admin', 'director', 'operations', 'hr', 'hr_admin', 'finance', 'accountant', 'pm', 'site_supervisor', 'manager'].includes(r))) {
+      return true;
+    }
+    return hasUserPermission(user, 'hrms');
   }, [user, isSuper, roles]);
 
   const isHR = useMemo(() => {
