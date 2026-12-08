@@ -528,6 +528,14 @@ export default function HrmsStandaloneShell() {
           </div>
 
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new Event('hrms:refresh'))}
+              title="Refresh active workspace"
+              className="p-2 rounded-lg border border-border text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors cursor-pointer"
+            >
+              <RefreshCw className="w-4 h-4" />
+            </button>
             {hasHrmsPortalAccess && (
               <Button
                 variant="outline"

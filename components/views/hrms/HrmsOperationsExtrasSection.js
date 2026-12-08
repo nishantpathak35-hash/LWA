@@ -400,9 +400,9 @@ export function HrmsLettersSection({ employees = [], callRpc, isHR, showToast, c
 
 const DEPT_COLORS = [
   'border-t-amber-500 bg-amber-500/10 text-amber-600 dark:text-amber-400',
-  'border-t-blue-500 bg-blue-500/10 text-blue-600 dark:text-blue-400',
+  'border-t-primary bg-primary/10 text-primary',
   'border-t-emerald-500 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
-  'border-t-violet-500 bg-violet-500/10 text-violet-600 dark:text-violet-400',
+  'border-t-amber-500 bg-amber-500/10 text-amber-600 dark:text-amber-400',
   'border-t-rose-500 bg-rose-500/10 text-rose-600 dark:text-rose-400',
   'border-t-cyan-500 bg-cyan-500/10 text-cyan-600 dark:text-cyan-400',
 ];
@@ -637,7 +637,7 @@ export function HrmsOrgChartSection({ callRpc }) {
           <div><div className="text-[10px] text-muted-foreground uppercase font-semibold">Active Staff</div><div className="text-sm font-bold">{nodes.length}</div></div>
         </div>
         <div className="p-2.5 rounded-xl bg-card border border-border flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-500 flex items-center justify-center"><Network className="w-4 h-4" /></div>
+          <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center"><Network className="w-4 h-4" /></div>
           <div><div className="text-[10px] text-muted-foreground uppercase font-semibold">Reporting Leads</div><div className="text-sm font-bold">{managerCount}</div></div>
         </div>
         <div className="p-2.5 rounded-xl bg-card border border-border flex items-center gap-2.5">

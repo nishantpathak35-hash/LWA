@@ -197,32 +197,122 @@ export function HrmsExpensesLoansSection({ employees = [], callRpc, isHR, canAcc
     }
   };
 
+  const expStats = {
+    pendingCount: claims.filter(c => c.status === 'pending' || c.status === 'pending_l2').length,
+    pendingAmt: claims.filter(c => c.status === 'pending' || c.status === 'pending_l2').reduce((s, c) => s + Number(c.amount || 0), 0),
+    approvedCount: claims.filter(c => c.status === 'approved').length,
+    approvedAmt: claims.filter(c => c.status === 'approved').reduce((s, c) => s + Number(c.amount || 0), 0),
+    reimbursedAmt: claims.filter(c => c.status === 'reimbursed').reduce((s, c) => s + Number(c.amount || 0), 0),
+  };
+  const loanStats = {
+    pendingCount: loans.filter(l => l.status === 'pending').length,
+    pendingAmt: loans.filter(l => l.status === 'pending').reduce((s, l) => s + Number(l.principal_amount || 0), 0),
+    activeCount: loans.filter(l => l.status === 'active').length,
+    outstandingAmt: loans.filter(l => l.status === 'active').reduce((s, l) => s + Number(l.remaining_balance ?? l.principal_amount ?? 0), 0),
+  };
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <Button variant={subTab === 'expenses' ? 'primary' : 'outline'} size="sm" onClick={() => setSubTab('expenses')} className="text-xs gap-1.5">
-            <Receipt className="w-3.5 h-3.5" /> Expense Reimbursements ({claims.length})
-          </Button>
-          <Button variant={subTab === 'loans' ? 'primary' : 'outline'} size="sm" onClick={() => setSubTab('loans')} className="text-xs gap-1.5">
-            <CreditCard className="w-3.5 h-3.5" /> Salary Advances &amp; Loans ({loans.length})
-          </Button>
+    <div className="space-y-5">
+      {/* Architectural Underline Tab Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border">
+        <div className="flex items-center gap-6">
+          <button
+            type="button"
+            onClick={() => setSubTab('expenses')}
+            className={cn(
+              'pb-2.5 text-xs font-semibold flex items-center gap-2 border-b-2 -mb-px transition-colors cursor-pointer',
+              subTab === 'expenses'
+                ? 'border-primary text-foreground'
+                : 'border-transparent text-muted-foreground hover:text-foreground'
+            )}
+          >
+            <Receipt className={cn('w-3.5 h-3.5', subTab === 'expenses' && 'text-primary')} />
+            <span>Expense Reimbursements</span>
+            <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-muted text-muted-foreground">
+              {claims.length}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('loans')}
+            className={cn(
+              'pb-2.5 text-xs font-semibold flex items-center gap-2 border-b-2 -mb-px transition-colors cursor-pointer',
+              subTab === 'loans'
+                ? 'border-primary text-foreground'
+                : 'border-transparent text-muted-foreground hover:text-foreground'
+            )}
+          >
+            <CreditCard className={cn('w-3.5 h-3.5', subTab === 'loans' && 'text-primary')} />
+            <span>Salary Advances &amp; Loans</span>
+            <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-muted text-muted-foreground">
+              {loans.length}
+            </span>
+          </button>
         </div>
-        <div className="flex items-center gap-2">
-          <Button variant="ghost" size="sm" onClick={loadData} className="h-8 px-2">
-            <RefreshCw className={cn('w-3.5 h-3.5', loading && 'animate-spin')} />
-          </Button>
+
+        <div className="pb-2 flex items-center gap-2">
           {subTab === 'expenses' ? (
-            <Button size="sm" onClick={() => setExpModalOpen(true)} className="text-xs gap-1">
+            <Button size="sm" onClick={() => setExpModalOpen(true)} className="h-8 text-xs gap-1.5 shadow-xs">
               <Plus className="w-3.5 h-3.5" /> Submit Expense Claim
             </Button>
           ) : (
-            <Button size="sm" onClick={() => setLoanModalOpen(true)} className="text-xs gap-1">
+            <Button size="sm" onClick={() => setLoanModalOpen(true)} className="h-8 text-xs gap-1.5 shadow-xs">
               <Plus className="w-3.5 h-3.5" /> Apply Salary Advance / Loan
             </Button>
           )}
         </div>
       </div>
+
+      {/* Summary Strip */}
+      {subTab === 'expenses' ? (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="p-3.5 rounded-xl border border-border bg-card">
+            <div className="text-[11px] font-medium text-muted-foreground">Pending Approval</div>
+            <div className="mt-1 flex items-baseline justify-between">
+              <span className="text-lg font-bold text-foreground tabular-nums">₹{expStats.pendingAmt.toLocaleString('en-IN')}</span>
+              <span className="text-[11px] text-amber-500 font-medium">{expStats.pendingCount} claim{expStats.pendingCount !== 1 ? 's' : ''}</span>
+            </div>
+          </div>
+          <div className="p-3.5 rounded-xl border border-border bg-card">
+            <div className="text-[11px] font-medium text-muted-foreground">Approved · Ready to Pay</div>
+            <div className="mt-1 flex items-baseline justify-between">
+              <span className="text-lg font-bold text-foreground tabular-nums">₹{expStats.approvedAmt.toLocaleString('en-IN')}</span>
+              <span className="text-[11px] text-emerald-500 font-medium">{expStats.approvedCount} claim{expStats.approvedCount !== 1 ? 's' : ''}</span>
+            </div>
+          </div>
+          <div className="p-3.5 rounded-xl border border-border bg-card">
+            <div className="text-[11px] font-medium text-muted-foreground">Total Reimbursed</div>
+            <div className="mt-1 flex items-baseline justify-between">
+              <span className="text-lg font-bold text-foreground tabular-nums">₹{expStats.reimbursedAmt.toLocaleString('en-IN')}</span>
+              <span className="text-[11px] text-muted-foreground">Disbursed</span>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="p-3.5 rounded-xl border border-border bg-card">
+            <div className="text-[11px] font-medium text-muted-foreground">Pending Requests</div>
+            <div className="mt-1 flex items-baseline justify-between">
+              <span className="text-lg font-bold text-foreground tabular-nums">₹{loanStats.pendingAmt.toLocaleString('en-IN')}</span>
+              <span className="text-[11px] text-amber-500 font-medium">{loanStats.pendingCount} request{loanStats.pendingCount !== 1 ? 's' : ''}</span>
+            </div>
+          </div>
+          <div className="p-3.5 rounded-xl border border-border bg-card">
+            <div className="text-[11px] font-medium text-muted-foreground">Active Advances / Loans</div>
+            <div className="mt-1 flex items-baseline justify-between">
+              <span className="text-lg font-bold text-foreground tabular-nums">{loanStats.activeCount}</span>
+              <span className="text-[11px] text-emerald-500 font-medium">Recovering via EMI</span>
+            </div>
+          </div>
+          <div className="p-3.5 rounded-xl border border-border bg-card">
+            <div className="text-[11px] font-medium text-muted-foreground">Total Outstanding</div>
+            <div className="mt-1 flex items-baseline justify-between">
+              <span className="text-lg font-bold text-foreground tabular-nums">₹{loanStats.outstandingAmt.toLocaleString('en-IN')}</span>
+              <span className="text-[11px] text-muted-foreground">Remaining</span>
+            </div>
+          </div>
+        </div>
+      )}
 
       {subTab === 'expenses' && (
         <Card className="bg-card border-border shadow-xs">
@@ -270,26 +360,26 @@ export function HrmsExpensesLoansSection({ employees = [], callRpc, isHR, canAcc
                       <TableCell className="whitespace-nowrap">
                         {c.receipt_url ? (
                           <div className="flex items-center gap-1">
-                            <Button variant="outline" size="sm" onClick={() => handleOpenReceipt(c)} className="h-7 px-2 text-[11px] text-blue-600 dark:text-blue-400 border-blue-500/30 gap-1" title="Preview Supporting Document">
+                            <Button variant="outline" size="sm" onClick={() => handleOpenReceipt(c)} className="h-7 px-2.5 text-[11px] border-border hover:border-primary/40 hover:text-primary gap-1" title="Preview Supporting Document">
                               <Eye className="w-3.5 h-3.5" /> View Doc
                             </Button>
-                            <Button variant="ghost" size="sm" onClick={() => downloadProtectedFile(c.receipt_url, c.receipt_name || `Receipt_${c.id}.pdf`).catch(e => alert(e.message))} className="h-7 px-1.5 text-xs text-blue-500" title="Download Receipt">
+                            <Button variant="ghost" size="sm" onClick={() => downloadProtectedFile(c.receipt_url, c.receipt_name || `Receipt_${c.id}.pdf`).catch(e => showToast(e.message, 'error'))} className="h-7 px-1.5 text-xs text-muted-foreground hover:text-foreground" title="Download Receipt">
                               <Download className="w-3.5 h-3.5" />
                             </Button>
                           </div>
                         ) : (
-                          <span className="text-[11px] text-muted-foreground">No file</span>
+                          <span className="text-[11px] text-muted-foreground">—</span>
                         )}
                       </TableCell>
-                      <TableCell className="text-right space-x-1 whitespace-nowrap">
+                      <TableCell className="text-right space-x-1.5 whitespace-nowrap">
                         {!selfEmployeeId && allowApproveExp && c.status === 'pending' && (
                           <>
-                            <Button size="sm" onClick={() => openExpenseReviewModal(c, 'approve')} className="h-7 px-2 text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white">Approve</Button>
-                            <Button variant="outline" size="sm" onClick={() => openExpenseReviewModal(c, 'reject')} className="h-7 px-2 text-[11px] text-rose-500 border-rose-500/30">Reject</Button>
+                            <Button size="sm" variant="outline" onClick={() => openExpenseReviewModal(c, 'approve')} className="h-7 px-2.5 text-[11px] text-emerald-600 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/10">Approve</Button>
+                            <Button variant="outline" size="sm" onClick={() => openExpenseReviewModal(c, 'reject')} className="h-7 px-2.5 text-[11px] text-rose-500 border-rose-500/30 hover:bg-rose-500/10">Reject</Button>
                           </>
                         )}
                         {!selfEmployeeId && allowMarkPaidExp && c.status === 'approved' && (
-                          <Button size="sm" onClick={() => openExpenseReviewModal(c, 'mark_paid')} className="h-7 px-2 text-[11px] bg-blue-600 hover:bg-blue-700 text-white">Mark Paid</Button>
+                          <Button size="sm" onClick={() => openExpenseReviewModal(c, 'mark_paid')} className="h-7 px-3 text-[11px]">Mark Paid</Button>
                         )}
                       </TableCell>
                     </TableRow>
@@ -497,10 +587,11 @@ export function HrmsExpensesLoansSection({ employees = [], callRpc, isHR, canAcc
                 size="sm"
                 disabled={expReviewModal.submitting}
                 className={cn(
-                  'text-white',
-                  expReviewModal.action === 'reject' ? 'bg-rose-600 hover:bg-rose-700' :
-                  expReviewModal.action === 'mark_paid' ? 'bg-blue-600 hover:bg-blue-700' :
-                  'bg-emerald-600 hover:bg-emerald-700'
+                  expReviewModal.action === 'reject'
+                    ? 'bg-destructive hover:bg-destructive/90 text-destructive-foreground'
+                    : expReviewModal.action === 'mark_paid'
+                      ? 'bg-primary hover:bg-primary/90 text-primary-foreground'
+                      : 'bg-emerald-600 hover:bg-emerald-700 text-white'
                 )}
               >
                 {expReviewModal.submitting ? 'Processing...' : (

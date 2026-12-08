@@ -489,6 +489,13 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
     }
   }, [activeTab, user, activeRole, loadDashboard, loadEmployees, loadApprovals, loadTabSpecificData]);
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onRefresh = () => { refreshCurrentTab(); };
+    window.addEventListener('hrms:refresh', onRefresh);
+    return () => window.removeEventListener('hrms:refresh', onRefresh);
+  }, [refreshCurrentTab]);
+
   // 1. Initial mount load: unblock dashboard numbers immediately once KPIs arrive
   const didMountCoreRef = useRef(false);
   useEffect(() => {
@@ -1052,21 +1059,8 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
         </div>
       )}
 
-      {/* Top Header: slim action bar in Standalone /hrms, full header in PTS */}
-      {hideTabsBar ? (
-        <div className="px-6 pt-4 pb-1 flex items-center justify-end gap-2">
-          <Button variant="outline" size="sm" onClick={refreshCurrentTab} disabled={loading} className="gap-1.5 text-xs h-8">
-            <RefreshCw className={cn('w-3.5 h-3.5', loading && 'animate-spin')} />
-            Refresh
-          </Button>
-          {isHR && (
-            <Button size="sm" onClick={handleOpenAddEmployee} className="gap-1.5 text-xs h-8 shadow-xs">
-              <UserPlus className="w-3.5 h-3.5" />
-              Add Employee
-            </Button>
-          )}
-        </div>
-      ) : (
+      {/* Top Header: rendered in embedded PTS mode only; Standalone /hrms uses its own unified header */}
+      {!hideTabsBar && (
         <div className="border-b border-border bg-card px-6 py-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
             <h1 className="text-lg font-bold tracking-tight text-foreground">HRMS &amp; Workforce</h1>
@@ -1495,6 +1489,12 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
               </div>
 
               <div className="flex items-center gap-2">
+                {isHR && hideTabsBar && (
+                  <Button size="sm" onClick={handleOpenAddEmployee} className="gap-1.5 text-xs h-9 shadow-xs">
+                    <UserPlus className="w-3.5 h-3.5" />
+                    Add Employee
+                  </Button>
+                )}
                 <Button
                   variant="outline"
                   size="sm"
@@ -4243,6 +4243,12 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                 {employeeFormData.name ? `${employeeFormData.name} (${employeeFormData.employee_id || 'New'})` : 'New Employee'}
               </span>
               <div className="flex items-center gap-2">
+                {isHR && hideTabsBar && (
+                  <Button size="sm" onClick={handleOpenAddEmployee} className="gap-1.5 text-xs h-9 shadow-xs">
+                    <UserPlus className="w-3.5 h-3.5" />
+                    Add Employee
+                  </Button>
+                )}
                 <Button type="button" variant="outline" size="sm" onClick={() => setEmployeeModalOpen(false)}>
                   Cancel
                 </Button>
