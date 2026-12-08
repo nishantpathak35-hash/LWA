@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import dynamic from 'next/dynamic';
 import { isPaymentPending } from '../app/lib/paymentStatus';
 import { shouldIgnoreNavigationShortcut } from '../app/lib/navigationShortcuts';
+import { hasUserPermission } from '../app/lib/permissions';
 import { useAppState } from './StateProvider';
 import Sidebar from './Sidebar';
 import POsView from './views/POsView';
@@ -61,6 +62,8 @@ const VIEW_FEATURE_MAP = {
   boqs: 'projects',
   vendors: 'vendors',
   pos: 'purchase_orders',
+  hrms: 'hrms',
+  site_employees: 'hrms',
   invoices: 'payments',
   payments: 'payments',
   reports: 'reports',
@@ -104,11 +107,8 @@ const SHORTCUT_MAP = {
 
 const ORDERED_VIEWS = ['dashboard', 'clients', 'boqs', 'projects', 'vendors', 'pos', 'hrms', 'site_employees', 'my_attendance', 'invoices', 'payments', 'reports', 'settings'];
 
-function getFirstAllowedView(hasPermission) {
-  return ORDERED_VIEWS.find((viewId) => {
-    const featureKey = VIEW_FEATURE_MAP[viewId];
-    return !featureKey || hasPermission(featureKey);
-  }) || null;
+function getFirstAllowedView(canAccess) {
+  return ORDERED_VIEWS.find((viewId) => canAccess(viewId)) || null;
 }
 
 function readStoredTheme() {
@@ -136,7 +136,7 @@ function getSessionHoursRemaining() {
 
 // ─── Main Layout ──────────────────────────────────────────────────────────────
 export default function MainLayout() {
-  const { activeView, hasPermission, user, setActiveView, payments, pos } = useAppState();
+  const { activeView, hasPermission, user, activeRole, setActiveView, payments, pos } = useAppState();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileQuickActionOpen, setMobileQuickActionOpen] = useState(false);
   const [activityDrawerOpen, setActivityDrawerOpen] = useState(false);
@@ -194,14 +194,31 @@ export default function MainLayout() {
     }
   };
 
+  const canAccessView = useCallback((viewId) => {
+    if (!user) return false;
+    if (viewId === 'my_attendance') return true;
+    const featureKey = VIEW_FEATURE_MAP[viewId];
+    if (featureKey === 'hrms') return hasUserPermission(user, 'hrms', activeRole);
+    return !featureKey || hasPermission(featureKey);
+  }, [user, activeRole, hasPermission]);
+
+  const hasPtsWorkspaceAccess = useMemo(() => (
+    hasPermission('dashboard') ||
+    hasPermission('projects') ||
+    hasPermission('vendors') ||
+    hasPermission('purchase_orders') ||
+    hasPermission('payments') ||
+    hasPermission('reports') ||
+    hasPermission('settings')
+  ), [hasPermission]);
+
   // ── Guard: redirect to allowed view ───────────────────────────────────────
   useEffect(() => {
     if (!user) return;
-    const featureKey = VIEW_FEATURE_MAP[activeView];
-    if (!featureKey || hasPermission(featureKey)) return;
-    const fallbackView = getFirstAllowedView(hasPermission);
+    if (canAccessView(activeView)) return;
+    const fallbackView = getFirstAllowedView(canAccessView);
     if (fallbackView && fallbackView !== activeView) setActiveView(fallbackView);
-  }, [activeView, hasPermission, setActiveView, user]);
+  }, [activeView, canAccessView, setActiveView, user]);
 
   // ── Session expiry check ───────────────────────────────────────────────────
   useEffect(() => {
@@ -264,6 +281,10 @@ export default function MainLayout() {
         const entry = SHORTCUT_MAP[k1]?.[k2];
         if (entry) {
           e.preventDefault();
+          if (!canAccessView(entry.view)) {
+            clearSeq();
+            return;
+          }
           // Always navigate to the view
           setActiveView(entry.view);
           // If this key has children, wait for a 3rd key
@@ -300,13 +321,12 @@ export default function MainLayout() {
       window.removeEventListener('keydown', handleKeyDown);
       clearTimeout(seqTimer);
     };
-  }, [keySequence, setActiveView]);
+  }, [keySequence, setActiveView, canAccessView]);
 
   // ── View renderer ─────────────────────────────────────────────────────────
   const renderActiveView = () => {
-    const featureKey = VIEW_FEATURE_MAP[activeView];
-    if (featureKey && user && !hasPermission(featureKey)) {
-      if (getFirstAllowedView(hasPermission)) return null;
+    if (user && !canAccessView(activeView)) {
+      if (getFirstAllowedView(canAccessView)) return null;
       return (
         <div className="flex flex-col items-center justify-center h-96 text-center gap-4">
           <div className="w-12 h-12 rounded-full bg-red-500/10 flex items-center justify-center">
@@ -412,16 +432,18 @@ export default function MainLayout() {
 
           <div className="flex items-center gap-1.5">
             {/* Search Trigger */}
-            <button
-              onClick={() => window.dispatchEvent(new CustomEvent('lx:open-command-palette'))}
-              className="hidden md:flex items-center justify-between w-52 px-3 py-1.5 rounded-md bg-muted border border-border text-xs text-muted-foreground hover:text-foreground transition-colors"
-            >
-              <div className="flex items-center gap-2">
-                <Search className="w-3.5 h-3.5" />
-                <span>Search...</span>
-              </div>
-              <kbd className="px-1.5 py-0.5 rounded bg-background border border-border text-[10px] font-mono text-muted-foreground">{isMac ? '⌘K' : 'Ctrl+K'}</kbd>
-            </button>
+            {hasPtsWorkspaceAccess && (
+              <button
+                onClick={() => window.dispatchEvent(new CustomEvent('lx:open-command-palette'))}
+                className="hidden md:flex items-center justify-between w-52 px-3 py-1.5 rounded-md bg-muted border border-border text-xs text-muted-foreground hover:text-foreground transition-colors"
+              >
+                <div className="flex items-center gap-2">
+                  <Search className="w-3.5 h-3.5" />
+                  <span>Search...</span>
+                </div>
+                <kbd className="px-1.5 py-0.5 rounded bg-background border border-border text-[10px] font-mono text-muted-foreground">{isMac ? '⌘K' : 'Ctrl+K'}</kbd>
+              </button>
+            )}
 
             {/* Keyboard shortcut hint */}
             {keySequence.length > 0 && (
@@ -434,9 +456,11 @@ export default function MainLayout() {
             <NotificationsPanel />
 
             {/* Activity Stream */}
-            <Button variant="ghost" size="icon" onClick={() => setActivityDrawerOpen(true)} title="Activity">
-              <Activity className="w-4 h-4" />
-            </Button>
+            {hasPtsWorkspaceAccess && (
+              <Button variant="ghost" size="icon" onClick={() => setActivityDrawerOpen(true)} title="Activity">
+                <Activity className="w-4 h-4" />
+              </Button>
+            )}
 
             {/* Theme toggle */}
             <Button variant="ghost" size="icon" onClick={toggleTheme} title="Toggle theme">
@@ -445,10 +469,12 @@ export default function MainLayout() {
           </div>
         </header>
 
-        <ActivityStreamDrawer
-          open={activityDrawerOpen}
-          onClose={() => setActivityDrawerOpen(false)}
-        />
+        {hasPtsWorkspaceAccess && (
+          <ActivityStreamDrawer
+            open={activityDrawerOpen}
+            onClose={() => setActivityDrawerOpen(false)}
+          />
+        )}
 
         {/* ── Session expiry warning ── */}
         {showSessionWarning && (

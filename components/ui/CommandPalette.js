@@ -6,7 +6,7 @@ import { useAppState } from '../StateProvider';
 import { Search, FileText, Building2, Briefcase, ChevronRight, X, LayoutDashboard, CreditCard, Receipt, BarChart3, Settings } from 'lucide-react';
 
 export function CommandPalette() {
-  const { pos, vendors, projects, payments, invoices, setActiveView, setTargetPo } = useAppState();
+  const { pos, vendors, projects, payments, invoices, setActiveView, setTargetPo, hasPermission } = useAppState();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
@@ -50,7 +50,7 @@ export function CommandPalette() {
   let results = [];
   if (normalizedQuery) {
     // Search POs
-    const matchedPOs = (pos || []).filter(po => {
+    const matchedPOs = hasPermission('purchase_orders') ? (pos || []).filter(po => {
       if (!po) return false;
       const poNo = String(po.po_no || po.poNo || '').toLowerCase();
       const proj = String(po.project || '').toLowerCase();
@@ -69,10 +69,10 @@ export function CommandPalette() {
         if (po.po_no) window.open(`/po/${encodeURIComponent(po.po_no)}`, '_blank');
         setOpen(false);
       }
-    }));
+    })) : [];
 
     // Search Vendors
-    const matchedVendors = (vendors || []).filter(v => {
+    const matchedVendors = hasPermission('vendors') ? (vendors || []).filter(v => {
       if (!v) return false;
       const vName = String(v.name || v.legalName || v.tradeName || v.vendor_name || '').toLowerCase();
       const vType = String(v.vendor_type || v.vendorType || '').toLowerCase();
@@ -90,10 +90,10 @@ export function CommandPalette() {
         setActiveView('vendors');
         setOpen(false);
       }
-    }));
+    })) : [];
 
     // Search Projects
-    const matchedProjects = (projects || []).filter(p => {
+    const matchedProjects = (hasPermission('projects') || hasPermission('dashboard')) ? (projects || []).filter(p => {
       if (!p) return false;
       const proj = String(p.project || p.name || '').toLowerCase();
       return proj.includes(normalizedQuery);
@@ -110,10 +110,10 @@ export function CommandPalette() {
         setActiveView('dashboard');
         setOpen(false);
       }
-    }));
+    })) : [];
 
     // Search Invoices
-    const matchedInvoices = (invoices || []).filter(inv => {
+    const matchedInvoices = hasPermission('payments') ? (invoices || []).filter(inv => {
       if (!inv) return false;
       const invNo = String(inv.invoice_number || '').toLowerCase();
       const poNo = String(inv.po_no || '').toLowerCase();
@@ -131,10 +131,10 @@ export function CommandPalette() {
         setActiveView('invoices');
         setOpen(false);
       }
-    }));
+    })) : [];
 
     // Search Payments
-    const matchedPayments = (payments || []).filter(pay => {
+    const matchedPayments = hasPermission('payments') ? (payments || []).filter(pay => {
       if (!pay) return false;
       const prNo = String(pay.payment_req_no || pay.pr_id || pay.id || '').toLowerCase();
       const poNo = String(pay.po_no || pay.poNo || '').toLowerCase();
@@ -153,7 +153,7 @@ export function CommandPalette() {
         setActiveView('payments');
         setOpen(false);
       }
-    }));
+    })) : [];
 
     results = [...matchedPOs, ...matchedVendors, ...matchedProjects, ...matchedInvoices, ...matchedPayments];
   }
@@ -204,13 +204,13 @@ export function CommandPalette() {
               <div className="space-y-1.5">
                 <p className="text-[10px] text-muted-foreground uppercase tracking-widest font-bold">Quick Navigation (G → key)</p>
                 {[
-                  { key: 'D', label: 'Dashboard', icon: <LayoutDashboard className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" /> },
-                  { key: 'I', label: 'Invoices', icon: <Receipt className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" /> },
-                  { key: 'P', label: 'Payments', icon: <CreditCard className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> },
-                  { key: 'O', label: 'Purchase Orders', icon: <Receipt className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" /> },
-                  { key: 'R', label: 'Reports', icon: <BarChart3 className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" /> },
-                  { key: 'S', label: 'Settings', icon: <Settings className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" /> },
-                ].map(s => (
+                  { key: 'D', label: 'Dashboard', feature: 'dashboard', icon: <LayoutDashboard className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" /> },
+                  { key: 'I', label: 'Invoices', feature: 'payments', icon: <Receipt className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" /> },
+                  { key: 'P', label: 'Payments', feature: 'payments', icon: <CreditCard className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> },
+                  { key: 'O', label: 'Purchase Orders', feature: 'purchase_orders', icon: <Receipt className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" /> },
+                  { key: 'R', label: 'Reports', feature: 'reports', icon: <BarChart3 className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" /> },
+                  { key: 'S', label: 'Settings', feature: 'settings', icon: <Settings className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" /> },
+                ].filter(s => hasPermission(s.feature)).map(s => (
                   <div key={s.key} className="flex items-center gap-3 px-2.5 py-1.5 rounded-lg text-muted-foreground hover:bg-muted/50 transition-colors">
                     <div className="flex items-center gap-1">
                       <kbd className="px-1.5 py-0.5 bg-muted rounded border border-border font-mono text-[10px] font-semibold text-foreground">G</kbd>

@@ -89,4 +89,29 @@ describe('User-Wise Approval & Feature Access System', () => {
     await expect(bulkRemitPayments([1], {}, deniedUser)).rejects.toThrow(/disabled for your account/i);
     await expect(approvePO('PO-1', 'approve', '', deniedUser)).rejects.toThrow(/disabled for your account/i);
   });
+
+  it('denies HRMS admin/management submodules and settings to plain employee role', () => {
+    const plainEmployee = {
+      email: 'staff@luxeworx.com',
+      roles: ['employee'],
+      permissions: {}
+    };
+
+    expect(hasUserPermission(plainEmployee, 'hrms')).toBe(false);
+    expect(canViewHrmsSubmodule(plainEmployee, 'dashboard')).toBe(false);
+    expect(canViewHrmsSubmodule(plainEmployee, 'directory')).toBe(false);
+    expect(canViewHrmsSubmodule(plainEmployee, 'settings')).toBe(false);
+    expect(canViewHrmsSubmodule(plainEmployee, 'analytics')).toBe(false);
+    expect(canViewHrmsSubmodule(plainEmployee, 'salary_payslips')).toBe(false);
+    expect(canViewHrmsSubmodule(plainEmployee, 'approvals')).toBe(false);
+
+    const pmUser = {
+      email: 'pm@luxeworx.com',
+      roles: ['pm'],
+      permissions: {}
+    };
+    expect(hasUserPermission(pmUser, 'hrms')).toBe(true);
+    expect(canViewHrmsSubmodule(pmUser, 'directory')).toBe(true);
+    expect(canViewHrmsSubmodule(pmUser, 'settings')).toBe(false);
+  });
 });

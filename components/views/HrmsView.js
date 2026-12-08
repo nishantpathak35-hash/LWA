@@ -981,6 +981,24 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
   // -------------------------------------------------------------
   // Render
   // -------------------------------------------------------------
+  const visibleTabs = SUBMODULES.filter(t => canViewHrmsSubmodule(user, t.id) && (!t.payrollOnly || canAccessPayroll));
+
+  if (user && visibleTabs.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center h-96 text-center gap-3 p-6">
+        <div className="w-12 h-12 rounded-full bg-red-500/10 flex items-center justify-center">
+          <Lock className="w-6 h-6 text-red-500" />
+        </div>
+        <div>
+          <h2 className="text-base font-semibold text-foreground">Access Restricted</h2>
+          <p className="text-xs text-muted-foreground mt-1">
+            HRMS Management is restricted to HR, Finance, and Operations managers. Please use My Attendance for employee self-service.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col h-full overflow-hidden bg-background">
       {/* Toast */}
@@ -1024,7 +1042,6 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
 
       {/* Grouped Submodule Navigation Tabs */}
       {!hideTabsBar && (() => {
-        const visibleTabs = SUBMODULES.filter(t => canViewHrmsSubmodule(user, t.id) && (!t.payrollOnly || canAccessPayroll));
         const visibleSet = new Set(visibleTabs.map(t => t.id));
         const activeGroup = SUBMODULE_GROUPS.find(g => g.tabs.includes(activeTab)) || SUBMODULE_GROUPS[0];
         const groupTabs = visibleTabs.filter(t => activeGroup.tabs.includes(t.id));

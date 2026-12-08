@@ -119,6 +119,9 @@ export function hasUserPermission(user, key, activeRole = null) {
   if (typeof perms[key] === 'boolean' && !activeRole) {
     return perms[key];
   }
+  if (perms.pts_tabs && typeof perms.pts_tabs[key] === 'boolean' && !activeRole) {
+    return perms.pts_tabs[key];
+  }
 
   const roles = activeRole ? [activeRole] : (user.roles || []);
   return getRoleDefaultPermission(roles, key);
@@ -141,5 +144,9 @@ export function canViewHrmsSubmodule(user, tabId, activeRole = null) {
   if (tabId === 'salary_payslips' || tabId === 'tax_compliance' || tabId === 'payroll_export') {
     return hasUserPermission(user, 'view_payroll', activeRole) || hasUserPermission(user, 'payroll_manage', activeRole);
   }
-  return true;
+  if (tabId === 'settings') {
+    const roles = (activeRole ? [activeRole] : (user.roles || [])).map(r => String(r).toLowerCase().trim());
+    return roles.some(r => ['admin', 'director', 'hr', 'hr_admin', 'operations'].includes(r));
+  }
+  return hasUserPermission(user, 'hrms', activeRole);
 }

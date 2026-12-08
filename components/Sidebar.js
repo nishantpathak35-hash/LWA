@@ -36,7 +36,7 @@ export default function Sidebar({ mobileOpen, setMobileOpen, collapsed = false, 
   // If Super Admin is impersonating, use activeRole; otherwise grant full admin & director privileges
   const roles = isSuper 
     ? (activeRole ? [activeRole] : Array.from(new Set([...dbRoles, 'admin', 'director', 'finance', 'procurement'])))
-    : (dbRoles.length > 0 ? dbRoles : ['admin']);
+    : (dbRoles.length > 0 ? dbRoles : ['employee']);
   
   const isAdmin = roles.includes('admin');
   const isDirector = roles.includes('director');
