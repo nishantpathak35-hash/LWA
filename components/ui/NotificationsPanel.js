@@ -6,6 +6,7 @@ import { useAppState } from '../StateProvider';
 import { Bell, CheckCircle2, Clock, AlertTriangle, CreditCard, X, Volume2, Smartphone, ShieldAlert } from 'lucide-react';
 import { formatTimeAgo } from '../../app/lib/utils';
 import { isSuperAdmin } from '../../app/lib/config';
+import { hasUserPermission } from '../../app/lib/permissions';
 import { DEFAULT_CONTROL_POLICIES } from '../../app/lib/paymentStatus.js';
 
 /**
@@ -29,7 +30,7 @@ function getPRStatus(stage, remittance) {
 }
 
 export function NotificationsPanel() {
-  const { payments, user, notificationState, call } = useAppState();
+  const { payments, user, notificationState, call, setActiveView } = useAppState();
   const [controlPolicies, setControlPolicies] = useState(DEFAULT_CONTROL_POLICIES);
   const [open, setOpen] = useState(false);
   const [dismissed, setDismissed] = useState(new Set());
@@ -151,6 +152,7 @@ export function NotificationsPanel() {
         return {
           id: `db-${n.id}`,
           dbId: n.id,
+          recordType: n.record_type || '',
           isUnread: !n.is_read,
           type: isAction ? 'action' : 'info',
           icon: isAction ? (
@@ -274,8 +276,17 @@ export function NotificationsPanel() {
                     if (n.dbId && n.isUnread && notificationState?.markRead) {
                       notificationState.markRead(n.dbId);
                     }
+                    if (setActiveView) {
+                      const rt = String(n.recordType || '').toLowerCase();
+                      if (rt.includes('payment')) setActiveView('payments');
+                      else if (rt.includes('purchase') || rt === 'po') setActiveView('pos');
+                      else if (rt.includes('leave') || rt.includes('helpdesk') || rt.includes('attendance') || rt.includes('expense') || rt.includes('loan') || rt.includes('payroll') || rt.includes('hrms')) {
+                        setActiveView(hasUserPermission(user, 'hrms') ? 'hrms' : 'my_attendance');
+                      }
+                    }
+                    setOpen(false);
                   }}
-                  className={`flex items-start gap-3 px-4 py-3 hover:bg-slate-900/40 transition-colors group ${n.dbId && n.isUnread ? 'cursor-pointer bg-amber-500/[0.04]' : ''} ${n.urgent ? 'bg-amber-500/[0.03]' : ''}`}
+                  className={`flex items-start gap-3 px-4 py-3 hover:bg-slate-900/40 transition-colors group cursor-pointer ${n.dbId && n.isUnread ? 'bg-amber-500/[0.04]' : ''} ${n.urgent ? 'bg-amber-500/[0.03]' : ''}`}
                 >
                   <div className={`mt-0.5 p-1.5 rounded-lg flex-shrink-0 ${
                     n.type === 'action'

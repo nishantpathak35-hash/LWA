@@ -253,11 +253,12 @@ export default function HrmsStandaloneShell() {
 
   // Load pending approvals count for sidebar badges (receives pushed updates from active views to avoid duplicate RPCs)
   const loadPendingSummary = useCallback(async () => {
+    if (!user || !canViewHrmsSubmodule(user, 'approvals')) return;
     try {
       const res = await callRpc('getPendingApprovalsSummary');
       if (res) setPendingCounts({ totalPending: res.totalPending || 0 });
     } catch {}
-  }, [callRpc]);
+  }, [callRpc, user]);
 
   useEffect(() => {
     if (!user) return;

@@ -13,6 +13,7 @@ import {
   isHRAuthorized,
   requireHRAuthorized,
   requirePayrollAuthorized,
+  requireHrmsTabNotDenied,
   requireApproverAccess,
   requireOwnLeaveRecord,
   recordAuditLog,
@@ -123,7 +124,8 @@ export async function getTaxDeclaration(params, session) {
 }
 
 export async function listTaxDeclarations(params, session) {
-  requirePayrollAuthorized(session);
+  const user = requirePayrollAuthorized(session);
+  requireHrmsTabNotDenied(user, 'tax_compliance');
   await initHrmsTables();
   const data = unwrap(params);
   const now = new Date();
@@ -233,7 +235,8 @@ export async function reviewTaxDeclaration(params, session) {
 }
 
 export async function exportPfEcrData(params, session) {
-  requirePayrollAuthorized(session);
+  const user = requirePayrollAuthorized(session);
+  requireHrmsTabNotDenied(user, 'tax_compliance');
   await initHrmsTables();
   const { month, year } = unwrap(params);
   const m = Number(month || (new Date().getMonth() + 1));
@@ -385,7 +388,8 @@ export async function calculateFnfSettlement(params, session) {
 }
 
 export async function listFnfSettlements(params, session) {
-  requirePayrollAuthorized(session);
+  const user = requirePayrollAuthorized(session);
+  requireHrmsTabNotDenied(user, 'tax_compliance');
   await initHrmsTables();
   return (await queryAll(`
     SELECT f.*, e.name as employee_name, e.department, e.designation, e.joining_date, e.bank_name, e.bank_account_no, e.bank_ifsc
@@ -657,6 +661,7 @@ export async function saveAppraisalCycle(params, session) {
 
 export async function listGoals(params, session) {
   const user = requireAuth(session);
+  requireHrmsTabNotDenied(user, 'pms');
   await initHrmsTables();
   const f = unwrap(params);
   const isHR = isHRAuthorized(user);
@@ -763,6 +768,7 @@ export async function saveGoal(params, session) {
 
 export async function listAppraisals(params, session) {
   const user = requireAuth(session);
+  requireHrmsTabNotDenied(user, 'pms');
   await initHrmsTables();
   const f = unwrap(params);
   const isHR = isHRAuthorized(user);
@@ -898,6 +904,7 @@ export async function applyAppraisalIncrement(params, session) {
 // ---------------------------------------------------------------------------
 export async function listExpenseClaims(params, session) {
   const user = requireAuth(session);
+  requireHrmsTabNotDenied(user, 'expenses_loans');
   await initHrmsTables();
   const f = unwrap(params);
   const isHR = isHRAuthorized(user) || isPayrollAuthorized(user);
@@ -1068,6 +1075,7 @@ export async function reviewExpenseClaim(params, session) {
 
 export async function listLoansAdvances(params, session) {
   const user = requireAuth(session);
+  requireHrmsTabNotDenied(user, 'expenses_loans');
   await initHrmsTables();
   const f = unwrap(params);
   const canAll = isPayrollAuthorized(user);
@@ -1166,6 +1174,7 @@ export async function reviewLoanAdvance(params, session) {
 // ---------------------------------------------------------------------------
 export async function listHrmsAssets(params, session) {
   const user = requireAuth(session);
+  requireHrmsTabNotDenied(user, 'assets');
   await initHrmsTables();
   const f = unwrap(params);
   const isHR = isHRAuthorized(user);
@@ -1297,6 +1306,7 @@ export async function saveHrmsAsset(params, session) {
 
 export async function listHelpdeskTickets(params, session) {
   const user = requireAuth(session);
+  requireHrmsTabNotDenied(user, 'helpdesk');
   await initHrmsTables();
   const f = unwrap(params);
   const isHR = isHRAuthorized(user);

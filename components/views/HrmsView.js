@@ -477,30 +477,37 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
     setLoading(true);
     try {
       await Promise.all([
-        loadDashboard(),
-        loadEmployees(),
-        loadApprovals(),
+        canViewHrmsSubmodule(user, 'dashboard', activeRole) ? loadDashboard() : Promise.resolve(),
+        canViewHrmsSubmodule(user, 'directory', activeRole) ? loadEmployees() : Promise.resolve(),
+        canViewHrmsSubmodule(user, 'approvals', activeRole) ? loadApprovals() : Promise.resolve(),
         loadTabSpecificData(activeTab)
       ]);
     } finally {
       setLoading(false);
     }
-  }, [activeTab, loadDashboard, loadEmployees, loadApprovals, loadTabSpecificData]);
+  }, [activeTab, user, activeRole, loadDashboard, loadEmployees, loadApprovals, loadTabSpecificData]);
 
   // 1. Initial mount load: unblock dashboard numbers immediately once KPIs arrive
   const didMountCoreRef = useRef(false);
   useEffect(() => {
-    if (didMountCoreRef.current) return;
+    if (didMountCoreRef.current || !user) return;
     didMountCoreRef.current = true;
     let active = true;
-    setLoading(true);
-    loadDashboard().finally(() => {
-      if (active) setLoading(false);
-    });
-    loadEmployees();
-    loadApprovals();
+    const canDash = canViewHrmsSubmodule(user, 'dashboard', activeRole);
+    const canDir = canViewHrmsSubmodule(user, 'directory', activeRole);
+    const canApp = canViewHrmsSubmodule(user, 'approvals', activeRole);
+    if (canDash) {
+      setLoading(true);
+      loadDashboard().finally(() => {
+        if (active) setLoading(false);
+      });
+    } else {
+      setLoading(false);
+    }
+    if (canDir) loadEmployees();
+    if (canApp) loadApprovals();
     return () => { active = false; };
-  }, [loadDashboard, loadEmployees, loadApprovals]);
+  }, [user, activeRole, loadDashboard, loadEmployees, loadApprovals]);
 
   // 2. Load only active tab's auxiliary data when switching tabs (without wiping/refetching dashboard KPIs)
   useEffect(() => {

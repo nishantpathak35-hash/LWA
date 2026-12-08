@@ -7,7 +7,7 @@ import {
   Button, Input, Badge, Dialog,
   Table, TableHeader, TableBody, TableRow, TableHead, TableCell
 } from '../../ui/core';
-import { ShieldCheck, Search, RefreshCw, Lock, UserCog, RotateCcw, CheckCircle2 } from 'lucide-react';
+import { ShieldCheck, Search, RefreshCw, Lock, UserCog, RotateCcw, CheckCircle2, UserPlus, KeyRound, Ban, Send } from 'lucide-react';
 import { isSuperAdmin } from '../../../app/lib/config';
 import {
   APPROVAL_PERMISSIONS,
@@ -61,6 +61,25 @@ export default function HrmsUsersAccessSection({ showToast }) {
   const [editRoles, setEditRoles] = useState([]);
   const [editPerms, setEditPerms] = useState({});
   const [saving, setSaving] = useState(false);
+
+  // Invite User modal state
+  const [inviteModalOpen, setInviteModalOpen] = useState(false);
+  const [inviteForm, setInviteForm] = useState({
+    name: '',
+    email: '',
+    roles: ['hr'],
+    department: 'Human Resources & Admin',
+    designation: '',
+    employeeId: '',
+    mobileNumber: '',
+    password: ''
+  });
+  const [inviting, setInviting] = useState(false);
+
+  // Reset Password modal state
+  const [resetPwdUser, setResetPwdUser] = useState(null);
+  const [newPassword, setNewPassword] = useState('');
+  const [resettingPwd, setResettingPwd] = useState(false);
 
   const loadUsers = useCallback(async () => {
     if (!isSuper) return;
@@ -154,6 +173,10 @@ export default function HrmsUsersAccessSection({ showToast }) {
       if (mode === 'default') delete tabs[tabKey];
       else tabs[tabKey] = mode === 'allow';
       next.hrms_tabs = tabs;
+      if (mode === 'allow' && ['salary_payslips', 'tax_compliance', 'payroll_export'].includes(tabKey)) {
+        next.view_payroll = true;
+        if (tabKey === 'tax_compliance') next.view_tax_compliance = true;
+      }
       return next;
     });
   };
@@ -209,6 +232,105 @@ export default function HrmsUsersAccessSection({ showToast }) {
     }
   };
 
+  const handleInviteUser = async (e) => {
+    e.preventDefault();
+    const cleanEmail = inviteForm.email.trim().toLowerCase();
+    if (!cleanEmail || !inviteForm.name.trim()) {
+      alert('Name and Email are required.');
+      return;
+    }
+    if (inviteForm.password && inviteForm.password.length < 8) {
+      alert('Optional initial password must be at least 8 characters.');
+      return;
+    }
+    setInviting(true);
+    try {
+      const res = await call('inviteUserAdmin', {
+        email: cleanEmail,
+        name: inviteForm.name.trim(),
+        roles: inviteForm.roles.length ? inviteForm.roles : ['employee'],
+        department: inviteForm.department.trim() || null,
+        designation: inviteForm.designation.trim() || null,
+        employeeId: inviteForm.employeeId.trim() || null,
+        mobileNumber: inviteForm.mobileNumber.trim() || null,
+        password: inviteForm.password || undefined
+      });
+      if (showToast) {
+        showToast(res?.emailSent ? `Invitation sent to ${cleanEmail}.` : `User created for ${cleanEmail} (email: ${res?.emailError || 'skipped'}).`);
+      }
+      setInviteModalOpen(false);
+      setInviteForm({
+        name: '',
+        email: '',
+        roles: ['hr'],
+        department: 'Human Resources & Admin',
+        designation: '',
+        employeeId: '',
+        mobileNumber: '',
+        password: ''
+      });
+      await loadUsers();
+    } catch (err) {
+      alert(`Failed to invite user: ${err.message}`);
+    } finally {
+      setInviting(false);
+    }
+  };
+
+  const handleToggleUserActive = async (u) => {
+    const nextActive = !u.active;
+    const actionLabel = nextActive ? 'Activate' : 'Deactivate';
+    if (!window.confirm(`${actionLabel} portal access for ${u.name || u.email}?`)) return;
+    try {
+      await call('setUserActiveAdmin', u.email, nextActive);
+      if (showToast) showToast(`User ${u.email} ${nextActive ? 'activated' : 'deactivated'}.`);
+      await loadUsers();
+    } catch (err) {
+      alert(`Failed to ${actionLabel.toLowerCase()} user: ${err.message}`);
+    }
+  };
+
+  const handleResendInvite = async (u) => {
+    try {
+      const res = await call('sendInvite', {
+        email: u.email,
+        name: u.name || '',
+        roles: u.roles || ['employee'],
+        department: u.department || null,
+        designation: u.designation || null,
+        employeeId: u.employee_id || null,
+        mobileNumber: u.mobile_number || null
+      });
+      if (showToast) {
+        showToast(res?.emailSent ? `Invite re-sent to ${u.email}.` : `Invite updated, but email failed: ${res?.emailError || 'unknown'}`);
+      }
+      await loadUsers();
+    } catch (err) {
+      alert(`Failed to resend invite: ${err.message}`);
+    }
+  };
+
+  const handleResetPassword = async (e) => {
+    e.preventDefault();
+    if (!resetPwdUser) return;
+    if (!newPassword || newPassword.length < 8) {
+      alert('Password must be at least 8 characters.');
+      return;
+    }
+    setResettingPwd(true);
+    try {
+      await call('resetUserPasswordAdmin', resetPwdUser.email, newPassword);
+      if (showToast) showToast(`Password reset for ${resetPwdUser.email}.`);
+      setResetPwdUser(null);
+      setNewPassword('');
+      await loadUsers();
+    } catch (err) {
+      alert(`Failed to reset password: ${err.message}`);
+    } finally {
+      setResettingPwd(false);
+    }
+  };
+
   const hrmsApprovals = APPROVAL_PERMISSIONS.filter(p => HRMS_APPROVAL_KEYS.has(p.key));
   const hrmsFeatures = FINANCE_FEATURE_PERMISSIONS.filter(p => HRMS_FEATURE_KEYS.has(p.key));
 
@@ -225,10 +347,16 @@ export default function HrmsUsersAccessSection({ showToast }) {
               Manage which users can access the HR Suite, approve leaves/expenses/payroll, and view specific HRMS tabs.
             </p>
           </div>
-          <Button variant="outline" size="sm" onClick={loadUsers} disabled={loading} className="gap-1.5 text-xs shrink-0">
-            <RefreshCw className={cn('w-3.5 h-3.5', loading && 'animate-spin')} />
-            Refresh
-          </Button>
+          <div className="flex items-center gap-2 shrink-0">
+            <Button variant="outline" size="sm" onClick={loadUsers} disabled={loading} className="gap-1.5 text-xs">
+              <RefreshCw className={cn('w-3.5 h-3.5', loading && 'animate-spin')} />
+              Refresh
+            </Button>
+            <Button size="sm" onClick={() => setInviteModalOpen(true)} className="gap-1.5 text-xs">
+              <UserPlus className="w-3.5 h-3.5" />
+              Invite User
+            </Button>
+          </div>
         </CardHeader>
 
         <CardContent className="space-y-4">
@@ -259,6 +387,7 @@ export default function HrmsUsersAccessSection({ showToast }) {
               <TableHeader>
                 <TableRow>
                   <TableHead className="text-xs">User</TableHead>
+                  <TableHead className="text-xs">Status</TableHead>
                   <TableHead className="text-xs">Roles</TableHead>
                   <TableHead className="text-xs">HR Suite Access</TableHead>
                   <TableHead className="text-xs">Payroll / Approvals</TableHead>
@@ -268,7 +397,7 @@ export default function HrmsUsersAccessSection({ showToast }) {
               <TableBody>
                 {filteredUsers.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={5} className="text-center py-8 text-xs text-muted-foreground">
+                    <TableCell colSpan={6} className="text-center py-8 text-xs text-muted-foreground">
                       {loading ? 'Loading users...' : 'No matching users found.'}
                     </TableCell>
                   </TableRow>
@@ -277,6 +406,7 @@ export default function HrmsUsersAccessSection({ showToast }) {
                     const hasHrms = hasUserPermission(u, 'hrms');
                     const hasPayroll = hasUserPermission(u, 'view_payroll') || hasUserPermission(u, 'payroll_manage');
                     const customTabCount = Object.keys(parseUserPermissions(u.permissions).hrms_tabs || {}).length;
+                    const isSelf = String(u.email || '').toLowerCase() === String(user?.email || '').toLowerCase();
                     return (
                       <TableRow key={u.email}>
                         <TableCell>
@@ -285,6 +415,21 @@ export default function HrmsUsersAccessSection({ showToast }) {
                             {u.email}
                             {u.employee_id ? ` · ${u.employee_id}` : ''}
                           </div>
+                        </TableCell>
+                        <TableCell>
+                          <Badge
+                            variant="outline"
+                            className={cn(
+                              'text-[10px]',
+                              !u.active
+                                ? 'text-rose-500 border-rose-500/30'
+                                : u.hasPassword
+                                  ? 'text-emerald-500 border-emerald-500/30'
+                                  : 'text-amber-500 border-amber-500/30'
+                            )}
+                          >
+                            {!u.active ? 'Disabled' : u.hasPassword ? 'Active' : 'Invited'}
+                          </Badge>
                         </TableCell>
                         <TableCell>
                           <div className="flex flex-wrap gap-1">
@@ -317,15 +462,48 @@ export default function HrmsUsersAccessSection({ showToast }) {
                           </span>
                         </TableCell>
                         <TableCell className="text-right">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => openManageModal(u)}
-                            className="h-7 px-2.5 text-[11px] gap-1"
-                          >
-                            <UserCog className="w-3.5 h-3.5" />
-                            Manage Access
-                          </Button>
+                          <div className="flex items-center justify-end gap-1">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => openManageModal(u)}
+                              className="h-7 px-2 text-[11px] gap-1"
+                            >
+                              <UserCog className="w-3.5 h-3.5" />
+                              Access
+                            </Button>
+                            {!u.hasPassword && u.active && (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => handleResendInvite(u)}
+                                title="Resend Portal Invite"
+                                className="h-7 px-2 text-[11px]"
+                              >
+                                <Send className="w-3.5 h-3.5" />
+                              </Button>
+                            )}
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => { setResetPwdUser(u); setNewPassword(''); }}
+                              title="Reset Password"
+                              className="h-7 px-2 text-[11px]"
+                            >
+                              <KeyRound className="w-3.5 h-3.5" />
+                            </Button>
+                            {!isSelf && (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => handleToggleUserActive(u)}
+                                title={u.active ? 'Deactivate User' : 'Activate User'}
+                                className={cn('h-7 px-2 text-[11px]', u.active ? 'text-rose-500 hover:text-rose-500' : 'text-emerald-500 hover:text-emerald-500')}
+                              >
+                                <Ban className="w-3.5 h-3.5" />
+                              </Button>
+                            )}
+                          </div>
                         </TableCell>
                       </TableRow>
                     );
@@ -467,6 +645,156 @@ export default function HrmsUsersAccessSection({ showToast }) {
                 {saving ? 'Saving...' : 'Save HRMS Access'}
               </Button>
             </div>
+          </div>
+        </Dialog>
+      )}
+
+      {/* Invite User Modal */}
+      {inviteModalOpen && (
+        <Dialog open={inviteModalOpen} onClose={() => setInviteModalOpen(false)}>
+          <div className="p-6 max-w-lg w-full bg-card border border-border rounded-xl shadow-xl space-y-4">
+            <h2 className="text-base font-bold text-foreground">Invite User to LWA HRMS</h2>
+            <form onSubmit={handleInviteUser} className="space-y-3 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="font-medium text-foreground">Full Name *</label>
+                  <Input
+                    required
+                    value={inviteForm.name}
+                    onChange={(e) => setInviteForm(prev => ({ ...prev, name: e.target.value }))}
+                    placeholder="e.g. Priya Verma"
+                    className="mt-1 h-8 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="font-medium text-foreground">Work Email *</label>
+                  <Input
+                    required
+                    type="email"
+                    value={inviteForm.email}
+                    onChange={(e) => setInviteForm(prev => ({ ...prev, email: e.target.value }))}
+                    placeholder="priya@luxeworxatelier.com"
+                    className="mt-1 h-8 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="font-medium text-foreground">Employee ID</label>
+                  <Input
+                    value={inviteForm.employeeId}
+                    onChange={(e) => setInviteForm(prev => ({ ...prev, employeeId: e.target.value }))}
+                    placeholder="LAIPL-040"
+                    className="mt-1 h-8 text-xs font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="font-medium text-foreground">Mobile Number</label>
+                  <Input
+                    value={inviteForm.mobileNumber}
+                    onChange={(e) => setInviteForm(prev => ({ ...prev, mobileNumber: e.target.value }))}
+                    placeholder="9876543210"
+                    className="mt-1 h-8 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="font-medium text-foreground">Department</label>
+                  <Input
+                    value={inviteForm.department}
+                    onChange={(e) => setInviteForm(prev => ({ ...prev, department: e.target.value }))}
+                    className="mt-1 h-8 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="font-medium text-foreground">Designation</label>
+                  <Input
+                    value={inviteForm.designation}
+                    onChange={(e) => setInviteForm(prev => ({ ...prev, designation: e.target.value }))}
+                    placeholder="HR Executive"
+                    className="mt-1 h-8 text-xs"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="font-medium text-foreground block mb-1.5">Assign Roles</label>
+                <div className="flex flex-wrap gap-1.5">
+                  {HRMS_RELEVANT_ROLES.map(r => {
+                    const active = inviteForm.roles.includes(r.key);
+                    return (
+                      <button
+                        key={r.key}
+                        type="button"
+                        onClick={() => setInviteForm(prev => {
+                          const has = prev.roles.includes(r.key);
+                          const next = has ? prev.roles.filter(x => x !== r.key) : [...prev.roles, r.key];
+                          return { ...prev, roles: next.length ? next : ['employee'] };
+                        })}
+                        className={cn(
+                          'px-2 py-1 rounded border text-[11px] font-medium cursor-pointer',
+                          active ? 'bg-primary text-primary-foreground border-primary' : 'bg-background text-muted-foreground border-border'
+                        )}
+                      >
+                        {r.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <label className="font-medium text-foreground">Initial Password (Optional)</label>
+                <Input
+                  type="text"
+                  value={inviteForm.password}
+                  onChange={(e) => setInviteForm(prev => ({ ...prev, password: e.target.value }))}
+                  placeholder="Min 8 chars (leave empty to set via invite email)"
+                  className="mt-1 h-8 text-xs"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-border">
+                <Button type="button" variant="outline" size="sm" onClick={() => setInviteModalOpen(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" size="sm" disabled={inviting}>
+                  {inviting ? 'Sending Invite...' : 'Send Invitation'}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </Dialog>
+      )}
+
+      {/* Reset Password Modal */}
+      {resetPwdUser && (
+        <Dialog open={!!resetPwdUser} onClose={() => setResetPwdUser(null)}>
+          <div className="p-6 max-w-md w-full bg-card border border-border rounded-xl shadow-xl space-y-4">
+            <h2 className="text-base font-bold text-foreground">Reset Password</h2>
+            <p className="text-xs text-muted-foreground">
+              Set a new login password for <strong className="text-foreground">{resetPwdUser.name || resetPwdUser.email}</strong> ({resetPwdUser.email}).
+            </p>
+            <form onSubmit={handleResetPassword} className="space-y-3 text-xs">
+              <div>
+                <label className="font-medium text-foreground">New Password *</label>
+                <Input
+                  required
+                  minLength={8}
+                  type="text"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="Minimum 8 characters"
+                  className="mt-1 h-8 text-xs"
+                  autoFocus
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-3 border-t border-border">
+                <Button type="button" variant="outline" size="sm" onClick={() => setResetPwdUser(null)}>
+                  Cancel
+                </Button>
+                <Button type="submit" size="sm" disabled={resettingPwd}>
+                  {resettingPwd ? 'Updating...' : 'Update Password'}
+                </Button>
+              </div>
+            </form>
           </div>
         </Dialog>
       )}

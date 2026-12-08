@@ -3,7 +3,7 @@
 
 import { queryAll, queryGet, queryRun, withWriteTransaction } from '../db.js';
 import { isSuperAdmin } from '../config.js';
-import { hasUserPermission } from '../permissions.js';
+import { hasUserPermission, parseUserPermissions } from '../permissions.js';
 import { initSiteAttendanceTables, getLocalDateString, getISTParts, uploadImageToCloud } from './attendance.js';
 import { uploadAttachment } from './attachments.js';
 import { sendPunchReminderEmail, sendBirthdayReminderEmail, sendInviteEmail, sendAnnouncementEmail } from '../email.js';
@@ -79,6 +79,19 @@ export function isPayrollAuthorized(user) {
   if (isHRAuthorized(user)) return true;
   const roles = user?.roles || [];
   return roles.some(r => ['finance', 'accountant'].includes(r));
+}
+
+export function requireHrmsTabNotDenied(user, tabId) {
+  if (!user) return;
+  const email = user.email || (typeof user === 'string' ? user : '');
+  if (email && isSuperAdmin(email)) return;
+  const perms = parseUserPermissions(user.permissions);
+  if (!perms.hrms_tabs) return;
+  const aliases = { directory: 'employees', employees: 'directory', leave: 'leaves', leaves: 'leave' };
+  const alias = aliases[tabId];
+  if (perms.hrms_tabs[tabId] === false || (alias && perms.hrms_tabs[alias] === false)) {
+    throw new Error(`AUTH: HRMS module "${tabId}" is restricted for your account.`);
+  }
 }
 
 export function requireHRAuthorized(session) {
@@ -844,6 +857,7 @@ export async function initHrmsTables() {
 // ---------------------------------------------------------------------------
 export async function getHrmsDashboardKPIs(params, session) {
   requireAuth(session);
+  requireHrmsTabNotDenied(session.user, 'dashboard');
   const roles = (session.user?.roles || []).map(r => String(r).toLowerCase().trim());
   const isHR = isHRAuthorized(session.user);
   const hasHrmsDashAccess = isHR
@@ -1100,6 +1114,7 @@ export async function getHrmsDashboardKPIs(params, session) {
 // ---------------------------------------------------------------------------
 export async function listHrmsEmployees(params, session) {
   requireAuth(session);
+  requireHrmsTabNotDenied(session.user, 'directory');
   await initHrmsTables();
   const filter = unwrap(params);
   const isHR = isHRAuthorized(session.user);
@@ -1402,6 +1417,14 @@ export async function saveHrmsEmployee(params, session) {
         ? String(data.login_password)
         : null;
       const hash = tempPass ? bcrypt.hashSync(tempPass, bcrypt.genSaltSync(10)) : null;
+      if (existing) {
+        try {
+          await queryRun(
+            `UPDATE users SET active = 0 WHERE employee_id = ? AND LOWER(email) != ?`,
+            [empId, cleanEmail]
+          );
+        } catch (e) {}
+      }
       const existingUser = await queryGet(`SELECT email, roles FROM users WHERE LOWER(email) = ?`, [cleanEmail]);
       if (existingUser) {
         if (!explicitRoles && existingUser.roles) {
@@ -1930,6 +1953,7 @@ export async function applyLeave(params, session) {
 
 export async function listLeaveRequests(params, session) {
   requireAuth(session);
+  requireHrmsTabNotDenied(session.user, 'leave');
   await initHrmsTables();
   const filter = unwrap(params);
   const isHR = isHRAuthorized(session.user);
@@ -2306,6 +2330,7 @@ export async function deleteHrmsHoliday(params, session) {
 // ---------------------------------------------------------------------------
 export async function getPendingApprovalsSummary(params, session) {
   requireAuth(session);
+  requireHrmsTabNotDenied(session.user, 'approvals');
   await initHrmsTables();
   const isHR = isHRAuthorized(session.user);
   const mgrEmail = session.user.email;
@@ -2442,6 +2467,7 @@ const ALLOWED_MIME_TYPES = new Set(['application/pdf', 'image/jpeg', 'image/jpg'
 
 export async function listEmployeeDocuments(params, session) {
   requireAuth(session);
+  requireHrmsTabNotDenied(session.user, 'documents');
   await initHrmsTables();
   const { employee_id, doc_type, verification_status } = unwrap(params);
   const isHR = isHRAuthorized(session.user);
@@ -2731,6 +2757,7 @@ export async function deleteHrmsAnnouncement(params, session) {
 // ---------------------------------------------------------------------------
 export async function getHrmsSettings(params, session) {
   requireAuth(session);
+  requireHrmsTabNotDenied(session.user, 'settings');
   await initHrmsTables();
   const rows = await queryAll(`SELECT key, value FROM hrms_policies_settings`);
   const settings = {};
@@ -2740,6 +2767,7 @@ export async function getHrmsSettings(params, session) {
 
 export async function saveHrmsSettings(params, session) {
   requireHRAuthorized(session);
+  requireHrmsTabNotDenied(session.user, 'settings');
   await initHrmsTables();
   const settings = unwrap(params);
 
@@ -3800,6 +3828,7 @@ export async function getHrmsNotificationLogs(params, session) {
 // ---------------------------------------------------------------------------
 export async function listSalaryStructures(params, session) {
   requirePayrollAuthorized(session);
+  requireHrmsTabNotDenied(session.user, 'salary_payslips');
   await initHrmsTables();
   const { employee_id } = unwrap(params);
 
@@ -4246,6 +4275,7 @@ export async function generateMonthlyPayslips(params, session) {
 
 export async function listPayslips(params, session) {
   const user = requireAuth(session);
+  requireHrmsTabNotDenied(user, 'salary_payslips');
   await initHrmsTables();
   const filter = unwrap(params);
   const canViewAll = isPayrollAuthorized(user);

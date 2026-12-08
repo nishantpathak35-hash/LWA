@@ -1,10 +1,10 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { hasUserPermission, canViewHrmsSubmodule } from '../../app/lib/permissions.js';
-import { reviewExpenseClaim, reviewLoanAdvance, createHelpdeskTicket, updateHelpdeskTicket } from '../../app/lib/api/hrms-enterprise.js';
+import { reviewExpenseClaim, reviewLoanAdvance, createHelpdeskTicket, updateHelpdeskTicket, listHelpdeskTickets } from '../../app/lib/api/hrms-enterprise.js';
 import { getUserNotifications } from '../../app/lib/api/notifications.js';
 import { getAuditLogs, getPaymentReportRows } from '../../app/lib/api/reports.js';
 import { getActivityStream } from '../../app/lib/api/collaboration.js';
-import { getHrmsDashboardKPIs } from '../../app/lib/api/hrms.js';
+import { getHrmsDashboardKPIs, listHrmsEmployees } from '../../app/lib/api/hrms.js';
 import { getBootBundle } from '../../app/lib/api/dashboard.js';
 import { bulkApprovePayments, bulkRemitPayments } from '../../app/lib/api/payments/other.js';
 import { approvePO } from '../../app/lib/api/purchase-orders/approve.js';
@@ -205,5 +205,25 @@ describe('User-Wise Approval & Feature Access System', () => {
     expect(boot.master.vendors).toEqual([]);
     expect(boot.master.pos).toEqual([]);
     expect(boot.master.projects).toEqual([]);
+  });
+
+  it('enforces explicit hrms_tabs denial in backend HRMS APIs', async () => {
+    const restrictedHrSession = {
+      user: {
+        email: 'hr2@luxeworx.com',
+        roles: ['hr'],
+        permissions: {
+          hrms_tabs: {
+            directory: false,
+            dashboard: false,
+            helpdesk: false
+          }
+        }
+      }
+    };
+
+    await expect(listHrmsEmployees({}, restrictedHrSession)).rejects.toThrow(/HRMS module "directory" is restricted/i);
+    await expect(getHrmsDashboardKPIs({}, restrictedHrSession)).rejects.toThrow(/HRMS module "dashboard" is restricted/i);
+    await expect(listHelpdeskTickets({}, restrictedHrSession)).rejects.toThrow(/HRMS module "helpdesk" is restricted/i);
   });
 });
