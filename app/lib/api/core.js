@@ -88,7 +88,8 @@ async function _runMigrations() {
   await Promise.allSettled([
     ...poColumns.map(col => queryRun(`ALTER TABLE purchase_orders ADD COLUMN ${col} TEXT`)),
     ...poItemColumns.map(col => queryRun(`ALTER TABLE po_items ADD COLUMN ${col} TEXT`)),
-    ...prColumns.map(col => queryRun(`ALTER TABLE payment_requests ADD COLUMN ${col} TEXT`))
+    ...prColumns.map(col => queryRun(`ALTER TABLE payment_requests ADD COLUMN ${col} TEXT`)),
+    ...invoiceColumns.map(col => queryRun(`ALTER TABLE invoices ADD COLUMN ${col} ${col === 'place_of_supply' ? 'TEXT' : 'REAL DEFAULT 0'}`))
   ]);
   // PO approval history table
   await queryRun(`

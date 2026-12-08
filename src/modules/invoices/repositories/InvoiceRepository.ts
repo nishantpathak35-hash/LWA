@@ -140,7 +140,23 @@ export class InvoiceRepository {
       values.push(expectedVersion);
     }
 
-    const result = await queryRun(sql, values);
+    let result;
+    try {
+      result = await queryRun(sql, values);
+    } catch (err: any) {
+      if (/no such column/i.test(String(err?.message || ''))) {
+        await Promise.allSettled([
+          queryRun(`ALTER TABLE invoices ADD COLUMN cgst_amount REAL DEFAULT 0`),
+          queryRun(`ALTER TABLE invoices ADD COLUMN sgst_amount REAL DEFAULT 0`),
+          queryRun(`ALTER TABLE invoices ADD COLUMN igst_amount REAL DEFAULT 0`),
+          queryRun(`ALTER TABLE invoices ADD COLUMN place_of_supply TEXT`),
+          queryRun(`ALTER TABLE invoices ADD COLUMN version INTEGER DEFAULT 1`)
+        ]);
+        result = await queryRun(sql, values);
+      } else {
+        throw err;
+      }
+    }
     if (expectedVersion !== undefined && expectedVersion !== null && result?.rowsAffected === 0) {
       throw new Error('CONFLICT: Invoice was modified by another request. Please refresh and try again.');
     }
