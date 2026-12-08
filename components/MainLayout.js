@@ -209,8 +209,9 @@ export default function MainLayout() {
     hasPermission('purchase_orders') ||
     hasPermission('payments') ||
     hasPermission('reports') ||
-    hasPermission('settings')
-  ), [hasPermission]);
+    hasPermission('settings') ||
+    hasUserPermission(user, 'hrms', activeRole)
+  ), [hasPermission, user, activeRole]);
 
   // ── Guard: redirect to allowed view ───────────────────────────────────────
   useEffect(() => {

@@ -1340,12 +1340,13 @@ export async function createHelpdeskTicket(params, session) {
   `, [ticketNo, employeeId, d.category || 'Payroll & Tax', d.priority || 'medium', d.subject.trim(), d.description.trim()]);
 
   await createNotification({
-    recipientRole: 'hr',
+    recipientRole: 'hr,hr_admin,admin,director',
     type: 'comment',
     title: `New HR Helpdesk Ticket ${ticketNo}`,
     body: `${d.subject.trim()} (${d.category || 'General'})`,
     recordType: 'HR Helpdesk',
     recordId: ticketNo,
+    actorName: user.name || '',
     actorEmail: user.email
   });
 
@@ -1359,7 +1360,12 @@ export async function updateHelpdeskTicket(params, session) {
   if (!ticket_id || !['open', 'in_progress', 'resolved', 'closed'].includes(status)) {
     throw new Error('ticket_id and valid status required');
   }
-  const existing = await queryGet(`SELECT * FROM hrms_helpdesk_tickets WHERE id = ?`, [ticket_id]);
+  const existing = await queryGet(`
+    SELECT t.*, COALESCE(NULLIF(e.user_email, ''), e.email) as notify_email
+    FROM hrms_helpdesk_tickets t
+    LEFT JOIN site_employees e ON e.employee_id = t.employee_id
+    WHERE t.id = ?
+  `, [ticket_id]);
   if (!existing) throw new Error('Ticket not found');
 
   await queryRun(`
@@ -1372,6 +1378,19 @@ export async function updateHelpdeskTicket(params, session) {
       updated_at = CURRENT_TIMESTAMP
     WHERE id = ?
   `, [status, resolution_notes ?? null, assigned_to ?? null, status, user.email, status, ticket_id]);
+
+  if (existing.notify_email) {
+    await createNotification({
+      recipientEmail: existing.notify_email,
+      type: status === 'resolved' || status === 'closed' ? 'approved' : 'comment',
+      title: `Helpdesk Ticket ${existing.ticket_no} ${status.replace('_', ' ')}`,
+      body: resolution_notes ? `${existing.subject} — ${resolution_notes}` : existing.subject,
+      recordType: 'HR Helpdesk',
+      recordId: existing.ticket_no,
+      actorName: user.name || '',
+      actorEmail: user.email
+    });
+  }
 
   return { success: true, status };
 }

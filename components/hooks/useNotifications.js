@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { isSuperAdmin } from '../../app/lib/config';
 
 /**
  * Custom hook for real-time notification alerts.
@@ -127,13 +128,22 @@ export function useNotifications({ call, user, enabled = true }) {
     }
   }, []);
 
+  const getEffectiveRoles = useCallback(() => {
+    const base = Array.isArray(user?.roles) ? user.roles : [];
+    if (user?.email && isSuperAdmin(user.email)) {
+      return Array.from(new Set([...base, 'admin']));
+    }
+    return base;
+  }, [user]);
+
   // Fetch notifications from server
   const refreshNotifications = useCallback(async () => {
     if (!call || !user) return;
     try {
+      const effectiveRoles = getEffectiveRoles();
       const [items, countResult] = await Promise.all([
-        call('getUserNotifications', user.email, user.roles || [], 30, 0),
-        call('getUnreadCount', user.email, user.roles || [])
+        call('getUserNotifications', user.email, effectiveRoles, 30, 0),
+        call('getUnreadCount', user.email, effectiveRoles)
       ]);
 
       const newItems = items || [];
@@ -181,13 +191,13 @@ export function useNotifications({ call, user, enabled = true }) {
   const markAllRead = useCallback(async () => {
     if (!call || !user) return;
     try {
-      await call('markAllNotificationsRead', user.email, user.roles || []);
+      await call('markAllNotificationsRead', user.email, getEffectiveRoles());
       setNotifications(prev => prev.map(n => ({ ...n, is_read: 1 })));
       setUnreadCount(0);
     } catch (e) {
       console.error('Mark all read error:', e.message);
     }
-  }, [call, user]);
+  }, [call, user, getEffectiveRoles]);
 
   // Initial load & lightweight 180s poll interval (visibility-aware)
   useEffect(() => {

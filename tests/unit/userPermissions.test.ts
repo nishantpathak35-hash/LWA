@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { hasUserPermission, canViewHrmsSubmodule } from '../../app/lib/permissions.js';
-import { reviewExpenseClaim, reviewLoanAdvance } from '../../app/lib/api/hrms-enterprise.js';
+import { reviewExpenseClaim, reviewLoanAdvance, createHelpdeskTicket, updateHelpdeskTicket } from '../../app/lib/api/hrms-enterprise.js';
+import { getUserNotifications } from '../../app/lib/api/notifications.js';
 import { bulkApprovePayments, bulkRemitPayments } from '../../app/lib/api/payments/other.js';
 import { approvePO } from '../../app/lib/api/purchase-orders/approve.js';
 import * as db from '../../app/lib/db.js';
@@ -113,5 +114,53 @@ describe('User-Wise Approval & Feature Access System', () => {
     expect(hasUserPermission(pmUser, 'hrms')).toBe(true);
     expect(canViewHrmsSubmodule(pmUser, 'directory')).toBe(true);
     expect(canViewHrmsSubmodule(pmUser, 'settings')).toBe(false);
+
+    const hrUser = {
+      email: 'hr@luxeworx.com',
+      roles: ['hr'],
+      permissions: {}
+    };
+    expect(hasUserPermission(hrUser, 'hrms')).toBe(true);
+    expect(canViewHrmsSubmodule(hrUser, 'directory')).toBe(true);
+    expect(canViewHrmsSubmodule(hrUser, 'settings')).toBe(true);
+  });
+
+  it('notifies HR and Admin on helpdesk ticket creation and employee on ticket update', async () => {
+    const empSession = { user: { email: 'staff@luxeworx.com', name: 'Staff', roles: ['employee'] } };
+    const hrSession = { user: { email: 'hr@luxeworx.com', name: 'HR', roles: ['hr'] } };
+
+    vi.mocked(db.queryGet).mockImplementation(async (sql) => {
+      const s = String(sql);
+      if (s.includes('FROM site_employees') && s.includes('user_email')) {
+        return { employee_id: 'EMP-001', notify_email: 'staff@luxeworx.com' };
+      }
+      if (s.includes('FROM hrms_helpdesk_tickets')) {
+        return { id: 42, ticket_no: 'HR-123456', employee_id: 'EMP-001', subject: 'Payslip issue', notify_email: 'staff@luxeworx.com' };
+      }
+      return { count: 1 };
+    });
+
+    await createHelpdeskTicket({ subject: 'Payslip issue', description: 'Need March payslip' }, empSession);
+    const createNotifCall = vi.mocked(db.queryRun).mock.calls.find(
+      (c) => String(c[0]).includes('INSERT INTO notifications') && String(c[1]?.[3] || '').includes('New HR Helpdesk Ticket')
+    );
+    expect(createNotifCall).toBeTruthy();
+    expect(createNotifCall[1][1]).toBe('hr,hr_admin,admin,director');
+
+    await updateHelpdeskTicket({ ticket_id: 42, status: 'resolved', resolution_notes: 'Fixed' }, hrSession);
+    const updateNotifCall = vi.mocked(db.queryRun).mock.calls.find(
+      (c) => String(c[0]).includes('INSERT INTO notifications') && String(c[1]?.[3] || '').includes('Helpdesk Ticket HR-123456')
+    );
+    expect(updateNotifCall).toBeTruthy();
+    expect(updateNotifCall[1][0]).toBe('staff@luxeworx.com');
+  });
+
+  it('matches comma-separated recipient_role in getUserNotifications', async () => {
+    await getUserNotifications('admin@luxeworx.com', ['admin'], 20, 0);
+    const selectCall = vi.mocked(db.queryAll).mock.calls.find(
+      (c) => String(c[0]).includes('FROM notifications')
+    );
+    expect(selectCall).toBeTruthy();
+    expect(selectCall[1]).toContain('%,admin,%');
   });
 });

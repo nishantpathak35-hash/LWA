@@ -1901,19 +1901,18 @@ export async function applyLeave(params, session) {
       WHERE employee_id = ? AND leave_type_code = ? AND year = ?
     `, [total_days, employee_id, data.leave_type_code, year]);
 
-    // Notify HR / Reporting Manager
-    if (empMeta.reporting_manager) {
-      await createNotification({
-        recipientEmail: empMeta.reporting_manager,
-        type: 'approval_needed',
-        title: `Leave Approval Needed: ${empMeta.name || employee_id}`,
-        body: `${total_days}d ${data.leave_type_code} (${data.start_date} to ${data.end_date})`,
-        recordType: 'Leave Request',
-        recordId: employee_id,
-        actorName: empMeta.name || session.user.name,
-        actorEmail: session.user.email
-      });
-    }
+    // Notify Reporting Manager + HR / Admin / Director approvers
+    await createNotification({
+      recipientEmail: empMeta.reporting_manager || '',
+      recipientRole: 'hr,hr_admin,admin,director',
+      type: 'approval_needed',
+      title: `Leave Approval Needed: ${empMeta.name || employee_id}`,
+      body: `${total_days}d ${data.leave_type_code} (${data.start_date} to ${data.end_date})`,
+      recordType: 'Leave Request',
+      recordId: employee_id,
+      actorName: empMeta.name || session.user.name,
+      actorEmail: session.user.email
+    });
 
     return { success: true, total_days, excludedDaysCount };
   });
@@ -2005,7 +2004,7 @@ export async function reviewLeaveRequest(params, session) {
         }
 
         await createNotification({
-          recipientRole: 'hr',
+          recipientRole: 'hr,hr_admin,admin,director',
           type: 'approval_needed',
           title: `Leave L2 Final Approval Needed (${req.employee_id})`,
           body: `Approved by manager ${session.user.email}; awaiting final HR approval (${req.total_days}d).`,

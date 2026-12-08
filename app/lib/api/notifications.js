@@ -77,28 +77,31 @@ export async function createNotifications(items) {
   }
 }
 
+function buildRecipientFilter(userEmail, userRoles = []) {
+  const email = (userEmail || '').toLowerCase().trim();
+  const roles = (userRoles || []).map(r => String(r).toLowerCase().trim()).filter(Boolean);
+
+  const conditions = [`LOWER(recipient_email) = ?`];
+  const params = [email];
+
+  for (const role of roles) {
+    conditions.push(`(LOWER(recipient_role) = ? OR (',' || LOWER(REPLACE(recipient_role, ' ', '')) || ',') LIKE ?)`);
+    params.push(role, `%,${role},%`);
+  }
+
+  // Also match notifications with empty recipient (broadcast to all)
+  conditions.push(`(recipient_email = '' AND recipient_role = '')`);
+
+  return { where: conditions.join(' OR '), params };
+}
+
 /**
  * Get notifications for a user by email and/or roles.
  * Returns newest-first, paginated.
  */
 export async function getUserNotifications(userEmail, userRoles = [], limit = 30, offset = 0, session) {
   await ensureNotificationsTable();
-  const email = (userEmail || '').toLowerCase().trim();
-  const roles = (userRoles || []).map(r => r.toLowerCase().trim()).filter(Boolean);
-
-  // Build role match conditions
-  let conditions = [`LOWER(recipient_email) = ?`];
-  let params = [email];
-
-  for (const role of roles) {
-    conditions.push(`LOWER(recipient_role) = ?`);
-    params.push(role);
-  }
-
-  // Also match notifications with empty recipient (broadcast to all)
-  conditions.push(`(recipient_email = '' AND recipient_role = '')`);
-
-  const where = conditions.join(' OR ');
+  const { where, params } = buildRecipientFilter(userEmail, userRoles);
   params.push(Number(limit) || 30, Number(offset) || 0);
 
   const rows = await queryAll(
@@ -114,20 +117,7 @@ export async function getUserNotifications(userEmail, userRoles = [], limit = 30
  */
 export async function getUnreadCount(userEmail, userRoles = [], session) {
   await ensureNotificationsTable();
-  const email = (userEmail || '').toLowerCase().trim();
-  const roles = (userRoles || []).map(r => r.toLowerCase().trim()).filter(Boolean);
-
-  let conditions = [`LOWER(recipient_email) = ?`];
-  let params = [email];
-
-  for (const role of roles) {
-    conditions.push(`LOWER(recipient_role) = ?`);
-    params.push(role);
-  }
-
-  conditions.push(`(recipient_email = '' AND recipient_role = '')`);
-
-  const where = conditions.join(' OR ');
+  const { where, params } = buildRecipientFilter(userEmail, userRoles);
 
   const row = await queryGet(
     `SELECT COUNT(*) as count FROM notifications WHERE is_read = 0 AND (${where})`,
@@ -154,20 +144,7 @@ export async function markNotificationRead(notificationId, session) {
  */
 export async function markAllNotificationsRead(userEmail, userRoles = [], session) {
   await ensureNotificationsTable();
-  const email = (userEmail || '').toLowerCase().trim();
-  const roles = (userRoles || []).map(r => r.toLowerCase().trim()).filter(Boolean);
-
-  let conditions = [`LOWER(recipient_email) = ?`];
-  let params = [email];
-
-  for (const role of roles) {
-    conditions.push(`LOWER(recipient_role) = ?`);
-    params.push(role);
-  }
-
-  conditions.push(`(recipient_email = '' AND recipient_role = '')`);
-
-  const where = conditions.join(' OR ');
+  const { where, params } = buildRecipientFilter(userEmail, userRoles);
 
   await queryRun(
     `UPDATE notifications SET is_read = 1 WHERE is_read = 0 AND (${where})`,

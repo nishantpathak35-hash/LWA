@@ -141,6 +141,45 @@ export function NotificationsPanel() {
 
   }, [payments, dismissed, isAdmin, isDirector, isFinance, isProcurement, controlPolicies]);
 
+  const dbNotifications = useMemo(() => {
+    const raw = notificationState?.notifications || [];
+    return raw
+      .filter(n => !dismissed.has(`db-${n.id}`))
+      .map(n => {
+        const isAction = n.type === 'approval_needed';
+        const isRejected = n.type === 'rejected';
+        return {
+          id: `db-${n.id}`,
+          dbId: n.id,
+          isUnread: !n.is_read,
+          type: isAction ? 'action' : 'info',
+          icon: isAction ? (
+            <Clock className="w-4 h-4 text-amber-400" />
+          ) : isRejected ? (
+            <AlertTriangle className="w-4 h-4 text-rose-400" />
+          ) : (
+            <Bell className="w-4 h-4 text-sky-400" />
+          ),
+          title: n.title,
+          subtitle: n.body || n.record_type || '',
+          time: n.created_at,
+          urgent: !n.is_read && isAction,
+        };
+      });
+  }, [notificationState?.notifications, dismissed]);
+
+  const combinedNotifications = useMemo(() => {
+    const merged = [...dbNotifications, ...notifications];
+    merged.sort((a, b) => {
+      if (a.isUnread && !b.isUnread) return -1;
+      if (!a.isUnread && b.isUnread) return 1;
+      if (a.urgent && !b.urgent) return -1;
+      if (!a.urgent && b.urgent) return 1;
+      return new Date(b.time || 0) - new Date(a.time || 0);
+    });
+    return merged.slice(0, 30);
+  }, [dbNotifications, notifications]);
+
   const actionCount = notifications.filter(n => n.type === 'action').length;
   const unreadDbCount = notificationState?.unreadCount || 0;
   const totalCount = actionCount + unreadDbCount;
@@ -221,17 +260,22 @@ export function NotificationsPanel() {
 
           {/* List */}
           <div className="max-h-[400px] overflow-y-auto divide-y divide-slate-900/60">
-            {notifications.length === 0 ? (
+            {combinedNotifications.length === 0 ? (
               <div className="flex flex-col items-center justify-center gap-3 py-10 text-center">
                 <CheckCircle2 className="w-8 h-8 text-emerald-500/40" />
                 <p className="text-sm text-slate-500">All caught up!</p>
                 <p className="text-xs text-slate-600">No pending notifications or actions.</p>
               </div>
             ) : (
-              notifications.map(n => (
+              combinedNotifications.map(n => (
                 <div
                   key={n.id}
-                  className={`flex items-start gap-3 px-4 py-3 hover:bg-slate-900/40 transition-colors group ${n.urgent ? 'bg-amber-500/[0.03]' : ''}`}
+                  onClick={() => {
+                    if (n.dbId && n.isUnread && notificationState?.markRead) {
+                      notificationState.markRead(n.dbId);
+                    }
+                  }}
+                  className={`flex items-start gap-3 px-4 py-3 hover:bg-slate-900/40 transition-colors group ${n.dbId && n.isUnread ? 'cursor-pointer bg-amber-500/[0.04]' : ''} ${n.urgent ? 'bg-amber-500/[0.03]' : ''}`}
                 >
                   <div className={`mt-0.5 p-1.5 rounded-lg flex-shrink-0 ${
                     n.type === 'action'
@@ -241,7 +285,7 @@ export function NotificationsPanel() {
                     {n.icon}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className={`text-xs font-medium leading-snug ${n.urgent ? 'text-amber-300' : 'text-slate-200'}`}>
+                    <p className={`text-xs font-medium leading-snug ${n.urgent || n.isUnread ? 'text-amber-300' : 'text-slate-200'}`}>
                       {n.title}
                     </p>
                     <p className="text-[10px] text-slate-500 mt-0.5 truncate">{n.subtitle}</p>
@@ -249,7 +293,13 @@ export function NotificationsPanel() {
                   </div>
                   {/* Dismiss button */}
                   <button
-                    onClick={(e) => { e.stopPropagation(); setDismissed(prev => new Set([...prev, n.id])); }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (n.dbId && n.isUnread && notificationState?.markRead) {
+                        notificationState.markRead(n.dbId);
+                      }
+                      setDismissed(prev => new Set([...prev, n.id]));
+                    }}
                     className="opacity-0 group-hover:opacity-100 p-1 rounded text-slate-600 hover:text-slate-400 transition-all mt-0.5"
                     title="Dismiss"
                   >
@@ -261,12 +311,12 @@ export function NotificationsPanel() {
           </div>
 
           {/* Footer */}
-          {notifications.length > 0 && (
+          {combinedNotifications.length > 0 && (
             <div className="px-4 py-2.5 border-t border-slate-800/60 bg-slate-900/40 flex items-center justify-between">
-              <span className="text-[10px] text-slate-500">{notifications.length} notification{notifications.length !== 1 ? 's' : ''}</span>
+              <span className="text-[10px] text-slate-500">{combinedNotifications.length} notification{combinedNotifications.length !== 1 ? 's' : ''}</span>
               <button
                 onClick={() => {
-                  setDismissed(new Set(notifications.map(n => n.id)));
+                  setDismissed(new Set(combinedNotifications.map(n => n.id)));
                   if (notificationState?.markAllRead) notificationState.markAllRead();
                 }}
                 className="text-[10px] text-slate-500 hover:text-slate-300 transition-colors font-medium"
