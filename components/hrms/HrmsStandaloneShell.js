@@ -490,7 +490,7 @@ export default function HrmsStandaloneShell() {
   );
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-background text-foreground font-sans">
+    <div className="flex h-[100dvh] w-full overflow-hidden bg-background text-foreground font-sans">
       {/* Desktop Sidebar */}
       <div className="hidden md:block shrink-0 h-full">
         {SidebarContent}
@@ -541,9 +541,10 @@ export default function HrmsStandaloneShell() {
                 variant="outline"
                 size="sm"
                 onClick={() => setMode(mode === 'hr' ? 'self' : 'hr')}
-                className="text-xs h-8 hidden sm:inline-flex"
+                className="text-[11px] sm:text-xs h-8 px-2 sm:px-3"
               >
-                {mode === 'hr' ? 'Switch to My Space' : 'Switch to HR Suite'}
+                <span className="hidden sm:inline">{mode === 'hr' ? 'Switch to My Space' : 'Switch to HR Suite'}</span>
+                <span className="sm:hidden">{mode === 'hr' ? 'My Space' : 'HR Suite'}</span>
               </Button>
             )}
             <NotificationsPanel />
@@ -558,7 +559,7 @@ export default function HrmsStandaloneShell() {
         </header>
 
         {/* Active Workspace */}
-        <main className="flex-1 overflow-y-auto">
+        <main className="flex-1 overflow-y-auto overflow-x-hidden">
           <ErrorBoundary label={activeTitle}>
             {mode === 'hr' && hasHrmsPortalAccess ? (
               <HrmsView
@@ -567,7 +568,7 @@ export default function HrmsStandaloneShell() {
                 hideTabsBar={true}
               />
             ) : (
-              <div className="p-4 md:p-6">
+              <div className="p-3 sm:p-4 md:p-6">
                 <MyAttendanceView
                   controlledTab={selfTab}
                   onTabChange={setSelfTab}

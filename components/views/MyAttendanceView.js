@@ -302,9 +302,34 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
     }
   }, [callRpc, holidayYearFilter]);
 
+  const lastSyncRef = useRef(0);
   useEffect(() => {
+    lastSyncRef.current = Date.now();
     loadAttendanceData();
   }, [loadAttendanceData]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onRefresh = () => {
+      lastSyncRef.current = Date.now();
+      loadAttendanceData();
+    };
+    const onForeground = () => {
+      if (document.visibilityState && document.visibilityState !== 'visible') return;
+      if (punchModalOpen) return;
+      if (Date.now() - lastSyncRef.current < 15000) return;
+      lastSyncRef.current = Date.now();
+      loadAttendanceData();
+    };
+    window.addEventListener('hrms:refresh', onRefresh);
+    window.addEventListener('focus', onForeground);
+    document.addEventListener('visibilitychange', onForeground);
+    return () => {
+      window.removeEventListener('hrms:refresh', onRefresh);
+      window.removeEventListener('focus', onForeground);
+      document.removeEventListener('visibilitychange', onForeground);
+    };
+  }, [loadAttendanceData, punchModalOpen]);
 
   // -------------------------------------------------------------
   // Camera & GPS Handling
@@ -851,7 +876,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
   return (
     <div className="space-y-6">
       {/* ── Header Banner ── */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-card border border-border p-6 rounded-2xl shadow-xs">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-card border border-border p-4 sm:p-6 rounded-2xl shadow-xs">
         <div className="flex items-center gap-4">
           <div className="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-500 shrink-0">
             {employeeProfile?.photo_url ? (
@@ -1432,7 +1457,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
           {/* Main Action Terminal Card */}
           <div className="lg:col-span-2 space-y-6">
             <Card className="bg-card border-border shadow-xs overflow-hidden">
-              <CardHeader className="border-b border-border py-4 px-6 bg-muted/20">
+              <CardHeader className="border-b border-border py-4 px-4 sm:px-6 bg-muted/20">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <MapPin className="w-4 h-4 text-amber-500" />
@@ -1446,7 +1471,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
                 </div>
               </CardHeader>
 
-              <CardContent className="p-6 space-y-6">
+              <CardContent className="p-4 sm:p-6 space-y-4 sm:space-y-6">
                 {/* Missed Punch Out Notification Banner */}
                 {recentMissedPunch && !todayRecord?.punch_in_time && (
                   <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
@@ -1492,7 +1517,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
                         <div className="flex items-center gap-2 text-emerald-500 font-bold text-base flex-wrap">
                           <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
                           Checked In &amp; Active On-Site
-                          {todayRecord.date && todayRecord.date !== new Date().toISOString().split('T')[0] && (
+                          {todayRecord.date && todayRecord.date !== getISTDateString(new Date()) && (
                             <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-500 border border-amber-500/30">
                               Overnight Shift (Started {todayRecord.date})
                             </span>
@@ -1837,13 +1862,13 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
           </div>
 
           <Card className="bg-card border-border shadow-xs">
-            <CardHeader className="border-b border-border py-3.5 px-6 flex flex-wrap items-center justify-between gap-3">
+            <CardHeader className="border-b border-border py-3.5 px-4 sm:px-6 flex flex-wrap items-center justify-between gap-3">
               <CardTitle className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center gap-2">
                 <History className="w-4 h-4 text-amber-500" />
                 Attendance Register
               </CardTitle>
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="flex items-center gap-1.5 text-xs">
+              <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                <div className="flex flex-wrap items-center gap-1.5 text-xs w-full sm:w-auto">
                   <span className="text-muted-foreground font-medium">From</span>
                   <Input
                     type="date"
@@ -1857,7 +1882,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
                         if (Array.isArray(rows)) setHistoryRecords(rows);
                       }
                     }}
-                    className="h-8 text-xs w-36"
+                    className="h-8 text-xs w-[130px] sm:w-36"
                   />
                   <span className="text-muted-foreground font-medium">To</span>
                   <Input
@@ -1872,7 +1897,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
                         if (Array.isArray(rows)) setHistoryRecords(rows);
                       }
                     }}
-                    className="h-8 text-xs w-36"
+                    className="h-8 text-xs w-[130px] sm:w-36"
                   />
                 </div>
                 <Button variant="outline" size="sm" onClick={() => setRegModalOpen(true)} className="h-8 text-xs">

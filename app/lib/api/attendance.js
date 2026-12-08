@@ -886,12 +886,12 @@ export async function punchAttendance(punchData, session) {
     if (!employee) throw new Error('Employee not found');
   } else {
     // Find employee linked to session email, or match by email
-    employee = await queryGet(`SELECT * FROM site_employees WHERE user_email = ? OR email = ?`, [session.email, session.email]);
+    employee = await queryGet(`SELECT * FROM site_employees WHERE LOWER(user_email) = LOWER(?) OR LOWER(email) = LOWER(?)`, [session.email, session.email]);
   }
 
   if (!employee) {
     // Auto-create or resolve employee record from users table
-    const userRow = await queryGet(`SELECT * FROM users WHERE email = ?`, [session.email]);
+    const userRow = await queryGet(`SELECT * FROM users WHERE LOWER(email) = LOWER(?)`, [session.email]);
     const empId = userRow?.employee_id || `EMP-${randomUUID()}`;
     const empName = userRow?.name || session.email.split('@')[0];
     const now = new Date().toISOString();
@@ -1346,7 +1346,7 @@ export async function getDailyAttendanceRegister(filters = {}, session) {
   let targetEmployeeId = employeeId;
   if (!isManager(session)) {
     const emp = await queryGet(
-      `SELECT employee_id FROM site_employees WHERE user_email = ? OR email = ?`,
+      `SELECT employee_id FROM site_employees WHERE LOWER(user_email) = LOWER(?) OR LOWER(email) = LOWER(?)`,
       [session.email, session.email]
     );
     if (!emp) return [];

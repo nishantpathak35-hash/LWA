@@ -173,8 +173,15 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
   const [holidayYear, setHolidayYear] = useState(new Date().getFullYear());
   const [holidayCategoryFilter, setHolidayCategoryFilter] = useState('all');
   const [holidayViewMode, setHolidayViewMode] = useState('table'); // 'table' | 'calendar'
-  const [attendanceStartDate, setAttendanceStartDate] = useState(() => new Date().toISOString().split('T')[0]);
-  const [attendanceEndDate, setAttendanceEndDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const getISTDateStr = () => {
+    try {
+      return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+    } catch {
+      return new Date().toISOString().split('T')[0];
+    }
+  };
+  const [attendanceStartDate, setAttendanceStartDate] = useState(getISTDateStr);
+  const [attendanceEndDate, setAttendanceEndDate] = useState(getISTDateStr);
   const [attendanceEmployeeFilter, setAttendanceEmployeeFilter] = useState('all');
   const [hrSelfieModal, setHrSelfieModal] = useState(null);
   const [hrMapModal, setHrMapModal] = useState(null);
@@ -489,11 +496,28 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
     }
   }, [activeTab, user, activeRole, loadDashboard, loadEmployees, loadApprovals, loadTabSpecificData]);
 
+  const lastSyncRef = useRef(0);
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const onRefresh = () => { refreshCurrentTab(); };
+    lastSyncRef.current = Date.now();
+    const onRefresh = () => {
+      lastSyncRef.current = Date.now();
+      refreshCurrentTab();
+    };
+    const onForeground = () => {
+      if (document.visibilityState && document.visibilityState !== 'visible') return;
+      if (Date.now() - lastSyncRef.current < 15000) return;
+      lastSyncRef.current = Date.now();
+      refreshCurrentTab();
+    };
     window.addEventListener('hrms:refresh', onRefresh);
-    return () => window.removeEventListener('hrms:refresh', onRefresh);
+    window.addEventListener('focus', onForeground);
+    document.addEventListener('visibilitychange', onForeground);
+    return () => {
+      window.removeEventListener('hrms:refresh', onRefresh);
+      window.removeEventListener('focus', onForeground);
+      document.removeEventListener('visibilitychange', onForeground);
+    };
   }, [refreshCurrentTab]);
 
   // 1. Initial mount load: unblock dashboard numbers immediately once KPIs arrive
@@ -1046,7 +1070,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
   }
 
   return (
-    <div className="flex flex-col h-full overflow-hidden bg-background">
+    <div className="flex flex-col min-h-full bg-background">
       {/* Toast */}
       {toastMessage && (
         <div className={`fixed top-4 right-4 z-[100] px-4 py-3 rounded-lg shadow-xl text-xs font-medium flex items-center gap-2 border ${
@@ -1061,7 +1085,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
 
       {/* Top Header: rendered in embedded PTS mode only; Standalone /hrms uses its own unified header */}
       {!hideTabsBar && (
-        <div className="border-b border-border bg-card px-6 py-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="border-b border-border bg-card px-3 sm:px-6 py-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
             <h1 className="text-lg font-bold tracking-tight text-foreground">HRMS &amp; Workforce</h1>
             <p className="text-xs text-muted-foreground mt-0.5">
@@ -1094,7 +1118,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
         return (
           <div className="border-b border-border bg-card">
             {/* Category Tabs (Clean Architectural Underline Bar) */}
-            <div className="px-6 flex items-center gap-5 overflow-x-auto scrollbar-none border-b border-border/60">
+            <div className="px-3 sm:px-6 flex items-center gap-4 sm:gap-5 overflow-x-auto scrollbar-none border-b border-border/60">
               {SUBMODULE_GROUPS.filter(g => g.tabs.some(tid => visibleSet.has(tid))).map(g => {
                 const isGroupActive = activeGroup.id === g.id;
                 const groupBadge = g.tabs.includes('approvals') ? approvalsSummary.totalPending : 0;
@@ -1124,7 +1148,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
               })}
             </div>
             {/* Active Group Submodules */}
-            <div className="px-6 py-2 bg-muted/20 flex items-center gap-1 overflow-x-auto scrollbar-none">
+            <div className="px-3 sm:px-6 py-2 bg-muted/20 flex items-center gap-1 overflow-x-auto scrollbar-none">
               {groupTabs.map(tab => {
                 const Icon = tab.icon;
                 const isActive = activeTab === tab.id;
@@ -1156,7 +1180,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
       })()}
 
       {/* Main Workspace */}
-      <div className="flex-1 overflow-y-auto p-6 space-y-6">
+      <div className="flex-1 overflow-y-auto overflow-x-hidden p-3 sm:p-6 space-y-4 sm:space-y-6">
 
         {/* ───────────────────────────────────────────────────────── */}
         {/* TAB 1: HR DASHBOARD */}
@@ -1351,7 +1375,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               {/* Site Breakdown */}
               <Card className="bg-card border-border shadow-xs">
-                <CardHeader className="p-5 border-b border-border flex items-center justify-between">
+                <CardHeader className="p-4 sm:p-5 border-b border-border flex flex-wrap items-center justify-between gap-2">
                   <CardTitle className="text-sm font-semibold flex items-center gap-2">
                     <HardHat className="w-4 h-4 text-primary" />
                     Site-Wise Manpower Deployment
@@ -1360,7 +1384,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                     Manage Allocation
                   </Button>
                 </CardHeader>
-                <CardContent className="p-0">
+                <CardContent className="p-0 overflow-x-auto">
                   <Table>
                     <TableHeader>
                       <TableRow>
@@ -1404,7 +1428,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
 
               {/* Department Breakdown */}
               <Card className="bg-card border-border shadow-xs">
-                <CardHeader className="p-5 border-b border-border flex items-center justify-between">
+                <CardHeader className="p-4 sm:p-5 border-b border-border flex flex-wrap items-center justify-between gap-2">
                   <CardTitle className="text-sm font-semibold flex items-center gap-2">
                     <Building2 className="w-4 h-4 text-primary" />
                     Department Workforce Distribution
@@ -1413,7 +1437,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                     View Directory
                   </Button>
                 </CardHeader>
-                <CardContent className="p-0">
+                <CardContent className="p-0 overflow-x-auto">
                   <Table>
                     <TableHeader>
                       <TableRow>
@@ -1730,7 +1754,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                   value={attendanceStartDate}
                   max={attendanceEndDate}
                   onChange={(e) => setAttendanceStartDate(e.target.value)}
-                  className="h-9 text-xs w-36"
+                  className="h-9 text-xs w-[135px] sm:w-36"
                 />
                 <span className="text-xs font-semibold text-foreground">To:</span>
                 <Input
@@ -1738,17 +1762,17 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                   value={attendanceEndDate}
                   min={attendanceStartDate}
                   onChange={(e) => setAttendanceEndDate(e.target.value)}
-                  className="h-9 text-xs w-36"
+                  className="h-9 text-xs w-[135px] sm:w-36"
                 />
 
-                <Select value={attendanceEmployeeFilter} onChange={(e) => setAttendanceEmployeeFilter(e.target.value)} className="h-9 text-xs w-48">
+                <Select value={attendanceEmployeeFilter} onChange={(e) => setAttendanceEmployeeFilter(e.target.value)} className="h-9 text-xs w-full sm:w-48">
                   <option value="all">All Employees</option>
                   {employees.map(emp => (
                     <option key={emp.employee_id} value={emp.employee_id}>{emp.name} ({emp.employee_id})</option>
                   ))}
                 </Select>
 
-                <Select value={projectFilter} onChange={(e) => setProjectFilter(e.target.value)} className="h-9 text-xs w-44">
+                <Select value={projectFilter} onChange={(e) => setProjectFilter(e.target.value)} className="h-9 text-xs w-full sm:w-44">
                   <option value="all">All Projects</option>
                   {projectList.map(p => <option key={p} value={p}>{p}</option>)}
                 </Select>
@@ -1976,7 +2000,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
         {/* ───────────────────────────────────────────────────────── */}
         {activeTab === 'live_tracking' && (
           <div className="space-y-6">
-            <div className="p-4 rounded-xl border border-border bg-card flex items-center justify-between shadow-xs">
+            <div className="p-4 rounded-xl border border-border bg-card flex flex-wrap items-center justify-between gap-3 shadow-xs">
               <div>
                 <h3 className="text-sm font-bold text-foreground">Live Site Deployment & Punch Activity</h3>
                 <p className="text-xs text-muted-foreground mt-0.5">
@@ -2545,7 +2569,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
         {/* ───────────────────────────────────────────────────────── */}
         {activeTab === 'approvals' && (
           <div className="space-y-6">
-            <div className="p-4 rounded-xl border border-border bg-card flex items-center justify-between shadow-xs">
+            <div className="p-4 rounded-xl border border-border bg-card flex flex-wrap items-center justify-between gap-3 shadow-xs">
               <div>
                 <h3 className="text-sm font-bold text-foreground">Unified Approvals Center</h3>
                 <p className="text-xs text-muted-foreground">
