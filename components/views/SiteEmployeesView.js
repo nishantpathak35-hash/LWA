@@ -10,7 +10,7 @@ import {
 import { 
   Users, HardHat, MapPin, Calendar, Clock, CheckCircle2, 
   AlertTriangle, XCircle, Search, Download, Filter, Eye, 
-  Camera, ArrowRightLeft, ShieldCheck, RefreshCw, Plus, 
+  Camera, ArrowRightLeft, ShieldCheck, RefreshCw, Plus, Send,
   Building2, ExternalLink, ShieldAlert, FileText, Check, X, Settings
 } from 'lucide-react';
 
@@ -59,8 +59,13 @@ export default function SiteEmployeesView() {
   const [mapModalData, setMapModalData] = useState(null);
   const [employeeModalOpen, setEmployeeModalOpen] = useState(false);
   const [editingEmployee, setEditingEmployee] = useState(null);
+  const [empPhotoUrl, setEmpPhotoUrl] = useState('');
+  const [sendSiteInvite, setSendSiteInvite] = useState(false);
+  const [sendingSiteInvite, setSendingSiteInvite] = useState(false);
   useEffect(() => {
     setSelectedDept(editingEmployee?.department || 'Operations');
+    setEmpPhotoUrl(editingEmployee?.photo_url || '');
+    setSendSiteInvite(false);
     setAddingCustomDept(false);
   }, [editingEmployee, employeeModalOpen]);
   const [transferModalOpen, setTransferModalOpen] = useState(false);
@@ -225,6 +230,7 @@ export default function SiteEmployeesView() {
       department: formData.get('department') || 'Site Operations',
       phone: formData.get('phone'),
       email: formData.get('email') || '',
+      photo_url: empPhotoUrl || '',
       reporting_manager: formData.get('reporting_manager') || '',
       status: formData.get('status') || 'active',
       primary_project: formData.get('primary_project') || ''
@@ -232,12 +238,86 @@ export default function SiteEmployeesView() {
 
     try {
       await callRpc('createOrUpdateSiteEmployee', data);
+      if (sendSiteInvite && data.email?.trim()) {
+        try {
+          const invRes = await callRpc('saveHrmsEmployee', {
+            ...data,
+            create_login: true,
+            send_invite: true
+          });
+          if (invRes?.inviteError) {
+            alert(`Employee saved, but invite failed: ${invRes.inviteError}`);
+          }
+        } catch (invErr) {
+          alert(`Employee saved, but invite failed: ${invErr.message}`);
+        }
+      }
       setEmployeeModalOpen(false);
       setEditingEmployee(null);
       loadEmployees();
       loadDashboardData();
     } catch (err) {
       alert('Error saving employee: ' + err.message);
+    }
+  };
+
+  const handleSiteEmpPhotoChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      alert('Please select a valid image file (JPG, PNG, WebP).');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      alert('Photo size must be under 5 MB.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setEmpPhotoUrl(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSendSiteEmployeeInvite = async (e) => {
+    const form = e.target.closest('form');
+    const formData = form ? new FormData(form) : null;
+    const email = (formData?.get('email') || editingEmployee?.email || '').trim();
+    if (!email) {
+      alert('Please enter the employee email address before sending an invite.');
+      return;
+    }
+    setSendingSiteInvite(true);
+    try {
+      const payload = {
+        employee_id: formData?.get('employee_id') || editingEmployee?.employee_id,
+        name: formData?.get('name') || editingEmployee?.name,
+        designation: formData?.get('designation') || editingEmployee?.designation || 'Staff',
+        department: formData?.get('department') || selectedDept || 'Operations',
+        phone: formData?.get('phone') || editingEmployee?.phone || '',
+        email,
+        photo_url: empPhotoUrl || '',
+        reporting_manager: formData?.get('reporting_manager') || editingEmployee?.reporting_manager || '',
+        status: formData?.get('status') || editingEmployee?.status || 'active',
+        primary_project: formData?.get('primary_project') || editingEmployee?.current_project || '',
+        create_login: true,
+        send_invite: true
+      };
+      const res = await callRpc('saveHrmsEmployee', payload);
+      if (res?.inviteEmailSent) {
+        alert(`Portal invitation email sent to ${email}.`);
+      } else if (res?.inviteError) {
+        alert(`Portal login updated, but invitation email failed: ${res.inviteError}`);
+      } else {
+        alert(`Portal invite prepared for ${email}.`);
+      }
+      loadEmployees();
+    } catch (err) {
+      alert(`Failed to send invite: ${err.message}`);
+    } finally {
+      setSendingSiteInvite(false);
     }
   };
 
@@ -827,9 +907,22 @@ export default function SiteEmployeesView() {
                           {emp.employee_id}
                         </TableCell>
                         <TableCell>
-                          <div className="space-y-0.5">
-                            <span className="text-xs font-bold text-foreground block">{emp.name}</span>
-                            <span className="text-[11px] text-muted-foreground block">{emp.designation}</span>
+                          <div className="flex items-center gap-2.5">
+                            {emp.photo_url ? (
+                              <img
+                                src={emp.photo_url}
+                                alt={emp.name}
+                                className="w-8 h-8 rounded-full object-cover border border-border shrink-0"
+                              />
+                            ) : (
+                              <div className="w-8 h-8 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-[11px] font-bold text-primary shrink-0">
+                                {(emp.name || 'EM').slice(0, 2).toUpperCase()}
+                              </div>
+                            )}
+                            <div className="space-y-0.5">
+                              <span className="text-xs font-bold text-foreground block">{emp.name}</span>
+                              <span className="text-[11px] text-muted-foreground block">{emp.designation}</span>
+                            </div>
                           </div>
                         </TableCell>
                         <TableCell className="text-xs font-mono text-foreground">
@@ -1187,6 +1280,46 @@ export default function SiteEmployeesView() {
           maxWidth="max-w-lg"
         >
           <form onSubmit={handleSaveEmployee} className="space-y-4">
+            <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/30 border border-border">
+              {empPhotoUrl ? (
+                <img
+                  src={empPhotoUrl}
+                  alt={editingEmployee?.name || 'Employee'}
+                  className="w-12 h-12 rounded-full object-cover border border-border shrink-0"
+                />
+              ) : (
+                <div className="w-12 h-12 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-xs font-bold text-primary shrink-0">
+                  {(editingEmployee?.name || 'EM').slice(0, 2).toUpperCase()}
+                </div>
+              )}
+              <div className="flex-1 min-w-0">
+                <div className="text-xs font-semibold text-foreground">Employee Photo</div>
+                <div className="flex flex-wrap items-center gap-2 mt-1">
+                  <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-border bg-background hover:bg-muted cursor-pointer text-[11px] font-medium text-foreground">
+                    <Camera className="w-3.5 h-3.5" />
+                    {empPhotoUrl ? 'Change Photo' : 'Add Photo'}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleSiteEmpPhotoChange}
+                      className="hidden"
+                    />
+                  </label>
+                  {empPhotoUrl && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 px-2 text-[11px] text-destructive hover:text-destructive"
+                      onClick={() => setEmpPhotoUrl('')}
+                    >
+                      Remove
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </div>
+
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="text-[11px] font-bold text-muted-foreground uppercase block mb-1">Employee ID *</label>
@@ -1391,6 +1524,30 @@ export default function SiteEmployeesView() {
               </Select>
             </div>
 
+            <div className="pt-2 border-t border-border flex flex-wrap items-center justify-between gap-2">
+              <label className="flex items-center gap-2 text-xs text-foreground cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={sendSiteInvite}
+                  onChange={(e) => setSendSiteInvite(e.target.checked)}
+                />
+                <span>Send portal invite email on save</span>
+              </label>
+              {editingEmployee && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={sendingSiteInvite}
+                  onClick={handleSendSiteEmployeeInvite}
+                  className="h-7 px-2.5 text-[11px] gap-1"
+                >
+                  <Send className="w-3 h-3" />
+                  {sendingSiteInvite ? 'Sending...' : 'Send Invite Now'}
+                </Button>
+              )}
+            </div>
+
             <div className="flex justify-end gap-2 pt-3 border-t border-border">
               <Button
                 type="button"
@@ -1466,6 +1623,30 @@ export default function SiteEmployeesView() {
                 placeholder="e.g. Phase mobilization, expertise transfer"
                 className="text-xs"
               />
+            </div>
+
+            <div className="pt-2 border-t border-border flex flex-wrap items-center justify-between gap-2">
+              <label className="flex items-center gap-2 text-xs text-foreground cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={sendSiteInvite}
+                  onChange={(e) => setSendSiteInvite(e.target.checked)}
+                />
+                <span>Send portal invite email on save</span>
+              </label>
+              {editingEmployee && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={sendingSiteInvite}
+                  onClick={handleSendSiteEmployeeInvite}
+                  className="h-7 px-2.5 text-[11px] gap-1"
+                >
+                  <Send className="w-3 h-3" />
+                  {sendingSiteInvite ? 'Sending...' : 'Send Invite Now'}
+                </Button>
+              )}
             </div>
 
             <div className="flex justify-end gap-2 pt-3 border-t border-border">
@@ -1585,6 +1766,30 @@ export default function SiteEmployeesView() {
               />
               <span>Strict Geofence (Block punches outside radius)</span>
             </label>
+
+            <div className="pt-2 border-t border-border flex flex-wrap items-center justify-between gap-2">
+              <label className="flex items-center gap-2 text-xs text-foreground cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={sendSiteInvite}
+                  onChange={(e) => setSendSiteInvite(e.target.checked)}
+                />
+                <span>Send portal invite email on save</span>
+              </label>
+              {editingEmployee && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={sendingSiteInvite}
+                  onClick={handleSendSiteEmployeeInvite}
+                  className="h-7 px-2.5 text-[11px] gap-1"
+                >
+                  <Send className="w-3 h-3" />
+                  {sendingSiteInvite ? 'Sending...' : 'Send Invite Now'}
+                </Button>
+              )}
+            </div>
 
             <div className="flex justify-end gap-2 pt-3 border-t border-border">
               <Button type="button" variant="outline" size="sm" onClick={() => setGeofenceModalOpen(false)}>

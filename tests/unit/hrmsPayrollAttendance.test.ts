@@ -71,6 +71,39 @@ describe('HRMS Module & Payroll Attendance Engine Unit Tests', () => {
       expect(db.queryRun).toHaveBeenCalled();
     });
 
+    it('updates existing employee photo and sends invite when requested on edit', async () => {
+      vi.mocked(db.queryGet)
+        .mockResolvedValueOnce({ id: 10, employee_id: 'EMP-1001', email: 'arun@luxeworx.com', user_email: 'arun@luxeworx.com', photo_url: 'https://cdn.example.com/old.jpg' }) // existing employee
+        .mockResolvedValueOnce({ email: 'arun@luxeworx.com', roles: '["employee"]' }); // existing user
+
+      const res = await saveHrmsEmployee({
+        employee_id: 'EMP-1001',
+        name: 'Arun Sharma',
+        email: 'arun@luxeworx.com',
+        photo_url: 'https://cdn.example.com/new.jpg',
+        create_login: true,
+        send_invite: true
+      }, adminSession);
+
+      expect(res.success).toBe(true);
+      const updateEmpCall = vi.mocked(db.queryRun).mock.calls.find(
+        (c) => typeof c[0] === 'string' && c[0].includes('UPDATE site_employees SET')
+      );
+      expect(updateEmpCall).toBeTruthy();
+      expect(updateEmpCall[1]).toContain('https://cdn.example.com/new.jpg');
+      const updateUserCall = vi.mocked(db.queryRun).mock.calls.find(
+        (c) => typeof c[0] === 'string' && c[0].includes('UPDATE users SET') && c[0].includes('invite_token = ?')
+      );
+      expect(updateUserCall).toBeTruthy();
+    });
+
+    it('throws clear error if send_invite is requested without email', async () => {
+      vi.mocked(db.queryGet).mockResolvedValueOnce({ id: 10, employee_id: 'EMP-1001', email: '', user_email: '', photo_url: '' });
+      await expect(
+        saveHrmsEmployee({ employee_id: 'EMP-1001', name: 'Arun Sharma', email: '', send_invite: true }, adminSession)
+      ).rejects.toThrow('Employee email is required to send an invitation.');
+    });
+
     it('updates employee lifecycle for probation confirmation and resignation', async () => {
       vi.mocked(db.queryGet).mockResolvedValueOnce({
         employee_id: 'EMP-1001',

@@ -20,7 +20,7 @@ cloudinary.config({
  * Automatically compresses to save bandwidth and storage.
  * Falls back seamlessly to data URI if Cloudinary is not configured or in tests.
  */
-async function uploadImageToCloud(dataUri, folder, publicId) {
+export async function uploadImageToCloud(dataUri, folder, publicId) {
   if (!dataUri || typeof dataUri !== 'string') return dataUri;
   if (dataUri.startsWith('http://') || dataUri.startsWith('https://')) {
     return dataUri;
@@ -577,14 +577,14 @@ export async function createOrUpdateSiteEmployee(data, session) {
     throw new Error('Employee ID, name, designation, and contact number are required');
   }
 
-  // Upload profile photo to Cloudinary if it is a base64 data URI
-  let finalPhotoUrl = photo_url || null;
-  if (photo_url && photo_url.startsWith('data:image/')) {
-    finalPhotoUrl = await uploadImageToCloud(photo_url, 'employee_photos', `emp_${employee_id}_${Date.now()}`);
-  }
-
-  const existing = await queryGet(`SELECT id FROM site_employees WHERE employee_id = ?`, [employee_id]);
+  const existing = await queryGet(`SELECT id, photo_url FROM site_employees WHERE employee_id = ?`, [employee_id]);
   const now = new Date().toISOString();
+
+  // Upload profile photo to Cloudinary if it is a base64 data URI; preserve existing photo_url if omitted
+  let finalPhotoUrl = photo_url !== undefined ? (photo_url || null) : (existing?.photo_url || null);
+  if (finalPhotoUrl && typeof finalPhotoUrl === 'string' && finalPhotoUrl.startsWith('data:image/')) {
+    finalPhotoUrl = await uploadImageToCloud(finalPhotoUrl, 'employee_photos', `emp_${employee_id}_${Date.now()}`);
+  }
 
   if (existing) {
     await queryRun(

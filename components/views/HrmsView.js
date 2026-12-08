@@ -183,6 +183,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
   // Modals
   const [employeeModalOpen, setEmployeeModalOpen] = useState(false);
   const [editingEmployee, setEditingEmployee] = useState(null);
+  const [sendingInvite, setSendingInvite] = useState(false);
   const [employeeFormData, setEmployeeFormData] = useState({
     employee_id: '',
     name: '',
@@ -190,6 +191,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
     department: 'Site Operations',
     phone: '',
     email: '',
+    photo_url: '',
     date_of_birth: '',
     reporting_manager: '',
     status: 'active',
@@ -528,6 +530,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
       department: 'Site Operations',
       phone: '',
       email: '',
+      photo_url: '',
       date_of_birth: '',
       reporting_manager: user?.email || '',
       status: 'active',
@@ -557,6 +560,13 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
 
   const handleOpenEditEmployee = (emp) => {
     setEditingEmployee(emp);
+    let parsedPortalRoles = ['employee'];
+    if (emp.portal_roles) {
+      try {
+        const arr = typeof emp.portal_roles === 'string' ? JSON.parse(emp.portal_roles) : emp.portal_roles;
+        if (Array.isArray(arr) && arr.length) parsedPortalRoles = arr;
+      } catch {}
+    }
     setEmployeeFormData({
       employee_id: emp.employee_id,
       name: emp.name,
@@ -564,6 +574,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
       department: emp.department || 'Operations',
       phone: emp.phone || '',
       email: emp.email || '',
+      photo_url: emp.photo_url || '',
       date_of_birth: emp.date_of_birth || '',
       reporting_manager: emp.reporting_manager || '',
       status: emp.status || 'active',
@@ -585,10 +596,58 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
       notice_period_days: emp.notice_period_days || 30,
       create_login: false,
       send_invite: false,
-      login_roles: ['employee'],
+      login_roles: parsedPortalRoles,
       login_password: ''
     });
     setEmployeeModalOpen(true);
+  };
+
+  const handleEmployeePhotoChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      alert('Please select a valid image file (JPG, PNG, WebP).');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      alert('Photo size must be under 5 MB.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setEmployeeFormData(prev => ({ ...prev, photo_url: reader.result }));
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSendEmployeeInvite = async () => {
+    const cleanEmail = (employeeFormData.email || '').trim();
+    if (!cleanEmail) {
+      alert('Please enter the employee email address before sending an invite.');
+      return;
+    }
+    setSendingInvite(true);
+    try {
+      const res = await callRpc('saveHrmsEmployee', {
+        ...employeeFormData,
+        create_login: true,
+        send_invite: true
+      });
+      if (res?.inviteEmailSent) {
+        showToast(`Portal invitation email sent to ${cleanEmail}.`);
+      } else if (res?.inviteError) {
+        showToast(`Portal login updated, but invitation email failed: ${res.inviteError}`);
+      } else {
+        showToast(`Portal invite prepared for ${cleanEmail}.`);
+      }
+      loadEmployees();
+    } catch (err) {
+      alert(`Failed to send invite: ${err.message}`);
+    } finally {
+      setSendingInvite(false);
+    }
   };
 
   const handleSaveEmployee = async (e) => {
@@ -1419,9 +1478,17 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                         <TableRow key={emp.employee_id}>
                           <TableCell>
                             <div className="flex items-center gap-3">
-                              <div className="w-8 h-8 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-xs font-bold text-primary">
-                                {emp.name.slice(0, 2).toUpperCase()}
-                              </div>
+                              {emp.photo_url ? (
+                                <img
+                                  src={emp.photo_url}
+                                  alt={emp.name}
+                                  className="w-8 h-8 rounded-full object-cover border border-border shrink-0"
+                                />
+                              ) : (
+                                <div className="w-8 h-8 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-xs font-bold text-primary shrink-0">
+                                  {emp.name.slice(0, 2).toUpperCase()}
+                                </div>
+                              )}
                               <div>
                                 <div className="text-xs font-bold text-foreground">{emp.name}</div>
                                 <div className="text-[11px] text-muted-foreground font-mono">{emp.employee_id}</div>
@@ -3627,6 +3694,47 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
             </h2>
 
             <form onSubmit={handleSaveEmployee} className="space-y-4 text-xs">
+              <div className="flex items-center gap-4 p-3 rounded-lg bg-muted/30 border border-border">
+                {employeeFormData.photo_url ? (
+                  <img
+                    src={employeeFormData.photo_url}
+                    alt={employeeFormData.name || 'Employee'}
+                    className="w-14 h-14 rounded-full object-cover border border-border shrink-0"
+                  />
+                ) : (
+                  <div className="w-14 h-14 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-sm font-bold text-primary shrink-0">
+                    {(employeeFormData.name || 'EM').slice(0, 2).toUpperCase()}
+                  </div>
+                )}
+                <div className="flex-1 min-w-0">
+                  <div className="font-semibold text-foreground">Employee Photo</div>
+                  <p className="text-[11px] text-muted-foreground mb-2">Upload a profile photo (JPG, PNG, WebP up to 5 MB).</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-border bg-background hover:bg-muted cursor-pointer text-[11px] font-medium text-foreground">
+                      <Camera className="w-3.5 h-3.5" />
+                      {employeeFormData.photo_url ? 'Change Photo' : 'Add Photo'}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleEmployeePhotoChange}
+                        className="hidden"
+                      />
+                    </label>
+                    {employeeFormData.photo_url && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 px-2 text-[11px] text-destructive hover:text-destructive"
+                        onClick={() => setEmployeeFormData(prev => ({ ...prev, photo_url: '' }))}
+                      >
+                        Remove Photo
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div>
                   <label className="font-medium text-foreground">Employee ID *</label>
@@ -3911,59 +4019,101 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                 </div>
               </div>
 
-              {!editingEmployee && (
-                <div className="pt-3 border-t border-border space-y-3">
+              <div className="pt-3 border-t border-border space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <input
                       type="checkbox"
                       id="createHrmsLogin"
-                      checked={Boolean(employeeFormData.create_login)}
-                      onChange={(e) => setEmployeeFormData({ ...employeeFormData, create_login: e.target.checked })}
+                      checked={Boolean(employeeFormData.create_login || employeeFormData.send_invite)}
+                      onChange={(e) => setEmployeeFormData({
+                        ...employeeFormData,
+                        create_login: e.target.checked,
+                        send_invite: e.target.checked
+                      })}
                     />
                     <label htmlFor="createHrmsLogin" className="font-medium text-foreground">
-                      Also create LWA portal user login (Option 2 direct onboarding)
+                      {editingEmployee
+                        ? 'Create / update LWA portal login & send invite'
+                        : 'Also create LWA portal user login (Option 2 direct onboarding)'}
                     </label>
                   </div>
-                  {employeeFormData.create_login && (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      <div>
-                        <label className="font-medium text-foreground">Initial Login Password (Optional)</label>
-                        <Input
-                          type="text"
-                          value={employeeFormData.login_password}
-                          onChange={(e) => setEmployeeFormData({ ...employeeFormData, login_password: e.target.value })}
-                          placeholder="Min 8 chars (or set via invite link)"
-                          className="mt-1 h-8 text-xs"
-                        />
-                      </div>
-                      <div>
-                        <label className="font-medium text-foreground">Portal Role</label>
-                        <Select
-                          value={(employeeFormData.login_roles && employeeFormData.login_roles[0]) || 'employee'}
-                          onChange={(e) => setEmployeeFormData({ ...employeeFormData, login_roles: [e.target.value] })}
-                          className="mt-1 h-8 text-xs"
-                        >
-                          <option value="employee">Employee (Self-Service)</option>
-                          <option value="site_supervisor">Site Supervisor</option>
-                          <option value="pm">Project Manager</option>
-                          <option value="hr">HR / Admin</option>
-                        </Select>
-                      </div>
-                      <div className="md:col-span-2 flex items-center gap-2">
-                        <input
-                          type="checkbox"
-                          id="sendHrmsInvite"
-                          checked={employeeFormData.send_invite !== false}
-                          onChange={(e) => setEmployeeFormData({ ...employeeFormData, send_invite: e.target.checked })}
-                        />
-                        <label htmlFor="sendHrmsInvite" className="text-xs text-muted-foreground">
-                          Send portal invitation &amp; onboarding link to employee&apos;s email automatically
-                        </label>
-                      </div>
+                  {editingEmployee && (
+                    <div className="flex items-center gap-2">
+                      <Badge
+                        variant="outline"
+                        className={cn(
+                          'text-[10px] font-semibold',
+                          editingEmployee.portal_status === 'active'
+                            ? 'text-emerald-500 border-emerald-500/30'
+                            : editingEmployee.portal_status === 'invited'
+                              ? 'text-amber-500 border-amber-500/30'
+                              : 'text-muted-foreground border-border'
+                        )}
+                      >
+                        {editingEmployee.portal_status === 'active'
+                          ? 'Portal Active'
+                          : editingEmployee.portal_status === 'invited'
+                            ? 'Invite Sent'
+                            : 'No Portal Login'}
+                      </Badge>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={sendingInvite || !employeeFormData.email?.trim()}
+                        onClick={handleSendEmployeeInvite}
+                        className="h-7 px-2.5 text-[11px] gap-1"
+                      >
+                        <Send className="w-3 h-3" />
+                        {sendingInvite
+                          ? 'Sending...'
+                          : (editingEmployee.portal_status === 'active' || editingEmployee.portal_status === 'invited')
+                            ? 'Resend Invite'
+                            : 'Send Invite'}
+                      </Button>
                     </div>
                   )}
                 </div>
-              )}
+                {(employeeFormData.create_login || employeeFormData.send_invite) && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div>
+                      <label className="font-medium text-foreground">Initial Login Password (Optional)</label>
+                      <Input
+                        type="text"
+                        value={employeeFormData.login_password}
+                        onChange={(e) => setEmployeeFormData({ ...employeeFormData, login_password: e.target.value })}
+                        placeholder="Min 8 chars (or set via invite link)"
+                        className="mt-1 h-8 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-medium text-foreground">Portal Role</label>
+                      <Select
+                        value={(employeeFormData.login_roles && employeeFormData.login_roles[0]) || 'employee'}
+                        onChange={(e) => setEmployeeFormData({ ...employeeFormData, login_roles: [e.target.value] })}
+                        className="mt-1 h-8 text-xs"
+                      >
+                        <option value="employee">Employee (Self-Service)</option>
+                        <option value="site_supervisor">Site Supervisor</option>
+                        <option value="pm">Project Manager</option>
+                        <option value="hr">HR / Admin</option>
+                      </Select>
+                    </div>
+                    <div className="md:col-span-2 flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        id="sendHrmsInvite"
+                        checked={employeeFormData.send_invite !== false}
+                        onChange={(e) => setEmployeeFormData({ ...employeeFormData, send_invite: e.target.checked })}
+                      />
+                      <label htmlFor="sendHrmsInvite" className="text-xs text-muted-foreground">
+                        Send portal invitation &amp; onboarding link to employee&apos;s email automatically
+                      </label>
+                    </div>
+                  </div>
+                )}
+              </div>
 
               <div className="pt-4 border-t border-border flex items-center justify-end gap-2">
                 <Button type="button" variant="outline" size="sm" onClick={() => setEmployeeModalOpen(false)}>

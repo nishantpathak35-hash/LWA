@@ -285,16 +285,22 @@ export function HrmsSalaryPayslipsSection({ callRpc, isHR, showToast, companyDet
   });
 
   const [ctcBuilder, setCtcBuilder] = useState({
-    mode: 'annual', // 'annual' | 'monthly'
-    ctcValue: 600000,
-    basicPct: 40,
+    template: 'lwa_sheet', // 'lwa_sheet' | 'standard_ctc'
+    mode: 'monthly', // 'monthly' | 'annual'
+    ctcValue: 35000,
+    basicPct: 50,
+    hraPctOfCtc: 18,
+    medicalPctOfCtc: 3,
+    conveyancePctOfCtc: 4,
     hraPctOfBasic: 50,
     conveyance: 1600,
     medical: 1250,
-    pfMode: 'custom_3000', // 'cap_1800' | 'custom_3000' | 'pct_12' | 'none'
+    pfMode: 'custom_3000', // 'custom_3000' | 'cap_1800' | 'pct_12' | 'none'
     customPfAmount: 3000,
+    insuranceAmount: 400,
+    vpfAmount: 0,
     includeGratuity: true,
-    includeEsic: true
+    includeEsic: false
   });
 
   const [draftEditSlip, setDraftEditSlip] = useState(null);
@@ -375,6 +381,52 @@ export function HrmsSalaryPayslipsSection({ callRpc, isHR, showToast, companyDet
     const rawCtc = Math.max(0, Number(ctcBuilder.ctcValue || 0));
     if (rawCtc <= 0) return;
     const monthlyCtc = ctcBuilder.mode === 'annual' ? Math.round(rawCtc / 12) : Math.round(rawCtc);
+
+    if (ctcBuilder.template === 'lwa_sheet') {
+      const basic = Math.round(monthlyCtc * (Number(ctcBuilder.basicPct || 50) / 100));
+      const hra = Math.round(monthlyCtc * (Number(ctcBuilder.hraPctOfCtc || 18) / 100));
+      const medical = Math.round(monthlyCtc * (Number(ctcBuilder.medicalPctOfCtc || 3) / 100));
+      const conveyance = Math.round(monthlyCtc * (Number(ctcBuilder.conveyancePctOfCtc || 4) / 100));
+      const otherAllow = Number(salaryForm.other_allowances || 0);
+      const special = Math.max(0, monthlyCtc - (basic + hra + medical + conveyance + otherAllow));
+
+      let pfEmp = 0;
+      if (ctcBuilder.pfMode === 'cap_1800') pfEmp = Math.min(1800, Math.round(basic * 0.12));
+      else if (ctcBuilder.pfMode === 'custom_3000') pfEmp = Math.max(0, Math.round(Number(ctcBuilder.customPfAmount ?? 3000)));
+      else if (ctcBuilder.pfMode === 'pct_12') pfEmp = Math.round(basic * 0.12);
+      const pfEr = pfEmp;
+
+      const gratuity = ctcBuilder.includeGratuity ? Math.round(basic * 0.0481) : 0;
+      const insurance = Math.max(0, Math.round(Number(ctcBuilder.insuranceAmount ?? 400)));
+      const vpf = Math.max(0, Math.round(Number(ctcBuilder.vpfAmount ?? 0)));
+      const otherDed = insurance + vpf + pfEr + gratuity;
+
+      const dedParts = [];
+      if (insurance > 0) dedParts.push(`Insurance ₹${insurance}`);
+      if (vpf > 0) dedParts.push(`VPF ₹${vpf}`);
+      if (pfEr > 0) dedParts.push(`EPF Er ₹${pfEr}`);
+      if (gratuity > 0) dedParts.push(`Gratuity ₹${gratuity}`);
+
+      setSalaryForm(prev => ({
+        ...prev,
+        basic_salary: basic,
+        hra,
+        conveyance,
+        medical_allowance: medical,
+        special_allowance: special,
+        pf_employee: pfEmp,
+        pf_employer: pfEr,
+        esic_employee: 0,
+        esic_employer: 0,
+        gratuity_monthly: gratuity,
+        other_deductions: otherDed,
+        custom_deduction_label: dedParts.join(' + ') || prev.custom_deduction_label,
+        ctc_monthly: monthlyCtc,
+        ctc_annual: ctcBuilder.mode === 'annual' ? rawCtc : monthlyCtc * 12
+      }));
+      showToast(`LWA Breakup calculated for ₹${monthlyCtc.toLocaleString('en-IN')}/mo CTC.`);
+      return;
+    }
 
     const basic = Math.round(monthlyCtc * (Number(ctcBuilder.basicPct || 40) / 100));
     const hra = Math.round(basic * (Number(ctcBuilder.hraPctOfBasic || 50) / 100));
@@ -1001,37 +1053,86 @@ export function HrmsSalaryPayslipsSection({ callRpc, isHR, showToast, companyDet
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <div className="text-xs font-bold text-primary">Auto-Calculate Breakup from CTC</div>
-                    <div className="text-[11px] text-muted-foreground">Enter Annual or Monthly CTC to auto-fill Basic, HRA, Special Allowance, EPF &amp; Gratuity</div>
+                    <div className="text-[11px] text-muted-foreground">
+                      {ctcBuilder.template === 'lwa_sheet'
+                        ? 'LWA Formula: Basic 50% · HRA 18% · Medical 3% · Conveyance 4% · Fixed 25% + EPF / Gratuity / Insurance'
+                        : 'Enter Annual or Monthly CTC to auto-fill Basic, HRA, Special Allowance, EPF & Gratuity'}
+                    </div>
                   </div>
-                  <div className="flex items-center gap-1">
-                    <Button type="button" size="sm" variant={ctcBuilder.mode === 'annual' ? 'primary' : 'outline'} onClick={() => setCtcBuilder(b => ({ ...b, mode: 'annual', ctcValue: b.mode === 'monthly' ? Math.round(Number(b.ctcValue || 0) * 12) : b.ctcValue }))} className="h-7 px-2 text-[11px]">Annual</Button>
+                  <div className="flex items-center gap-1.5">
+                    <Select
+                      value={ctcBuilder.template}
+                      onChange={e => setCtcBuilder(b => ({
+                        ...b,
+                        template: e.target.value,
+                        basicPct: e.target.value === 'lwa_sheet' ? 50 : 40
+                      }))}
+                      className="h-7 text-[11px] w-44"
+                    >
+                      <option value="lwa_sheet">LWA Sheet (50/18/3/4/25%)</option>
+                      <option value="standard_ctc">Standard CTC-to-Gross</option>
+                    </Select>
                     <Button type="button" size="sm" variant={ctcBuilder.mode === 'monthly' ? 'primary' : 'outline'} onClick={() => setCtcBuilder(b => ({ ...b, mode: 'monthly', ctcValue: b.mode === 'annual' ? Math.round(Number(b.ctcValue || 0) / 12) : b.ctcValue }))} className="h-7 px-2 text-[11px]">Monthly</Button>
+                    <Button type="button" size="sm" variant={ctcBuilder.mode === 'annual' ? 'primary' : 'outline'} onClick={() => setCtcBuilder(b => ({ ...b, mode: 'annual', ctcValue: b.mode === 'monthly' ? Math.round(Number(b.ctcValue || 0) * 12) : b.ctcValue }))} className="h-7 px-2 text-[11px]">Annual</Button>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
-                  <div>
-                    <label className="text-[11px] font-semibold text-foreground">{ctcBuilder.mode === 'annual' ? 'Annual CTC (₹)' : 'Monthly CTC (₹)'}</label>
-                    <Input type="number" min="0" value={ctcBuilder.ctcValue} onChange={e => setCtcBuilder({ ...ctcBuilder, ctcValue: e.target.value })} className="mt-0.5 h-8 text-xs font-bold" />
+                {ctcBuilder.template === 'lwa_sheet' ? (
+                  <div className="grid grid-cols-2 md:grid-cols-6 gap-2">
+                    <div className="md:col-span-2">
+                      <label className="text-[11px] font-semibold text-foreground">{ctcBuilder.mode === 'annual' ? 'Annual CTC (₹)' : 'Monthly CTC (₹)'}</label>
+                      <Input type="number" min="0" value={ctcBuilder.ctcValue} onChange={e => setCtcBuilder({ ...ctcBuilder, ctcValue: e.target.value })} className="mt-0.5 h-8 text-xs font-bold" />
+                    </div>
+                    <div>
+                      <label className="text-[11px] text-muted-foreground">Basic %</label>
+                      <Input type="number" min="10" max="80" value={ctcBuilder.basicPct} onChange={e => setCtcBuilder({ ...ctcBuilder, basicPct: e.target.value })} className="mt-0.5 h-8 text-xs" />
+                    </div>
+                    <div>
+                      <label className="text-[11px] text-muted-foreground">HRA %</label>
+                      <Input type="number" min="0" max="50" value={ctcBuilder.hraPctOfCtc} onChange={e => setCtcBuilder({ ...ctcBuilder, hraPctOfCtc: e.target.value })} className="mt-0.5 h-8 text-xs" />
+                    </div>
+                    <div>
+                      <label className="text-[11px] text-muted-foreground">Med % / Conv %</label>
+                      <div className="flex gap-1 mt-0.5">
+                        <Input type="number" min="0" max="20" value={ctcBuilder.medicalPctOfCtc} onChange={e => setCtcBuilder({ ...ctcBuilder, medicalPctOfCtc: e.target.value })} className="h-8 text-xs" title="Medical %" />
+                        <Input type="number" min="0" max="20" value={ctcBuilder.conveyancePctOfCtc} onChange={e => setCtcBuilder({ ...ctcBuilder, conveyancePctOfCtc: e.target.value })} className="h-8 text-xs" title="Conveyance %" />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="text-[11px] text-muted-foreground">EPF Rule</label>
+                      <Select value={ctcBuilder.pfMode} onChange={e => setCtcBuilder({ ...ctcBuilder, pfMode: e.target.value })} className="mt-0.5 h-8 text-xs">
+                        <option value="custom_3000">₹3,000 EPF</option>
+                        <option value="cap_1800">₹1,800 Cap</option>
+                        <option value="pct_12">12% Basic</option>
+                        <option value="none">No EPF (₹0)</option>
+                      </Select>
+                    </div>
                   </div>
-                  <div>
-                    <label className="text-[11px] text-muted-foreground">Basic (% of CTC)</label>
-                    <Input type="number" min="10" max="80" value={ctcBuilder.basicPct} onChange={e => setCtcBuilder({ ...ctcBuilder, basicPct: e.target.value })} className="mt-0.5 h-8 text-xs" />
+                ) : (
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
+                    <div>
+                      <label className="text-[11px] font-semibold text-foreground">{ctcBuilder.mode === 'annual' ? 'Annual CTC (₹)' : 'Monthly CTC (₹)'}</label>
+                      <Input type="number" min="0" value={ctcBuilder.ctcValue} onChange={e => setCtcBuilder({ ...ctcBuilder, ctcValue: e.target.value })} className="mt-0.5 h-8 text-xs font-bold" />
+                    </div>
+                    <div>
+                      <label className="text-[11px] text-muted-foreground">Basic (% of CTC)</label>
+                      <Input type="number" min="10" max="80" value={ctcBuilder.basicPct} onChange={e => setCtcBuilder({ ...ctcBuilder, basicPct: e.target.value })} className="mt-0.5 h-8 text-xs" />
+                    </div>
+                    <div>
+                      <label className="text-[11px] text-muted-foreground">HRA (% of Basic)</label>
+                      <Input type="number" min="0" max="100" value={ctcBuilder.hraPctOfBasic} onChange={e => setCtcBuilder({ ...ctcBuilder, hraPctOfBasic: e.target.value })} className="mt-0.5 h-8 text-xs" />
+                    </div>
+                    <div>
+                      <label className="text-[11px] text-muted-foreground">EPF Rule</label>
+                      <Select value={ctcBuilder.pfMode} onChange={e => setCtcBuilder({ ...ctcBuilder, pfMode: e.target.value })} className="mt-0.5 h-8 text-xs">
+                        <option value="custom_3000">Fixed / Custom EPF (₹3,000)</option>
+                        <option value="cap_1800">Statutory Cap (₹1,800)</option>
+                        <option value="pct_12">12% of Basic</option>
+                        <option value="none">No EPF (₹0)</option>
+                      </Select>
+                    </div>
                   </div>
-                  <div>
-                    <label className="text-[11px] text-muted-foreground">HRA (% of Basic)</label>
-                    <Input type="number" min="0" max="100" value={ctcBuilder.hraPctOfBasic} onChange={e => setCtcBuilder({ ...ctcBuilder, hraPctOfBasic: e.target.value })} className="mt-0.5 h-8 text-xs" />
-                  </div>
-                  <div>
-                    <label className="text-[11px] text-muted-foreground">EPF Rule</label>
-                    <Select value={ctcBuilder.pfMode} onChange={e => setCtcBuilder({ ...ctcBuilder, pfMode: e.target.value })} className="mt-0.5 h-8 text-xs">
-                      <option value="custom_3000">Fixed / Custom EPF (₹3,000)</option>
-                      <option value="cap_1800">Statutory Cap (₹1,800)</option>
-                      <option value="pct_12">12% of Basic</option>
-                      <option value="none">No EPF (₹0)</option>
-                    </Select>
-                  </div>
-                </div>
+                )}
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                   <div className="flex flex-wrap items-center gap-3 text-[11px]">
@@ -1041,14 +1142,28 @@ export function HrmsSalaryPayslipsSection({ callRpc, isHR, showToast, companyDet
                         <Input type="number" min="0" value={ctcBuilder.customPfAmount} onChange={e => setCtcBuilder({ ...ctcBuilder, customPfAmount: e.target.value })} className="h-7 w-20 text-xs" />
                       </div>
                     )}
+                    {ctcBuilder.template === 'lwa_sheet' && (
+                      <>
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-muted-foreground">Insurance (₹):</span>
+                          <Input type="number" min="0" value={ctcBuilder.insuranceAmount} onChange={e => setCtcBuilder({ ...ctcBuilder, insuranceAmount: e.target.value })} className="h-7 w-16 text-xs" />
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-muted-foreground">VPF (₹):</span>
+                          <Input type="number" min="0" value={ctcBuilder.vpfAmount} onChange={e => setCtcBuilder({ ...ctcBuilder, vpfAmount: e.target.value })} className="h-7 w-20 text-xs" />
+                        </div>
+                      </>
+                    )}
                     <label className="flex items-center gap-1.5 cursor-pointer">
                       <input type="checkbox" checked={ctcBuilder.includeGratuity} onChange={e => setCtcBuilder({ ...ctcBuilder, includeGratuity: e.target.checked })} />
                       <span>Gratuity (4.81% Basic)</span>
                     </label>
-                    <label className="flex items-center gap-1.5 cursor-pointer">
-                      <input type="checkbox" checked={ctcBuilder.includeEsic} onChange={e => setCtcBuilder({ ...ctcBuilder, includeEsic: e.target.checked })} />
-                      <span>Auto ESIC (≤₹21k)</span>
-                    </label>
+                    {ctcBuilder.template !== 'lwa_sheet' && (
+                      <label className="flex items-center gap-1.5 cursor-pointer">
+                        <input type="checkbox" checked={ctcBuilder.includeEsic} onChange={e => setCtcBuilder({ ...ctcBuilder, includeEsic: e.target.checked })} />
+                        <span>Auto ESIC (≤₹21k)</span>
+                      </label>
+                    )}
                   </div>
                   <Button type="button" size="sm" onClick={handleAutoCalculateFromCtc} className="h-7 text-xs">
                     Auto-Calculate Breakup

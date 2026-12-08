@@ -4,7 +4,7 @@
 import { queryAll, queryGet, queryRun, withWriteTransaction } from '../db.js';
 import { isSuperAdmin } from '../config.js';
 import { hasUserPermission } from '../permissions.js';
-import { initSiteAttendanceTables, getLocalDateString, getISTParts } from './attendance.js';
+import { initSiteAttendanceTables, getLocalDateString, getISTParts, uploadImageToCloud } from './attendance.js';
 import { uploadAttachment } from './attachments.js';
 import { sendPunchReminderEmail, sendBirthdayReminderEmail, sendInviteEmail, sendAnnouncementEmail } from '../email.js';
 import { createNotification } from './notifications.js';
@@ -1101,7 +1101,9 @@ export async function listHrmsEmployees(params, session) {
   let query = `
     SELECT e.*, 
       (SELECT a.project FROM site_project_allocations a WHERE a.employee_id = e.employee_id AND a.is_primary = 1 AND a.status = 'active' LIMIT 1) as primary_project,
-      (SELECT s.name FROM hrms_shifts s WHERE s.id = e.shift_id) as shift_name
+      (SELECT s.name FROM hrms_shifts s WHERE s.id = e.shift_id) as shift_name,
+      (SELECT CASE WHEN u.password_hash IS NOT NULL AND u.password_hash != '' THEN 'active' WHEN u.invite_token IS NOT NULL AND u.invite_token != '' THEN 'invited' ELSE 'pending' END FROM users u WHERE LOWER(u.email) = LOWER(COALESCE(NULLIF(e.user_email, ''), e.email)) LIMIT 1) as portal_status,
+      (SELECT u.roles FROM users u WHERE LOWER(u.email) = LOWER(COALESCE(NULLIF(e.user_email, ''), e.email)) LIMIT 1) as portal_roles
     FROM site_employees e
     WHERE 1=1
   `;
@@ -1155,7 +1157,9 @@ export async function getHrmsEmployee(params, session) {
   const emp = await queryGet(`
     SELECT e.*, 
       (SELECT a.project FROM site_project_allocations a WHERE a.employee_id = e.employee_id AND a.is_primary = 1 AND a.status = 'active' LIMIT 1) as primary_project,
-      (SELECT s.name FROM hrms_shifts s WHERE s.id = e.shift_id) as shift_name
+      (SELECT s.name FROM hrms_shifts s WHERE s.id = e.shift_id) as shift_name,
+      (SELECT CASE WHEN u.password_hash IS NOT NULL AND u.password_hash != '' THEN 'active' WHEN u.invite_token IS NOT NULL AND u.invite_token != '' THEN 'invited' ELSE 'pending' END FROM users u WHERE LOWER(u.email) = LOWER(COALESCE(NULLIF(e.user_email, ''), e.email)) LIMIT 1) as portal_status,
+      (SELECT u.roles FROM users u WHERE LOWER(u.email) = LOWER(COALESCE(NULLIF(e.user_email, ''), e.email)) LIMIT 1) as portal_roles
     FROM site_employees e
     WHERE e.employee_id = ?
   `, [employee_id]);
@@ -1226,7 +1230,7 @@ export async function saveHrmsEmployee(params, session) {
 
   const cleanEmail = data.email ? String(data.email).trim().toLowerCase() : '';
   const existing = await queryGet(
-    `SELECT id, employee_id, email, user_email FROM site_employees
+    `SELECT id, employee_id, email, user_email, photo_url FROM site_employees
      WHERE employee_id = ? OR (? <> '' AND (LOWER(email) = LOWER(?) OR LOWER(user_email) = LOWER(?)))
      ORDER BY CASE WHEN employee_id <> ? THEN 0 ELSE 1 END
      LIMIT 1`,
@@ -1235,6 +1239,15 @@ export async function saveHrmsEmployee(params, session) {
 
   if (existing && existing.employee_id !== empId) {
     throw new Error(`Duplicate employee prevented: Email "${cleanEmail}" is already assigned to ${existing.employee_id}.`);
+  }
+
+  if (data.send_invite === true && !cleanEmail) {
+    throw new Error('Employee email is required to send an invitation.');
+  }
+
+  let finalPhotoUrl = data.photo_url !== undefined ? (data.photo_url || '') : (existing?.photo_url || '');
+  if (finalPhotoUrl && typeof finalPhotoUrl === 'string' && finalPhotoUrl.startsWith('data:image/')) {
+    finalPhotoUrl = await uploadImageToCloud(finalPhotoUrl, 'employee_photos', `emp_${empId}_${Date.now()}`);
   }
 
   const probMonths = data.probation_months != null && data.probation_months !== '' ? Number(data.probation_months) : 3;
@@ -1283,7 +1296,7 @@ export async function saveHrmsEmployee(params, session) {
       data.phone || '',
       cleanEmail || null,
       cleanEmail || null,
-      data.photo_url || '',
+      finalPhotoUrl,
       data.reporting_manager ? String(data.reporting_manager).trim() : '',
       normalizedStatus,
       normalizedExitStatus,
@@ -1326,7 +1339,7 @@ export async function saveHrmsEmployee(params, session) {
       data.department || 'Operations',
       data.phone || '',
       cleanEmail || null,
-      data.photo_url || '',
+      finalPhotoUrl,
       data.reporting_manager ? String(data.reporting_manager).trim() : '',
       normalizedStatus,
       normalizedExitStatus,
@@ -1362,54 +1375,85 @@ export async function saveHrmsEmployee(params, session) {
     // Seed default onboarding checklist items for new employee
     await ensureOnboardingChecklistForEmployee(empId);
 
-    // Optional PTS Portal user login & invitation email (Option 2: HRMS Employee Creation)
-    var inviteEmailSent = false;
-    var inviteError = null;
-    if ((data.create_login || data.send_invite) && cleanEmail) {
-      const inviteToken = crypto.randomBytes(32).toString('hex');
-      const rolesArr = Array.isArray(data.login_roles) && data.login_roles.length
-        ? data.login_roles
-        : ['employee'];
-      try {
-        const tempPass = data.login_password && String(data.login_password).length >= 8
-          ? String(data.login_password)
-          : null;
-        const hash = tempPass ? bcrypt.hashSync(tempPass, bcrypt.genSaltSync(10)) : null;
-        const existingUser = await queryGet(`SELECT email FROM users WHERE LOWER(email) = ?`, [cleanEmail]);
-        if (existingUser) {
-          await queryRun(
-            `UPDATE users SET name = ?, invite_token = ?, department = ?, designation = ?, employee_id = ?, mobile_number = ?${hash ? ', password_hash = ?' : ''} WHERE LOWER(email) = ?`,
-            hash
-              ? [empName, inviteToken, data.department || 'Operations', data.designation || 'Staff', empId, data.phone || '', hash, cleanEmail]
-              : [empName, inviteToken, data.department || 'Operations', data.designation || 'Staff', empId, data.phone || '', cleanEmail]
-          );
-        } else {
-          await queryRun(
-            `INSERT INTO users (email, name, roles, invite_token, password_hash, active, department, designation, employee_id, mobile_number)
-             VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?)`,
-            [cleanEmail, empName, JSON.stringify(rolesArr), inviteToken, hash, data.department || 'Operations', data.designation || 'Staff', empId, data.phone || '']
-          );
-        }
-      } catch (e) {}
+    await recordAuditLog(session.user, 'CREATE_HRMS_EMPLOYEE', `Created new employee ${empId} (${empName})`);
+  }
 
-      if (data.send_invite !== false) {
-        try {
-          const baseUrl = (process.env.NEXT_PUBLIC_APP_URL || 'https://lwa-iota.vercel.app').replace(/\/$/, '');
-          await sendInviteEmail({
-            toEmail: cleanEmail,
-            toName: empName,
-            inviteUrl: `${baseUrl}/?invite=${inviteToken}`,
-            roles: rolesArr
-          });
-          inviteEmailSent = true;
-        } catch (emailErr) {
-          inviteError = emailErr.message;
-          console.error('HRMS employee invite email failed:', emailErr.message);
+  // Optional PTS Portal user login & invitation email (works for both Create and Edit Employee)
+  let inviteEmailSent = false;
+  let inviteError = null;
+  if ((data.create_login || data.send_invite) && cleanEmail) {
+    const inviteToken = crypto.randomBytes(32).toString('hex');
+    const explicitRoles = Array.isArray(data.login_roles) && data.login_roles.length
+      ? data.login_roles
+      : null;
+    let effectiveRoles = explicitRoles || ['employee'];
+    try {
+      const tempPass = data.login_password && String(data.login_password).length >= 8
+        ? String(data.login_password)
+        : null;
+      const hash = tempPass ? bcrypt.hashSync(tempPass, bcrypt.genSaltSync(10)) : null;
+      const existingUser = await queryGet(`SELECT email, roles FROM users WHERE LOWER(email) = ?`, [cleanEmail]);
+      if (existingUser) {
+        if (!explicitRoles && existingUser.roles) {
+          try {
+            const parsed = JSON.parse(existingUser.roles);
+            if (Array.isArray(parsed) && parsed.length) effectiveRoles = parsed;
+          } catch {}
         }
+        const setClauses = [
+          'name = ?',
+          'invite_token = ?',
+          'department = ?',
+          'designation = ?',
+          'employee_id = ?',
+          'mobile_number = ?',
+          'active = 1'
+        ];
+        const updateArgs = [
+          empName,
+          inviteToken,
+          data.department || 'Operations',
+          data.designation || 'Staff',
+          empId,
+          data.phone || ''
+        ];
+        if (explicitRoles) {
+          setClauses.push('roles = ?');
+          updateArgs.push(JSON.stringify(effectiveRoles));
+        }
+        if (hash) {
+          setClauses.push('password_hash = ?');
+          updateArgs.push(hash);
+        }
+        updateArgs.push(cleanEmail);
+        await queryRun(
+          `UPDATE users SET ${setClauses.join(', ')} WHERE LOWER(email) = ?`,
+          updateArgs
+        );
+      } else {
+        await queryRun(
+          `INSERT INTO users (email, name, roles, invite_token, password_hash, active, department, designation, employee_id, mobile_number)
+           VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?)`,
+          [cleanEmail, empName, JSON.stringify(effectiveRoles), inviteToken, hash, data.department || 'Operations', data.designation || 'Staff', empId, data.phone || '']
+        );
+      }
+    } catch (e) {}
+
+    if (data.send_invite !== false) {
+      try {
+        const baseUrl = (process.env.NEXT_PUBLIC_APP_URL || 'https://lwa-iota.vercel.app').replace(/\/$/, '');
+        await sendInviteEmail({
+          toEmail: cleanEmail,
+          toName: empName,
+          inviteUrl: `${baseUrl}/?invite=${inviteToken}`,
+          roles: effectiveRoles
+        });
+        inviteEmailSent = true;
+      } catch (emailErr) {
+        inviteError = emailErr.message;
+        console.error('HRMS employee invite email failed:', emailErr.message);
       }
     }
-
-    await recordAuditLog(session.user, 'CREATE_HRMS_EMPLOYEE', `Created new employee ${empId} (${empName})`);
   }
 
   // Keep linked users row metadata synced if present
