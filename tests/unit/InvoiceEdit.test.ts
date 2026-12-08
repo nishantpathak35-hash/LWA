@@ -232,4 +232,25 @@ describe('Invoice Editing Unit & Security Tests', () => {
       place_of_supply: '07-Delhi'
     }));
   });
+
+  it('toggles invoice posted status and records posted_by and posted_at', async () => {
+    vi.spyOn(InvoiceRepository, 'findById').mockResolvedValue({
+      id: 10,
+      invoice_id: 'INV-10',
+      invoice_number: 'INV-2026-010'
+    } as any);
+    const updateSpy = vi.spyOn(InvoiceRepository, 'update').mockResolvedValue(undefined as any);
+
+    const postedRes = await InvoiceService.toggleInvoicePosted('INV-10', true, {
+      email: 'finance@luxeworx.com',
+      roles: ['finance']
+    });
+    expect(postedRes.ok).toBe(true);
+    expect(postedRes.is_posted).toBe(1);
+    expect(postedRes.posted_by).toBe('finance@luxeworx.com');
+    expect(updateSpy).toHaveBeenCalledWith('INV-10', expect.objectContaining({
+      is_posted: 1,
+      posted_by: 'finance@luxeworx.com'
+    }));
+  });
 });

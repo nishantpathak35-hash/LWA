@@ -102,6 +102,7 @@ export default function InvoicesView() {
   const [statusAction, setStatusAction] = useState(null); // 'Approved' | 'Rejected'
   const [rejectionReason, setRejectionReason] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
+  const [postingId, setPostingId] = useState(null);
 
   // Manual Upload Modal
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
@@ -473,6 +474,30 @@ export default function InvoicesView() {
       toast.error("Failed to update status: " + (err.message || err));
     } finally {
       setActionLoading(false);
+    }
+  };
+
+  const handleTogglePosted = async (inv, e) => {
+    if (e) e.stopPropagation();
+    if (!inv?.invoice_id || postingId) return;
+    const nextPosted = !Boolean(inv.is_posted);
+    setPostingId(inv.invoice_id);
+    try {
+      const res = await call('toggleInvoicePosted', inv.invoice_id, nextPosted);
+      const updatedFields = {
+        is_posted: res?.is_posted ?? (nextPosted ? 1 : 0),
+        posted_at: res?.posted_at || null,
+        posted_by: res?.posted_by || null
+      };
+      setInvoices(prev => prev.map(row => row.invoice_id === inv.invoice_id ? { ...row, ...updatedFields } : row));
+      if (inspectInvoice && inspectInvoice.invoice_id === inv.invoice_id) {
+        setInspectInvoice(prev => ({ ...prev, ...updatedFields }));
+      }
+      toast.success(`Invoice #${inv.invoice_number} ${nextPosted ? 'marked as Posted' : 'unposted'}.`);
+    } catch (err) {
+      toast.error('Failed to update posted status: ' + (err.message || err));
+    } finally {
+      setPostingId(null);
     }
   };
 
@@ -1544,7 +1569,17 @@ export default function InvoicesView() {
                               <TableCell className="text-xs text-foreground font-bold text-right font-mono tabular-nums">
                                 {formatCurrency(tot)}
                               </TableCell>
-                              <TableCell className="text-center">{getStatusBadge(inv.status)}</TableCell>
+                              <TableCell className="text-center">
+                                <div className="inline-flex flex-wrap items-center justify-center gap-1">
+                                  {getStatusBadge(inv.status)}
+                                  {Boolean(inv.is_posted) && (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary/15 text-primary border border-primary/30 whitespace-nowrap">
+                                      <CheckCircle2 className="w-2.5 h-2.5" />
+                                      Posted
+                                    </span>
+                                  )}
+                                </div>
+                              </TableCell>
                               <TableCell className="text-right whitespace-nowrap">
                                 <div className="flex items-center justify-end gap-1.5">
                                   <button
@@ -1595,6 +1630,25 @@ export default function InvoicesView() {
                                       <CreditCard className="w-3 h-3 mr-1" /> Pay Request
                                     </button>
                                   )}
+
+                                  <button
+                                    type="button"
+                                    onClick={(e) => handleTogglePosted(inv, e)}
+                                    disabled={postingId === inv.invoice_id}
+                                    className={`inline-flex items-center text-[11px] font-semibold px-2.5 py-1 rounded-lg border transition-colors cursor-pointer disabled:opacity-50 ${
+                                      Boolean(inv.is_posted)
+                                        ? 'bg-primary/15 text-primary border-primary/40 hover:bg-primary/20'
+                                        : 'bg-background text-foreground border-border hover:border-primary/40 hover:text-primary'
+                                    }`}
+                                    title={Boolean(inv.is_posted) ? 'Click to unmark Posted' : 'Mark Invoice as Posted'}
+                                  >
+                                    {postingId === inv.invoice_id ? (
+                                      <Loader2 className="w-3 h-3 mr-1 animate-spin" />
+                                    ) : (
+                                      <CheckCircle2 className="w-3 h-3 mr-1" />
+                                    )}
+                                    {Boolean(inv.is_posted) ? 'Posted' : 'Post'}
+                                  </button>
 
                                   <button
                                     type="button"
@@ -1802,10 +1856,42 @@ export default function InvoicesView() {
                       <td className="px-4 py-3.5"><button type="button" onClick={() => { handleOpenInspect(inv); }} className="font-semibold text-sm text-blue-600 dark:text-blue-400 hover:underline">{inv.invoice_number || 'Unnumbered invoice'}</button></td>
                       <td className="px-4 py-3.5 text-xs text-muted-foreground">{inv.po_no || '—'}</td>
                       <td className="px-4 py-3.5"><span className="block text-sm font-medium">{inv.vendor_name || 'Unassigned vendor'}</span><span className="text-xs text-muted-foreground">{inv.project}</span></td>
-                      <td className="px-4 py-3.5">{getStatusBadge(inv.status)}</td>
+                      <td className="px-4 py-3.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {getStatusBadge(inv.status)}
+                          {Boolean(inv.is_posted) && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary/15 text-primary border border-primary/30 whitespace-nowrap">
+                              <CheckCircle2 className="w-2.5 h-2.5" />
+                              Posted
+                            </span>
+                          )}
+                        </div>
+                      </td>
                       <td className="px-3 py-3.5 text-xs">{inv.due_date ? formatDate(inv.due_date) : '—'}</td>
                       <td className="px-4 py-3.5 text-right font-semibold tabular-nums">{formatCurrency(inv.invoice_total)}</td>
-                      <td className="px-3 py-3.5 text-right"><button type="button" onClick={() => { handleOpenInspect(inv); }} className="text-xs text-blue-600 dark:text-blue-400 hover:underline">View / review</button></td>
+                      <td className="px-3 py-3.5 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={(e) => handleTogglePosted(inv, e)}
+                            disabled={postingId === inv.invoice_id}
+                            className={`inline-flex items-center text-[11px] font-semibold px-2.5 py-1 rounded-lg border transition-colors cursor-pointer disabled:opacity-50 ${
+                              Boolean(inv.is_posted)
+                                ? 'bg-primary/15 text-primary border-primary/40 hover:bg-primary/20'
+                                : 'bg-background text-foreground border-border hover:border-primary/40 hover:text-primary'
+                            }`}
+                            title={Boolean(inv.is_posted) ? 'Click to unmark Posted' : 'Mark Invoice as Posted'}
+                          >
+                            {postingId === inv.invoice_id ? (
+                              <Loader2 className="w-3 h-3 mr-1 animate-spin" />
+                            ) : (
+                              <CheckCircle2 className="w-3 h-3 mr-1" />
+                            )}
+                            {Boolean(inv.is_posted) ? 'Posted' : 'Post'}
+                          </button>
+                          <button type="button" onClick={() => { handleOpenInspect(inv); }} className="text-xs text-blue-600 dark:text-blue-400 hover:underline">View / review</button>
+                        </div>
+                      </td>
                     </tr>
                   );
                 })}
@@ -1919,10 +2005,29 @@ export default function InvoicesView() {
                   }
                   return <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20 font-mono">AWAITING REVIEW</span>;
                 })()}
+                {Boolean(inspectInvoice.is_posted) && (
+                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-primary/15 text-primary border border-primary/30 font-mono">
+                    POSTED
+                  </span>
+                )}
               </div>
 
               {/* Edit and close */}
               <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={postingId === inspectInvoice.invoice_id}
+                  onClick={(e) => handleTogglePosted(inspectInvoice, e)}
+                  className={`h-8 text-xs font-semibold rounded-lg ${
+                    Boolean(inspectInvoice.is_posted)
+                      ? 'bg-primary/15 text-primary border-primary/40 hover:bg-primary/20'
+                      : 'hover:bg-muted'
+                  }`}
+                >
+                  <CheckCircle2 size={13} className="mr-1.5" />
+                  {Boolean(inspectInvoice.is_posted) ? 'Posted' : 'Mark Posted'}
+                </Button>
                 <Button
                   variant="outline"
                   size="sm"

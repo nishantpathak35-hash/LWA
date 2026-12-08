@@ -103,3 +103,7 @@ export async function listActiveInvitations(session) {
 export async function updateInvoice(invoiceId, payload, session) {
   return InvoiceService.updateInvoice(invoiceId, payload, session);
 }
+
+export async function toggleInvoicePosted(invoiceId, posted, session) {
+  return InvoiceService.toggleInvoicePosted(invoiceId, posted, session);
+}

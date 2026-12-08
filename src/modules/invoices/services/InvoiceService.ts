@@ -270,6 +270,36 @@ export class InvoiceService {
   }
 
   /**
+   * Internal ERP — Toggle accounting Posted status on an invoice.
+   */
+  static async toggleInvoicePosted(invoiceId: string, posted: boolean = true, userSession?: any): Promise<{ ok: boolean; is_posted: number; posted_at: string | null; posted_by: string | null }> {
+    requireInvoiceFinancePermission(userSession);
+    const invoice = await InvoiceRepository.findById(invoiceId);
+    if (!invoice) throw new Error(`Invoice not found: ${invoiceId}`);
+
+    const isPosted = posted ? 1 : 0;
+    const postedAt = posted ? new Date().toISOString() : null;
+    const postedBy = posted ? (userSession?.email || 'system') : null;
+
+    await InvoiceRepository.update(invoice.invoice_id, {
+      is_posted: isPosted,
+      posted_at: postedAt,
+      posted_by: postedBy
+    });
+
+    if (userSession?.email) {
+      await logAudit(
+        userSession.email,
+        posted ? 'Invoice Marked Posted' : 'Invoice Unposted',
+        `Invoice ${invoice.invoice_number} marked as ${posted ? 'Posted' : 'Not Posted'}`,
+        'Invoices'
+      );
+    }
+
+    return { ok: true, is_posted: isPosted, posted_at: postedAt, posted_by: postedBy };
+  }
+
+  /**
    * Vendor Portal — List Approved POs for the authenticated vendor.
    */
   static async getVendorPortalPOs(vendorSession: any): Promise<any[]> {

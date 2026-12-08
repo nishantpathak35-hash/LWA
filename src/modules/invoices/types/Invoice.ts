@@ -28,6 +28,9 @@ export interface IInvoice {
   submitted_at?: string;
   reviewed_at?: string | null;
   approved_at?: string | null;
+  is_posted?: number | boolean;
+  posted_at?: string | null;
+  posted_by?: string | null;
   created_at?: string;
   updated_at?: string | null;
   version?: number;

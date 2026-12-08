@@ -115,7 +115,8 @@ export class InvoiceRepository {
 
     const allowed = [
       'invoice_number', 'invoice_date', 'subtotal', 'tax_amount', 'invoice_total',
-      'status', 'remarks', 'rejection_reason', 'reviewed_at', 'approved_at', 'updated_at', 'po_no', 'project', 'vendor_id', 'vendor_code', 'vendor_name', 'cgst_amount', 'sgst_amount', 'igst_amount', 'place_of_supply'
+      'status', 'remarks', 'rejection_reason', 'reviewed_at', 'approved_at', 'updated_at', 'po_no', 'project', 'vendor_id', 'vendor_code', 'vendor_name', 'cgst_amount', 'sgst_amount', 'igst_amount', 'place_of_supply',
+      'is_posted', 'posted_at', 'posted_by'
     ];
 
     Object.entries(updates).forEach(([k, v]) => {
@@ -150,6 +151,9 @@ export class InvoiceRepository {
           queryRun(`ALTER TABLE invoices ADD COLUMN sgst_amount REAL DEFAULT 0`),
           queryRun(`ALTER TABLE invoices ADD COLUMN igst_amount REAL DEFAULT 0`),
           queryRun(`ALTER TABLE invoices ADD COLUMN place_of_supply TEXT`),
+          queryRun(`ALTER TABLE invoices ADD COLUMN is_posted INTEGER DEFAULT 0`),
+          queryRun(`ALTER TABLE invoices ADD COLUMN posted_at TEXT`),
+          queryRun(`ALTER TABLE invoices ADD COLUMN posted_by TEXT`),
           queryRun(`ALTER TABLE invoices ADD COLUMN version INTEGER DEFAULT 1`)
         ]);
         result = await queryRun(sql, values);
