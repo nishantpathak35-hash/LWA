@@ -14,7 +14,7 @@ import {
   LayoutDashboard, Users, HardHat, Clock, Calendar, Briefcase, Award,
   CheckCircle2, FileText, Bell, ClipboardCheck, IndianRupee, Sparkles,
   FileSpreadsheet, Settings, Camera, History, UserCheck, Menu, X, Sun, Moon,
-  LogOut, ArrowLeft, Link2, Check, MapPin, ShieldCheck, Receipt, Laptop, LifeBuoy, Network, Target
+  LogOut, ArrowLeft, Link2, Check, MapPin, ShieldCheck, Receipt, Laptop, LifeBuoy, Network, Target, RefreshCw
 } from 'lucide-react';
 import { cn } from '../../app/lib/utils';
 
