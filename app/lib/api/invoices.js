@@ -107,3 +107,7 @@ export async function updateInvoice(invoiceId, payload, session) {
 export async function toggleInvoicePosted(invoiceId, posted, session) {
   return InvoiceService.toggleInvoicePosted(invoiceId, posted, session);
 }
+
+export async function bulkToggleInvoicePosted(invoiceIds, posted, session) {
+  return InvoiceService.bulkToggleInvoicePosted(invoiceIds, posted, session);
+}

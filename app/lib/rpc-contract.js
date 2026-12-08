@@ -189,6 +189,7 @@ export const RPC_CONTRACT = Object.freeze({
   deleteInvoice: {"args":1,"sessionIndex":1,"access":"internal"},
   updateInvoice: {"args":2,"sessionIndex":2,"access":"internal"},
   toggleInvoicePosted: {"args":2,"sessionIndex":2,"access":"internal"},
+  bulkToggleInvoicePosted: {"args":2,"sessionIndex":2,"access":"internal"},
   createCreditNote: {"args":1,"sessionIndex":1,"access":"internal"},
   listCreditNotes: {"args":1,"sessionIndex":1,"access":"internal"},
   deleteCreditNote: {"args":1,"sessionIndex":1,"access":"internal"},

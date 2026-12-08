@@ -96,6 +96,9 @@ export default function InvoicesView() {
   const [statusFilter, setStatusFilter] = useState('ALL'); // 'ALL' | 'PENDING' | 'APPROVED' | 'PAID' | 'REJECTED'
   const [sourceFilter, setSourceFilter] = useState('ALL');
   const [quickFilter, setQuickFilter] = useState('ALL'); // 'ALL' | 'HIGH_VALUE' | 'THIS_MONTH'
+  const [dateRangePreset, setDateRangePreset] = useState('ALL'); // 'ALL' | 'THIS_MONTH' | 'LAST_MONTH' | 'THIS_FY' | 'CUSTOM'
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
 
   // Status Review Modal
   const [selectedInvoice, setSelectedInvoice] = useState(null);
@@ -581,25 +584,51 @@ export default function InvoicesView() {
     }, 150);
   };
 
-  const handleExportCSV = () => {
-    const columns = [
+  const buildInvoiceExportColumns = (tallyFormat = false) => {
+    const getPoValue = (r) => {
+      const m = posList.find(p => String(p.po_no || p.poNo).trim().toLowerCase() === String(r.po_no || '').trim().toLowerCase());
+      return m ? Number(m.po_value || m.poValue || 0) : 0;
+    };
+    if (tallyFormat) {
+      return [
+        { label: 'Voucher Type', key: 'voucher_type', formatter: () => 'Purchase' },
+        { label: 'Voucher Date', key: 'invoice_date', formatter: (v) => formatDate(v) },
+        { label: 'Supplier Invoice No', key: 'invoice_number' },
+        { label: 'Party Ledger Name', key: 'vendor_name' },
+        { label: 'Vendor Code', key: 'vendor_code' },
+        { label: 'P.O No', key: 'po_no' },
+        { label: 'Project / Cost Centre', key: 'project' },
+        { label: 'Place of Supply', key: 'place_of_supply' },
+        { label: 'Taxable Value', key: 'subtotal', formatter: v => Number(v || 0) },
+        { label: 'CGST', key: 'cgst_amount', formatter: v => Number(v || 0) },
+        { label: 'SGST', key: 'sgst_amount', formatter: v => Number(v || 0) },
+        { label: 'IGST', key: 'igst_amount', formatter: v => Number(v || 0) },
+        { label: 'Total Tax', key: 'tax_amount', formatter: v => Number(v || 0) },
+        { label: 'Invoice Total', key: 'invoice_total', formatter: v => Number(v || 0) },
+        { label: 'Status', key: 'status' },
+        { label: 'Posted Status', key: 'is_posted', formatter: v => (v ? 'Posted' : 'Unposted') },
+        { label: 'Posted At', key: 'posted_at', formatter: v => (v ? formatDate(v) : '') }
+      ];
+    }
+    return [
       { label: 'Vendor Name', key: 'vendor_name' },
       { label: 'P.O No', key: 'po_no' },
-      { 
-        label: 'P.O Value', 
-        key: 'po_value', 
-        formatter: (v, r) => {
-          const m = posList.find(p => String(p.po_no || p.poNo).trim().toLowerCase() === String(r.po_no || '').trim().toLowerCase());
-          return m ? Number(m.po_value || m.poValue || 0) : 0;
-        } 
-      },
+      { label: 'P.O Value', key: 'po_value', formatter: (v, r) => getPoValue(r) },
+      { label: 'Taxable Value', key: 'subtotal', formatter: v => Number(v || 0) },
+      { label: 'CGST', key: 'cgst_amount', formatter: v => Number(v || 0) },
+      { label: 'SGST', key: 'sgst_amount', formatter: v => Number(v || 0) },
+      { label: 'IGST', key: 'igst_amount', formatter: v => Number(v || 0) },
+      { label: 'Total Tax', key: 'tax_amount', formatter: v => Number(v || 0) },
       { label: 'Invoice Amount', key: 'invoice_total', formatter: v => Number(v || 0) },
-
       { label: 'Invoice Number', key: 'invoice_number' },
       { label: 'Invoice Date', key: 'invoice_date', formatter: (v) => formatDate(v) },
-      { label: 'Status', key: 'status' }
+      { label: 'Status', key: 'status' },
+      { label: 'Posted', key: 'is_posted', formatter: v => (v ? 'Posted' : 'Unposted') }
     ];
-    exportToCSV('Invoices_Ledger_Report.csv', columns, filteredInvoices);
+  };
+
+  const handleExportCSV = () => {
+    exportToCSV('Invoices_Ledger_Report.csv', buildInvoiceExportColumns(false), filteredInvoices);
   };
 
   const [aiLoading, setAiLoading] = useState(false);
@@ -892,6 +921,79 @@ export default function InvoicesView() {
     return filtered.length > 0 ? filtered : validPOs;
   }, [posList, editVendorFilter, allAvailableVendors]);
 
+  // Live Duplicate Check helper for Upload & Edit modals
+  const findDuplicateInvoice = (invoiceNumber, poNo, vendorFilter, excludeInvoiceId = null) => {
+    const cleanInvNo = String(invoiceNumber || '').trim().toLowerCase();
+    if (!cleanInvNo || !Array.isArray(invoices)) return null;
+
+    const matchedPO = poNo ? posList.find(p => String(p.po_no || p.poNo) === String(poNo)) : null;
+    const vObj = vendorFilter
+      ? allAvailableVendors.find(v => {
+          const vf = String(vendorFilter).trim().toLowerCase();
+          return String(v.code || v.vendor_code || '').trim().toLowerCase() === vf ||
+                 String(v.name || v.legal_name || '').trim().toLowerCase() === vf;
+        })
+      : null;
+
+    const targetCode = String(matchedPO?.vendor_code || matchedPO?.vendor_key || vObj?.code || vObj?.vendor_code || '').trim().toLowerCase();
+    const targetName = String(matchedPO?.vendor_name || matchedPO?.vendor || vObj?.name || vObj?.legal_name || vendorFilter || '').trim().toLowerCase();
+
+    return invoices.find(inv => {
+      if (excludeInvoiceId && inv.invoice_id === excludeInvoiceId) return false;
+      if (String(inv.invoice_number || '').trim().toLowerCase() !== cleanInvNo) return false;
+      if (!targetCode && !targetName) return true;
+      const invCode = String(inv.vendor_code || '').trim().toLowerCase();
+      const invName = String(inv.vendor_name || '').trim().toLowerCase();
+      return (targetCode && invCode && invCode === targetCode) ||
+             (targetName && invName && (invName === targetName || invName.includes(targetName) || targetName.includes(invName)));
+    }) || null;
+  };
+
+  const uploadDuplicateMatch = useMemo(
+    () => findDuplicateInvoice(uploadForm.invoiceNumber, uploadForm.poNo, uploadVendorFilter),
+    [invoices, posList, allAvailableVendors, uploadForm.invoiceNumber, uploadForm.poNo, uploadVendorFilter]
+  );
+
+  const editDuplicateMatch = useMemo(
+    () => findDuplicateInvoice(
+      editForm.invoiceNumber,
+      editForm.poNo,
+      editVendorFilter || invoiceToEdit?.vendor_code || invoiceToEdit?.vendor_name,
+      invoiceToEdit?.invoice_id
+    ),
+    [invoices, posList, allAvailableVendors, editForm.invoiceNumber, editForm.poNo, editVendorFilter, invoiceToEdit]
+  );
+
+  // Active date range bounds for filtering
+  const activeDateBounds = useMemo(() => {
+    const now = new Date();
+    if (dateRangePreset === 'THIS_MONTH') {
+      return {
+        start: new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0).getTime(),
+        end: new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999).getTime()
+      };
+    }
+    if (dateRangePreset === 'LAST_MONTH') {
+      return {
+        start: new Date(now.getFullYear(), now.getMonth() - 1, 1, 0, 0, 0, 0).getTime(),
+        end: new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999).getTime()
+      };
+    }
+    if (dateRangePreset === 'THIS_FY') {
+      const fyStartYear = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+      return {
+        start: new Date(fyStartYear, 3, 1, 0, 0, 0, 0).getTime(),
+        end: new Date(fyStartYear + 1, 2, 31, 23, 59, 59, 999).getTime()
+      };
+    }
+    if (dateRangePreset === 'CUSTOM') {
+      const start = dateFrom ? new Date(`${dateFrom}T00:00:00`).getTime() : null;
+      const end = dateTo ? new Date(`${dateTo}T23:59:59.999`).getTime() : null;
+      return { start, end };
+    }
+    return { start: null, end: null };
+  }, [dateRangePreset, dateFrom, dateTo]);
+
   // Filtered List
   const filteredInvoices = useMemo(() => {
     if (!Array.isArray(invoices)) return [];
@@ -926,7 +1028,18 @@ export default function InvoicesView() {
         matchesQuick = invDate.getMonth() === now.getMonth() && invDate.getFullYear() === now.getFullYear();
       }
 
-      return matchesSearch && matchesTab && matchesSource && matchesQuick && matchesVendor;
+      let matchesDateRange = true;
+      if (activeDateBounds.start !== null || activeDateBounds.end !== null) {
+        const ts = Date.parse(inv.invoice_date || inv.created_at || '');
+        if (!ts || Number.isNaN(ts)) {
+          matchesDateRange = false;
+        } else {
+          if (activeDateBounds.start !== null && ts < activeDateBounds.start) matchesDateRange = false;
+          if (activeDateBounds.end !== null && ts > activeDateBounds.end) matchesDateRange = false;
+        }
+      }
+
+      return matchesSearch && matchesTab && matchesSource && matchesQuick && matchesVendor && matchesDateRange;
     }).sort((a, b) => {
       if (invoiceSort === 'vendor') return String(a.vendor_name || '').localeCompare(String(b.vendor_name || ''));
       if (invoiceSort === 'amount_desc') return Number(b.invoice_total || 0) - Number(a.invoice_total || 0);
@@ -934,7 +1047,7 @@ export default function InvoicesView() {
       const second = Date.parse(b.invoice_date || b.created_at || '') || 0;
       return invoiceSort === 'date_asc' ? first - second : second - first;
     });
-  }, [invoices, search, statusFilter, sourceFilter, quickFilter, invoiceSort, selectedVendorFilter]);
+  }, [invoices, search, statusFilter, sourceFilter, quickFilter, invoiceSort, selectedVendorFilter, activeDateBounds]);
 
   const filteredCreditNotes = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -953,7 +1066,7 @@ export default function InvoicesView() {
   useEffect(() => {
     setInvoicePage(1);
     setSelectedInvoiceIds([]);
-  }, [search, statusFilter, sourceFilter, quickFilter, invoiceSort, invoicePageSize, activeViewMode, selectedVendorFilter]);
+  }, [search, statusFilter, sourceFilter, quickFilter, invoiceSort, invoicePageSize, activeViewMode, selectedVendorFilter, dateRangePreset, dateFrom, dateTo]);
 
   // Grouped by Vendor
   const vendorGroups = useMemo(() => {
@@ -1235,6 +1348,16 @@ export default function InvoicesView() {
     }).length;
   }, [selectedInvoicesData]);
 
+  const unpostedSelectedCount = useMemo(
+    () => selectedInvoicesData.filter(inv => !Boolean(inv.is_posted)).length,
+    [selectedInvoicesData]
+  );
+
+  const postedSelectedCount = useMemo(
+    () => selectedInvoicesData.filter(inv => Boolean(inv.is_posted)).length,
+    [selectedInvoicesData]
+  );
+
   const allFilteredSelected = filteredInvoices.length > 0 && filteredInvoices.every(inv => selectedInvoiceIds.includes(inv.invoice_id));
 
   const handleToggleSelectInvoice = (id) => {
@@ -1334,24 +1457,41 @@ export default function InvoicesView() {
 
   const handleBulkExportSelected = () => {
     if (selectedInvoicesData.length === 0) return;
-    const columns = [
-      { label: 'Vendor Name', key: 'vendor_name' },
-      { label: 'P.O No', key: 'po_no' },
-      { 
-        label: 'P.O Value', 
-        key: 'po_value', 
-        formatter: (v, r) => {
-          const m = posList.find(p => String(p.po_no || p.poNo).trim().toLowerCase() === String(r.po_no || '').trim().toLowerCase());
-          return m ? Number(m.po_value || m.poValue || 0) : 0;
-        } 
-      },
-      { label: 'Invoice Amount', key: 'invoice_total', formatter: v => Number(v || 0) },
+    exportToCSV('Selected_Invoices_Report.csv', buildInvoiceExportColumns(false), selectedInvoicesData);
+  };
 
-      { label: 'Invoice Number', key: 'invoice_number' },
-      { label: 'Invoice Date', key: 'invoice_date', formatter: (v) => formatDate(v) },
-      { label: 'Status', key: 'status' }
-    ];
-    exportToCSV('Selected_Invoices_Report.csv', columns, selectedInvoicesData);
+  const handleBulkExportTallyCSV = () => {
+    if (selectedInvoicesData.length === 0) return;
+    exportToCSV('Tally_GST_Purchase_Vouchers.csv', buildInvoiceExportColumns(true), selectedInvoicesData);
+  };
+
+  const handleBulkMarkPosted = async (posted = true) => {
+    const targets = selectedInvoicesData.filter(inv => Boolean(inv.is_posted) !== posted);
+    if (targets.length === 0) {
+      toast.info(posted ? 'All selected invoices are already marked Posted.' : 'None of the selected invoices are Posted.');
+      return;
+    }
+    setBulkActionLoading(true);
+    try {
+      const targetIds = targets.map(inv => inv.invoice_id);
+      const res = await call('bulkToggleInvoicePosted', targetIds, posted);
+      const updatedSet = new Set(targetIds);
+      const updatedFields = {
+        is_posted: res?.is_posted ?? (posted ? 1 : 0),
+        posted_at: res?.posted_at || null,
+        posted_by: res?.posted_by || null
+      };
+      setInvoices(prev => prev.map(row => updatedSet.has(row.invoice_id) ? { ...row, ...updatedFields } : row));
+      if (inspectInvoice && updatedSet.has(inspectInvoice.invoice_id)) {
+        setInspectInvoice(prev => ({ ...prev, ...updatedFields }));
+      }
+      toast.success(`${res?.count ?? targets.length} invoice(s) ${posted ? 'marked as Posted' : 'unposted'}.`);
+      setSelectedInvoiceIds([]);
+    } catch (err) {
+      toast.error('Bulk post update failed: ' + (err.message || err));
+    } finally {
+      setBulkActionLoading(false);
+    }
   };
 
   return (
@@ -1365,6 +1505,7 @@ export default function InvoicesView() {
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="ghost" size="sm" onClick={fetchInvoices} disabled={loading} aria-label="Refresh invoices"><RefreshCw size={16} className={loading ? 'animate-spin' : ''} /></Button>
           <Button variant="outline" size="sm" onClick={handleExportCSV} disabled={loading || !filteredInvoices.length}><Download size={15} className="mr-2" />Export</Button>
+          <Button variant="outline" size="sm" onClick={() => exportToCSV('Tally_GST_Purchase_Vouchers.csv', buildInvoiceExportColumns(true), filteredInvoices)} disabled={loading || !filteredInvoices.length} title="Export filtered invoices in Tally GST Purchase Voucher format"><Download size={15} className="mr-2" />Tally CSV</Button>
           <Button size="sm" onClick={() => setUploadModalOpen(true)}><FilePlus size={16} className="mr-2" />New invoice</Button>
         </div>
       </header>
@@ -1413,11 +1554,25 @@ export default function InvoicesView() {
           <select aria-label="Invoice view" value={activeViewMode} onChange={e => setActiveViewMode(e.target.value)} className="h-10 rounded-lg border border-border bg-card text-foreground px-3 text-sm w-full sm:w-auto">
             <option value="flat">Invoice list</option><option value="vendor">Group by vendor</option><option value="credit_notes">Credit Notes ({creditNotesList.length})</option>
           </select>
+          <select aria-label="Date range" value={dateRangePreset} onChange={e => setDateRangePreset(e.target.value)} className="h-10 rounded-lg border border-border bg-card text-foreground px-3 text-sm w-full sm:w-auto">
+            <option value="ALL">All dates</option>
+            <option value="THIS_MONTH">This month</option>
+            <option value="LAST_MONTH">Last month</option>
+            <option value="THIS_FY">This FY</option>
+            <option value="CUSTOM">Custom range</option>
+          </select>
+          {dateRangePreset === 'CUSTOM' && (
+            <div className="col-span-2 flex items-center gap-1.5">
+              <input type="date" aria-label="From date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} className="h-10 rounded-lg border border-border bg-card text-foreground px-2.5 text-xs" />
+              <span className="text-xs text-muted-foreground">to</span>
+              <input type="date" aria-label="To date" value={dateTo} onChange={e => setDateTo(e.target.value)} className="h-10 rounded-lg border border-border bg-card text-foreground px-2.5 text-xs" />
+            </div>
+          )}
           <select aria-label="Sort invoices" value={invoiceSort} onChange={e => setInvoiceSort(e.target.value)} className="col-span-2 sm:col-span-1 h-10 rounded-lg border border-border bg-card text-foreground px-3 text-sm w-full sm:w-auto">
             <option value="date_desc">Newest invoice first</option><option value="date_asc">Oldest invoice first</option><option value="amount_desc">Highest amount first</option><option value="vendor">Vendor A–Z</option>
           </select>
         </div>
-        {(search || statusFilter !== 'ALL' || sourceFilter !== 'ALL' || selectedVendorFilter) && <button type="button" className="text-xs text-blue-600 dark:text-blue-400 py-1" onClick={() => { setSearch(''); setStatusFilter('ALL'); setSourceFilter('ALL'); setQuickFilter('ALL'); setSelectedVendorFilter(''); }}>Clear filters</button>}
+        {(search || statusFilter !== 'ALL' || sourceFilter !== 'ALL' || selectedVendorFilter || dateRangePreset !== 'ALL') && <button type="button" className="text-xs text-blue-600 dark:text-blue-400 py-1" onClick={() => { setSearch(''); setStatusFilter('ALL'); setSourceFilter('ALL'); setQuickFilter('ALL'); setSelectedVendorFilter(''); setDateRangePreset('ALL'); setDateFrom(''); setDateTo(''); }}>Clear filters</button>}
       </div>
 
       {/* ── 4. Main Views Content ── */}
@@ -1948,6 +2103,26 @@ export default function InvoicesView() {
                 </>
               )}
 
+              {unpostedSelectedCount > 0 ? (
+                <Button
+                  onClick={() => handleBulkMarkPosted(true)}
+                  disabled={bulkActionLoading}
+                  className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs h-9 px-3.5 rounded-xl flex items-center gap-1.5 shadow-xs cursor-pointer"
+                >
+                  {bulkActionLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
+                  Mark Posted ({unpostedSelectedCount})
+                </Button>
+              ) : postedSelectedCount > 0 && (
+                <Button
+                  onClick={() => handleBulkMarkPosted(false)}
+                  disabled={bulkActionLoading}
+                  className="bg-slate-700 hover:bg-slate-600 text-slate-100 font-bold text-xs h-9 px-3.5 rounded-xl flex items-center gap-1.5 shadow-xs cursor-pointer"
+                >
+                  {bulkActionLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <XCircle className="w-3.5 h-3.5" />}
+                  Unpost ({postedSelectedCount})
+                </Button>
+              )}
+
               <Button
                 onClick={() => setBulkDeleteModalOpen(true)}
                 disabled={bulkActionLoading}
@@ -1955,6 +2130,16 @@ export default function InvoicesView() {
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 Delete ({selectedInvoiceIds.length})
+              </Button>
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleBulkExportTallyCSV}
+                className="bg-slate-800 hover:bg-slate-700 text-amber-300 font-semibold text-xs h-9 px-3.5 rounded-xl border-amber-500/40"
+                title="Export Tally-ready GST purchase vouchers (Taxable, CGST, SGST, IGST, Posted)"
+              >
+                <Download className="w-3.5 h-3.5 mr-1.5" /> Tally GST CSV
               </Button>
 
               <Button
@@ -2469,6 +2654,27 @@ export default function InvoicesView() {
               </div>
             </div>
 
+            {uploadDuplicateMatch && (
+              <div className="p-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300 text-xs flex items-start justify-between gap-2">
+                <div className="flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-bold">Possible duplicate invoice detected</p>
+                    <p className="text-[11px] opacity-90">
+                      Invoice #{uploadDuplicateMatch.invoice_number} already exists for {uploadDuplicateMatch.vendor_name || 'this vendor'} ({uploadDuplicateMatch.status}, {formatCurrency(uploadDuplicateMatch.invoice_total)}).
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleOpenInspect(uploadDuplicateMatch)}
+                  className="text-[11px] font-bold underline shrink-0 cursor-pointer"
+                >
+                  Inspect
+                </button>
+              </div>
+            )}
+
             <div className="grid grid-cols-3 gap-3">
               <div>
                 <label className="text-xs text-foreground block mb-1 font-bold">Subtotal / Basic (₹)</label>
@@ -2825,6 +3031,27 @@ export default function InvoicesView() {
                 />
               </div>
             </div>
+
+            {editDuplicateMatch && (
+              <div className="p-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300 text-xs flex items-start justify-between gap-2">
+                <div className="flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-bold">Possible duplicate invoice detected</p>
+                    <p className="text-[11px] opacity-90">
+                      Another invoice #{editDuplicateMatch.invoice_number} already exists for {editDuplicateMatch.vendor_name || 'this vendor'} ({editDuplicateMatch.status}, {formatCurrency(editDuplicateMatch.invoice_total)}).
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleOpenInspect(editDuplicateMatch)}
+                  className="text-[11px] font-bold underline shrink-0 cursor-pointer"
+                >
+                  Inspect
+                </button>
+              </div>
+            )}
 
             <div className="grid grid-cols-3 gap-3">
               <div>

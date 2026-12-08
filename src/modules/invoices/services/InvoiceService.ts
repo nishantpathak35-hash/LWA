@@ -300,6 +300,42 @@ export class InvoiceService {
   }
 
   /**
+   * Internal ERP — Bulk toggle accounting Posted status on multiple invoices.
+   */
+  static async bulkToggleInvoicePosted(invoiceIds: string[], posted: boolean = true, userSession?: any): Promise<{ ok: boolean; count: number; is_posted: number; posted_at: string | null; posted_by: string | null }> {
+    requireInvoiceFinancePermission(userSession);
+    const ids = Array.isArray(invoiceIds) ? Array.from(new Set(invoiceIds.map(id => String(id || '').trim()).filter(Boolean))) : [];
+    if (ids.length === 0) throw new Error('At least one invoice ID is required');
+
+    const isPosted = posted ? 1 : 0;
+    const postedAt = posted ? new Date().toISOString() : null;
+    const postedBy = posted ? (userSession?.email || 'system') : null;
+
+    let count = 0;
+    for (const id of ids) {
+      const invoice = await InvoiceRepository.findById(id);
+      if (!invoice) continue;
+      await InvoiceRepository.update(invoice.invoice_id, {
+        is_posted: isPosted,
+        posted_at: postedAt,
+        posted_by: postedBy
+      });
+      count++;
+    }
+
+    if (userSession?.email && count > 0) {
+      await logAudit(
+        userSession.email,
+        posted ? 'Invoices Bulk Marked Posted' : 'Invoices Bulk Unposted',
+        `${count} invoice(s) marked as ${posted ? 'Posted' : 'Not Posted'}`,
+        'Invoices'
+      );
+    }
+
+    return { ok: true, count, is_posted: isPosted, posted_at: postedAt, posted_by: postedBy };
+  }
+
+  /**
    * Vendor Portal — List Approved POs for the authenticated vendor.
    */
   static async getVendorPortalPOs(vendorSession: any): Promise<any[]> {
