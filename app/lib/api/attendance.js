@@ -441,6 +441,25 @@ function isManager(session) {
 // 1. Employee Management APIs
 // -------------------------------------------------------------
 
+function isHROrAdmin(session) {
+  if (!session) return false;
+  if (isSuperAdmin(session.email)) return true;
+  const roles = (session.roles || []).map(r => String(r).toLowerCase().trim());
+  return roles.some(r => ['admin', 'director', 'hr', 'hr_admin', 'operations'].includes(r));
+}
+
+function maskStatutoryFields(emp) {
+  if (!emp) return emp;
+  return {
+    ...emp,
+    bank_account_no: emp.bank_account_no ? `••••${String(emp.bank_account_no).slice(-4)}` : '',
+    bank_ifsc: emp.bank_ifsc ? '••••••••' : '',
+    pan_no: emp.pan_no ? `••••••${String(emp.pan_no).slice(-4)}` : '',
+    aadhaar_no: emp.aadhaar_no ? `••••••••${String(emp.aadhaar_no).slice(-4)}` : '',
+    uan_no: emp.uan_no ? '••••••••' : ''
+  };
+}
+
 /**
  * List all site employees with their active project allocations and today's status.
  */
@@ -498,6 +517,7 @@ export async function listSiteEmployees(filters = {}, session) {
     attMap.set(a.employee_id, a);
   }
 
+  const hrAccess = isHROrAdmin(session);
   return employees.map(emp => {
     const att = attMap.get(emp.employee_id);
     let todayStatus = 'absent';
@@ -506,8 +526,9 @@ export async function listSiteEmployees(filters = {}, session) {
       else if (att.punch_in_time) todayStatus = 'checked_in';
       else todayStatus = att.status || 'present';
     }
+    const baseEmp = hrAccess ? emp : maskStatutoryFields(emp);
     return {
-      ...emp,
+      ...baseEmp,
       today_status: todayStatus,
       today_record: att || null
     };
@@ -544,8 +565,9 @@ export async function getSiteEmployee(params, session) {
     [employeeId]
   );
 
+  const baseEmployee = isHROrAdmin(session) ? employee : maskStatutoryFields(employee);
   return {
-    ...employee,
+    ...baseEmployee,
     allocations,
     recentAttendance
   };

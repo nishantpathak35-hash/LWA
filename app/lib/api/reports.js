@@ -17,13 +17,34 @@ import fs from 'fs';
 import path from 'path';
 import { getPRStatus, ensureSettingsTable } from './core.js';
 import { listPaymentRequests } from './payments.js';
+import { isSuperAdmin } from '../config.js';
+import { hasUserPermission, parseUserPermissions } from '../permissions.js';
 
 function requireAuth(session) {
   AuthService.requireAuth(session);
+  return session?.user || session;
+}
+
+function requireReportsAccess(session) {
+  const user = requireAuth(session);
+  const email = user.email || '';
+  if (isSuperAdmin(email)) return user;
+  const roles = (user.roles || (user.role ? [user.role] : [])).map(r => String(r).toLowerCase().trim());
+  const perms = parseUserPermissions(user.permissions);
+  if (perms.pts_tabs && perms.pts_tabs.reports === true) return user;
+  if (perms.pts_tabs && perms.pts_tabs.reports === false) {
+    throw new Error('AUTH: Reports access disabled for your account');
+  }
+  const allowed = roles.some(r => ['admin', 'director', 'finance', 'accountant'].includes(r))
+    || hasUserPermission(user, 'view_pts_finance');
+  if (!allowed) {
+    throw new Error('AUTH: Financial & Audit Reports access required');
+  }
+  return user;
 }
 
 export async function getAuditLogs(filters = {}, session) {
-  requireAuth(session);
+  requireReportsAccess(session);
   const page = Number(filters.page) || 1;
   const pageSize = Math.min(Math.max(1, Number(filters.pageSize) || Number(filters.limit) || 50), 500);
   const offset = (page - 1) * pageSize;
@@ -87,7 +108,7 @@ export { getAuditLogs as listAuditLog };
 
 
 export async function getPaymentReportRows(filters = {}, session) {
-  requireAuth(session);
+  requireReportsAccess(session);
   try { await queryRun("ALTER TABLE manual_payments ADD COLUMN tds_amount REAL DEFAULT 0"); } catch (e) {}
   try { await queryRun("ALTER TABLE manual_payments ADD COLUMN tds_section TEXT DEFAULT ''"); } catch (e) {}
   try { await queryRun("ALTER TABLE manual_payments ADD COLUMN tds_percentage REAL DEFAULT 0"); } catch (e) {}
@@ -209,7 +230,7 @@ export async function getPaymentReportRows(filters = {}, session) {
 }
 
 export async function getTDSRegisterReport(startDate, endDate, session) {
-  requireAuth(session);
+  requireReportsAccess(session);
   let query = `SELECT * FROM payment_requests WHERE tds_amount > 0`;
   const params = [];
   if (startDate) {
@@ -284,7 +305,7 @@ export async function getTDSRegisterReport(startDate, endDate, session) {
 }
 
 export async function getVendorTDSReport(startDate, endDate, session) {
-  requireAuth(session);
+  requireReportsAccess(session);
   const report = await getTDSRegisterReport(startDate, endDate, session);
   const vendorMap = {};
   report.entries.forEach(e => {
@@ -311,7 +332,7 @@ export async function getVendorTDSReport(startDate, endDate, session) {
   return { vendors: Object.values(vendorMap) };
 }
 export async function getProjectTDSReport(startDate, endDate, session) {
-  requireAuth(session);
+  requireReportsAccess(session);
   const report = await getTDSRegisterReport(startDate, endDate, session);
   const projMap = {};
   report.entries.forEach(e => {
@@ -340,7 +361,7 @@ export async function getProjectTDSReport(startDate, endDate, session) {
 
 
 export async function getApprovalAuditReport(startDate, endDate, session) {
-  requireAuth(session);
+  requireReportsAccess(session);
   // Keep one decision per payment so multi-stage approvals do not multiply the financial totals.
   let query = `WITH decisions AS (
     SELECT entity_id, performed_by, timestamp, action,
@@ -393,7 +414,7 @@ export async function getApprovalAuditReport(startDate, endDate, session) {
 }
 
 export async function getDayWiseApprovalReport(startDate, endDate, session) {
-  requireAuth(session);
+  requireReportsAccess(session);
   const auditReport = await getApprovalAuditReport(startDate, endDate, session);
   const dayMap = {};
   
@@ -444,7 +465,7 @@ export async function getDayWiseApprovalReport(startDate, endDate, session) {
 }
 
 export async function updateForm16AStatus(prId, status, refNo, session) {
-  requireAuth(session);
+  requireReportsAccess(session);
   const now = new Date().toISOString();
   await queryRun(
     `UPDATE payment_requests SET form16a_status = ?, form16a_ref = ?, form16a_date = ? WHERE pr_id = ?`,
@@ -454,7 +475,7 @@ export async function updateForm16AStatus(prId, status, refNo, session) {
 }
 
 export async function getTDSChallans281(session) {
-  requireAuth(session);
+  requireReportsAccess(session);
   try {
     await ensureSettingsTable();
     const rows = await queryAll(`SELECT * FROM tds_challan_281 ORDER BY created_at DESC`);
@@ -466,7 +487,7 @@ export async function getTDSChallans281(session) {
 }
 
 export async function saveTDSChallan281(payload, session) {
-  requireAuth(session);
+  requireReportsAccess(session);
   await ensureSettingsTable();
   const id = payload.id || `CH281-${Date.now()}`;
   await queryRun(

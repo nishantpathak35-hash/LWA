@@ -844,12 +844,18 @@ export async function initHrmsTables() {
 // ---------------------------------------------------------------------------
 export async function getHrmsDashboardKPIs(params, session) {
   requireAuth(session);
+  const roles = (session.user?.roles || []).map(r => String(r).toLowerCase().trim());
+  const isHR = isHRAuthorized(session.user);
+  const hasHrmsDashAccess = isHR
+    || hasUserPermission(session.user, 'hrms')
+    || roles.some(r => ['pm', 'manager', 'site_supervisor', 'finance', 'accountant'].includes(r));
+  if (!hasHrmsDashAccess) {
+    throw new Error('AUTH: HRMS dashboard access required');
+  }
   await initHrmsTables();
 
   const today = getISTToday();
   const currentYear = Number(today.slice(0, 4)) || new Date().getFullYear();
-
-  const isHR = isHRAuthorized(session.user);
   const mgrEmail = session.user.email;
 
   // Run all 14 independent dashboard queries in parallel while preserving exact queryAll/queryGet invocation order
@@ -1133,7 +1139,7 @@ export async function listHrmsEmployees(params, session) {
   query += ` ORDER BY e.name ASC`;
   const rows = await queryAll(query, args);
 
-  // Mask sensitive statutory and bank details for non-HR / general users
+  // Mask sensitive statutory, bank, and portal account details for non-HR / general users
   return rows.map(r => {
     if (!isHR) {
       return {
@@ -1141,7 +1147,11 @@ export async function listHrmsEmployees(params, session) {
         bank_account_no: r.bank_account_no ? `••••${r.bank_account_no.slice(-4)}` : '',
         bank_ifsc: '••••••••',
         pan_no: r.pan_no ? `••••••${r.pan_no.slice(-4)}` : '',
-        aadhaar_no: r.aadhaar_no ? `••••••••${r.aadhaar_no.slice(-4)}` : ''
+        aadhaar_no: r.aadhaar_no ? `••••••••${r.aadhaar_no.slice(-4)}` : '',
+        uan_no: r.uan_no ? '••••••••' : '',
+        date_of_birth: null,
+        portal_status: null,
+        portal_roles: null
       };
     }
     return r;

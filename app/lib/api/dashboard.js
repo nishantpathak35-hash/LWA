@@ -17,6 +17,8 @@ import { ensureSettingsTable, getSetting } from './core.js';
 import { listPaymentRequests } from './payments.js';
 import { getFeaturePermissions } from './settings.js';
 import { encryptToken, decryptToken, getJwtSecret } from './token.js';
+import { isSuperAdmin } from '../config.js';
+import { parseUserPermissions } from '../permissions.js';
 
 // P3-4: encryptToken/decryptToken, getJwtSecret removed — now in ./token.js
 
@@ -32,13 +34,40 @@ const settingsCache = new Map();
 let _settingsTablePromise = null;
 
 function requireAuth(session) {
-  AuthService.requireAuth(session);
+  return AuthService.requireAuth(session);
+}
+
+function canAccessPtsFeature(session, featurePermissions, feature) {
+  if (!session?.email) return false;
+  if (isSuperAdmin(session.email)) return true;
+  const perms = parseUserPermissions(session.permissions);
+  if (perms.pts_tabs && typeof perms.pts_tabs[feature] === 'boolean') {
+    return perms.pts_tabs[feature];
+  }
+  if (typeof perms[feature] === 'boolean') return perms[feature];
+  const roles = (session.roles || []).map(r => String(r).toLowerCase().trim());
+  if (roles.includes('admin') || roles.includes('director')) return true;
+  const ROLE_MAP = { procurement: 'proc', maker: 'proc', proc: 'proc', finance: 'finance', accountant: 'accountant' };
+  for (const r of roles) {
+    const rk = ROLE_MAP[r] ?? r;
+    if (Array.isArray(featurePermissions?.[rk]) && featurePermissions[rk].includes(feature)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 export async function getBootData(session) {
   requireAuth(session);
+  const featurePermissions = await getFeaturePermissions(session);
+  const canSeeProjects = canAccessPtsFeature(session, featurePermissions, 'projects')
+    || canAccessPtsFeature(session, featurePermissions, 'dashboard')
+    || canAccessPtsFeature(session, featurePermissions, 'purchase_orders')
+    || canAccessPtsFeature(session, featurePermissions, 'payments');
   const [projRows, companySettings] = await Promise.all([
-    queryAll(`SELECT DISTINCT project FROM purchase_orders WHERE project IS NOT NULL AND project != '' UNION SELECT DISTINCT project FROM project_financials WHERE project IS NOT NULL AND project != '' ORDER BY project`).catch(() => []),
+    canSeeProjects
+      ? queryAll(`SELECT DISTINCT project FROM purchase_orders WHERE project IS NOT NULL AND project != '' UNION SELECT DISTINCT project FROM project_financials WHERE project IS NOT NULL AND project != '' ORDER BY project`).catch(() => [])
+      : Promise.resolve([]),
     getSetting('company_settings', null).catch(() => null)
   ]);
   return {
@@ -57,12 +86,30 @@ export async function getBootBundle(session) {
   if (session && session.email) {
     queryRun(`UPDATE users SET last_login = ? WHERE LOWER(email) = ?`, [new Date().toISOString(), session.email.trim().toLowerCase()]).catch(e => console.error(e));
   }
-  const [kpis, master, payments, featurePermissions] = await Promise.all([
-    getDashboardKPIs(session),
-    getMasterData(session, { limit: 0, offset: 0 }),
-    listPaymentRequests({ limit: 100, offset: 0 }, session),
-    getFeaturePermissions(session)
+  const featurePermissions = await getFeaturePermissions(session);
+  const canDash = canAccessPtsFeature(session, featurePermissions, 'dashboard');
+  const canProj = canAccessPtsFeature(session, featurePermissions, 'projects');
+  const canVend = canAccessPtsFeature(session, featurePermissions, 'vendors');
+  const canPo = canAccessPtsFeature(session, featurePermissions, 'purchase_orders');
+  const canPay = canAccessPtsFeature(session, featurePermissions, 'payments');
+  const canRep = canAccessPtsFeature(session, featurePermissions, 'reports');
+  const canMaster = canDash || canProj || canVend || canPo || canPay || canRep;
+
+  const [kpis, rawMaster, payments] = await Promise.all([
+    canDash ? getDashboardKPIs(session) : Promise.resolve(null),
+    canMaster ? getMasterData(session, { limit: 0, offset: 0 }) : Promise.resolve({ projects: [], vendors: [], pos: [], projectDetails: {} }),
+    (canPay || canDash || canRep) ? listPaymentRequests({ limit: 100, offset: 0 }, session) : Promise.resolve([])
   ]);
+
+  const master = {
+    projects: (canProj || canDash || canPo || canPay || canRep) ? (rawMaster?.projects || []) : [],
+    vendors: (canVend || canPo || canPay || canDash || canRep) ? (rawMaster?.vendors || []) : [],
+    pos: (canPo || canPay || canDash || canRep) ? (rawMaster?.pos || []) : [],
+    projectDetails: (canProj || canDash) ? (rawMaster?.projectDetails || {}) : {},
+    hasMoreVendors: rawMaster?.hasMoreVendors || false,
+    hasMorePOs: rawMaster?.hasMorePOs || false,
+    companySettings: rawMaster?.companySettings || null
+  };
   
   return {
     user: session,

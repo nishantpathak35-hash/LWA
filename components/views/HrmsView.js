@@ -73,26 +73,26 @@ const SUBMODULES = [
 ];
 
 export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTabChange, hideTabsBar = false }) {
-  const { user, projects: rawProjects, companySettings, callRpc } = useAppState();
+  const { user, activeRole, projects: rawProjects, companySettings, callRpc } = useAppState();
 
   const isHR = useMemo(() => {
     if (!user) return false;
-    if (isSuperAdmin(user.email)) return true;
-    const roles = (user.roles || []).map(r => String(r).toLowerCase().trim());
+    if (!activeRole && isSuperAdmin(user.email)) return true;
+    const roles = (activeRole ? [activeRole] : (user.roles || [])).map(r => String(r).toLowerCase().trim());
     return roles.some(r => ['admin', 'director', 'hr', 'hr_admin', 'operations'].includes(r));
-  }, [user]);
+  }, [user, activeRole]);
 
   const canAccessPayroll = useMemo(() => {
     if (!user) return false;
-    if (isSuperAdmin(user.email)) return true;
-    if (user.permissions && typeof user.permissions.view_payroll === 'boolean') {
+    if (!activeRole && isSuperAdmin(user.email)) return true;
+    if (!activeRole && user.permissions && typeof user.permissions.view_payroll === 'boolean') {
       return user.permissions.view_payroll || Boolean(user.permissions.payroll_manage);
     }
-    if (hasUserPermission(user, 'view_payroll') || hasUserPermission(user, 'payroll_manage')) return true;
+    if (hasUserPermission(user, 'view_payroll', activeRole) || hasUserPermission(user, 'payroll_manage', activeRole)) return true;
     if (isHR) return true;
-    const roles = (user?.roles || []).map(r => String(r).toLowerCase().trim());
+    const roles = (activeRole ? [activeRole] : (user?.roles || [])).map(r => String(r).toLowerCase().trim());
     return roles.some(r => ['finance', 'accountant'].includes(r));
-  }, [isHR, user]);
+  }, [isHR, user, activeRole]);
 
   const [internalActiveTab, setInternalActiveTab] = useState(initialTab);
   const activeTab = controlledTab ?? internalActiveTab;
@@ -983,7 +983,17 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
   // -------------------------------------------------------------
   // Render
   // -------------------------------------------------------------
-  const visibleTabs = SUBMODULES.filter(t => canViewHrmsSubmodule(user, t.id) && (!t.payrollOnly || canAccessPayroll));
+  const visibleTabs = useMemo(
+    () => SUBMODULES.filter(t => canViewHrmsSubmodule(user, t.id, activeRole) && (!t.payrollOnly || canAccessPayroll)),
+    [user, activeRole, canAccessPayroll]
+  );
+
+  useEffect(() => {
+    if (!user || visibleTabs.length === 0) return;
+    if (!visibleTabs.some(t => t.id === activeTab)) {
+      setActiveTab(visibleTabs[0].id);
+    }
+  }, [user, visibleTabs, activeTab, setActiveTab]);
 
   if (user && visibleTabs.length === 0) {
     return (

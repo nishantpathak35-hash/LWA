@@ -2,6 +2,10 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { hasUserPermission, canViewHrmsSubmodule } from '../../app/lib/permissions.js';
 import { reviewExpenseClaim, reviewLoanAdvance, createHelpdeskTicket, updateHelpdeskTicket } from '../../app/lib/api/hrms-enterprise.js';
 import { getUserNotifications } from '../../app/lib/api/notifications.js';
+import { getAuditLogs, getPaymentReportRows } from '../../app/lib/api/reports.js';
+import { getActivityStream } from '../../app/lib/api/collaboration.js';
+import { getHrmsDashboardKPIs } from '../../app/lib/api/hrms.js';
+import { getBootBundle } from '../../app/lib/api/dashboard.js';
 import { bulkApprovePayments, bulkRemitPayments } from '../../app/lib/api/payments/other.js';
 import { approvePO } from '../../app/lib/api/purchase-orders/approve.js';
 import * as db from '../../app/lib/db.js';
@@ -179,5 +183,27 @@ describe('User-Wise Approval & Feature Access System', () => {
     );
     expect(selectCall).toBeTruthy();
     expect(selectCall[1]).toContain('%,admin,%');
+  });
+
+  it('blocks plain employee from audit logs, financial reports, activity stream, HRMS KPIs, and PTS boot data', async () => {
+    const plainEmpSession = {
+      email: 'staff@luxeworx.com',
+      roles: ['employee'],
+      permissions: {},
+      user: { email: 'staff@luxeworx.com', roles: ['employee'], permissions: {} }
+    };
+
+    await expect(getAuditLogs({}, plainEmpSession)).rejects.toThrow(/Financial & Audit Reports access required/i);
+    await expect(getPaymentReportRows({}, plainEmpSession)).rejects.toThrow(/Financial & Audit Reports access required/i);
+    await expect(getActivityStream(20, plainEmpSession)).rejects.toThrow(/Activity stream access restricted/i);
+    await expect(getHrmsDashboardKPIs({}, plainEmpSession)).rejects.toThrow(/HRMS dashboard access required/i);
+
+    vi.mocked(db.queryGet).mockResolvedValue(null);
+    const boot = await getBootBundle(plainEmpSession);
+    expect(boot.kpis).toBeNull();
+    expect(boot.payments).toEqual([]);
+    expect(boot.master.vendors).toEqual([]);
+    expect(boot.master.pos).toEqual([]);
+    expect(boot.master.projects).toEqual([]);
   });
 });

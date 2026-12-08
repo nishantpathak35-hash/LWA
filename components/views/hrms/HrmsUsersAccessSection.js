@@ -49,8 +49,8 @@ const HRMS_FEATURE_KEYS = new Set([
 ]);
 
 export default function HrmsUsersAccessSection({ showToast }) {
-  const { user, call } = useAppState();
-  const isSuper = user && isSuperAdmin(user.email);
+  const { user, activeRole, call } = useAppState();
+  const isSuper = user && !activeRole && isSuperAdmin(user.email);
 
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -382,6 +382,11 @@ export default function HrmsUsersAccessSection({ showToast }) {
                   );
                 })}
               </div>
+              {editPerms?.pts_tabs?.hrms === true && !editRoles.some(r => ['admin', 'director', 'hr', 'hr_admin', 'operations'].includes(String(r).toLowerCase().trim())) && (
+                <p className="text-[11px] text-amber-500">
+                  Tip: Assign &quot;HR&quot; or &quot;HR Admin&quot; role above if this user also needs Add/Edit Employee or HR write access.
+                </p>
+              )}
             </div>
 
             {/* Master HRMS Portal Access */}

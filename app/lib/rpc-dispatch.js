@@ -10,7 +10,9 @@ const ADMIN_METHODS = new Set([
   'updateNumberSeriesConfig', 'createTDSSection', 'updateTDSSection', 'deleteTDSSection',
   'setDefaultTDS', 'toggleTDSStatus', 'setDefaultTDSConfig', 'inviteVendorPortalUserAdmin',
   'deduplicateSystemPayments', 'correctLegacyPOPaidAmount',
-  'createDatabaseBackup', 'saveGoogleDriveConfig', 'performAutoBackupToGoogleDrive'
+  'createDatabaseBackup', 'saveGoogleDriveConfig', 'performAutoBackupToGoogleDrive',
+  'getSystemHealthAndDiagnostics', 'getGoogleDriveConfig', 'testGoogleDriveConnection',
+  'getFinancialDiagnostics', 'getSystemPaymentsDetail', 'getAuditLogs'
 ]);
 
 function fail(message, status) {

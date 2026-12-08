@@ -3,6 +3,8 @@ import { queryAll, queryGet, queryRun } from '../db.js';
 import { createNotification } from './notifications.js';
 import { DEFAULT_CONTROL_POLICIES, normalizeControlPolicies } from '../paymentStatus.js';
 import { isSuperAdmin } from '../config.js';
+import { AuthService } from '../../../src/modules/core/services/AuthService.ts';
+import { hasUserPermission } from '../permissions.js';
 
 let _collaborationTablePromise = null;
 
@@ -204,7 +206,16 @@ export async function answerPaymentClarification(user, paymentId, responseText) 
 }
 
 // Activity Stream API
-export async function getActivityStream(limit = 30) {
+export async function getActivityStream(limit = 30, session = null) {
+  AuthService.requireAuth(session);
+  const user = session?.user || session;
+  const roles = (user.roles || []).map(r => String(r).toLowerCase().trim());
+  const allowed = isSuperAdmin(user.email)
+    || hasUserPermission(user, 'hrms')
+    || roles.some(r => r !== 'employee' && ['admin', 'director', 'finance', 'accountant', 'proc', 'procurement', 'maker', 'operations', 'hr', 'hr_admin', 'pm', 'manager', 'site_supervisor'].includes(r));
+  if (!allowed) {
+    throw new Error('AUTH: Activity stream access restricted');
+  }
   await ensureCollaborationTables();
   return queryAll(
     `SELECT * FROM activity_logs ORDER BY id DESC LIMIT ?`,

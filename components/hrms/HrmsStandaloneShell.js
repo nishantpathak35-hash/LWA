@@ -189,6 +189,20 @@ export default function HrmsStandaloneShell() {
   const [hrTab, setHrTab] = useState('dashboard');
   const [selfTab, setSelfTab] = useState('my_dashboard');
 
+  const visibleHrTabs = useMemo(() => {
+    if (!user) return [];
+    return HR_GROUPS.flatMap(g =>
+      g.items.filter(i => canViewHrmsSubmodule(user, i.id) && (!i.payrollOnly || canAccessPayroll))
+    );
+  }, [user, canAccessPayroll]);
+
+  useEffect(() => {
+    if (mode !== 'hr' || !hasHrmsPortalAccess || visibleHrTabs.length === 0) return;
+    if (!visibleHrTabs.some(t => t.id === hrTab)) {
+      setHrTab(visibleHrTabs[0].id);
+    }
+  }, [mode, hasHrmsPortalAccess, visibleHrTabs, hrTab]);
+
   // Parse query parameters for deep-linking (e.g. /hrms?tab=punch, /hrms?tab=approvals, /hrms?mode=self)
   useEffect(() => {
     if (typeof window === 'undefined') return;
