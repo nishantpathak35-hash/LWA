@@ -19,10 +19,26 @@ import {
 import { cn } from '../../app/lib/utils';
 
 const HrmsView = dynamic(() => import('../views/HrmsView'), {
-  loading: () => <div className="p-6 text-xs text-muted-foreground">Loading HRMS Module…</div>
+  loading: () => (
+    <div className="p-6 space-y-4 animate-pulse">
+      <div className="h-8 w-56 rounded-lg bg-muted" />
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="h-24 rounded-xl bg-muted/70" />
+        <div className="h-24 rounded-xl bg-muted/70" />
+        <div className="h-24 rounded-xl bg-muted/70" />
+        <div className="h-24 rounded-xl bg-muted/70" />
+      </div>
+      <div className="h-64 rounded-xl bg-muted/50" />
+    </div>
+  )
 });
 const MyAttendanceView = dynamic(() => import('../views/MyAttendanceView'), {
-  loading: () => <div className="p-6 text-xs text-muted-foreground">Loading Employee Workspace…</div>
+  loading: () => (
+    <div className="p-6 space-y-4 animate-pulse">
+      <div className="h-8 w-48 rounded-lg bg-muted" />
+      <div className="h-44 rounded-xl bg-muted/60" />
+    </div>
+  )
 });
 
 const HR_GROUPS = [

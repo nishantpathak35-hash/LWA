@@ -4,10 +4,10 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useAppState } from '../../StateProvider';
 import {
   Card, CardHeader, CardTitle, CardContent,
-  Button, Input, Badge, Dialog,
+  Button, Input, Select, Badge, Dialog,
   Table, TableHeader, TableBody, TableRow, TableHead, TableCell
 } from '../../ui/core';
-import { ShieldCheck, Search, RefreshCw, Lock, UserCog, RotateCcw, CheckCircle2, UserPlus, KeyRound, Ban, Send } from 'lucide-react';
+import { ShieldCheck, Search, RefreshCw, Lock, UserCog, RotateCcw, CheckCircle2, UserPlus, KeyRound, Ban, Send, AlertTriangle } from 'lucide-react';
 import { isSuperAdmin } from '../../../app/lib/config';
 import {
   APPROVAL_PERMISSIONS,
@@ -58,9 +58,11 @@ export default function HrmsUsersAccessSection({ showToast }) {
   const [roleFilter, setRoleFilter] = useState('all');
 
   const [editingUser, setEditingUser] = useState(null);
+  const [accessTab, setAccessTab] = useState('roles');
   const [editRoles, setEditRoles] = useState([]);
   const [editPerms, setEditPerms] = useState({});
   const [saving, setSaving] = useState(false);
+  const [confirmState, setConfirmState] = useState(null);
 
   // Invite User modal state
   const [inviteModalOpen, setInviteModalOpen] = useState(false);
@@ -131,6 +133,7 @@ export default function HrmsUsersAccessSection({ showToast }) {
 
   const openManageModal = (u) => {
     setEditingUser(u);
+    setAccessTab('roles');
     setEditRoles(Array.isArray(u.roles) ? [...u.roles] : []);
     setEditPerms(parseUserPermissions(u.permissions));
   };
@@ -226,7 +229,7 @@ export default function HrmsUsersAccessSection({ showToast }) {
       setEditingUser(null);
       await loadUsers();
     } catch (err) {
-      alert(`Failed to update access: ${err.message}`);
+      if (showToast) showToast(`Failed to update access: ${err.message}`, 'error');
     } finally {
       setSaving(false);
     }
@@ -236,11 +239,11 @@ export default function HrmsUsersAccessSection({ showToast }) {
     e.preventDefault();
     const cleanEmail = inviteForm.email.trim().toLowerCase();
     if (!cleanEmail || !inviteForm.name.trim()) {
-      alert('Name and Email are required.');
+      if (showToast) showToast('Name and Email are required.', 'error');
       return;
     }
     if (inviteForm.password && inviteForm.password.length < 8) {
-      alert('Optional initial password must be at least 8 characters.');
+      if (showToast) showToast('Optional initial password must be at least 8 characters.', 'error');
       return;
     }
     setInviting(true);
@@ -271,23 +274,30 @@ export default function HrmsUsersAccessSection({ showToast }) {
       });
       await loadUsers();
     } catch (err) {
-      alert(`Failed to invite user: ${err.message}`);
+      if (showToast) showToast(`Failed to invite user: ${err.message}`, 'error');
     } finally {
       setInviting(false);
     }
   };
 
-  const handleToggleUserActive = async (u) => {
+  const handleToggleUserActive = (u) => {
     const nextActive = !u.active;
     const actionLabel = nextActive ? 'Activate' : 'Deactivate';
-    if (!window.confirm(`${actionLabel} portal access for ${u.name || u.email}?`)) return;
-    try {
-      await call('setUserActiveAdmin', u.email, nextActive);
-      if (showToast) showToast(`User ${u.email} ${nextActive ? 'activated' : 'deactivated'}.`);
-      await loadUsers();
-    } catch (err) {
-      alert(`Failed to ${actionLabel.toLowerCase()} user: ${err.message}`);
-    }
+    setConfirmState({
+      title: `${actionLabel} User`,
+      message: `${actionLabel} portal access for ${u.name || u.email}?`,
+      confirmLabel: actionLabel,
+      destructive: !nextActive,
+      onConfirm: async () => {
+        try {
+          await call('setUserActiveAdmin', u.email, nextActive);
+          if (showToast) showToast(`User ${u.email} ${nextActive ? 'activated' : 'deactivated'}.`);
+          await loadUsers();
+        } catch (err) {
+          if (showToast) showToast(`Failed to ${actionLabel.toLowerCase()} user: ${err.message}`, 'error');
+        }
+      }
+    });
   };
 
   const handleResendInvite = async (u) => {
@@ -302,11 +312,11 @@ export default function HrmsUsersAccessSection({ showToast }) {
         mobileNumber: u.mobile_number || null
       });
       if (showToast) {
-        showToast(res?.emailSent ? `Invite re-sent to ${u.email}.` : `Invite updated, but email failed: ${res?.emailError || 'unknown'}`);
+        showToast(res?.emailSent ? `Invite re-sent to ${u.email}.` : `Invite updated, but email failed: ${res?.emailError || 'unknown'}`, res?.emailSent ? 'success' : 'error');
       }
       await loadUsers();
     } catch (err) {
-      alert(`Failed to resend invite: ${err.message}`);
+      if (showToast) showToast(`Failed to resend invite: ${err.message}`, 'error');
     }
   };
 
@@ -314,7 +324,7 @@ export default function HrmsUsersAccessSection({ showToast }) {
     e.preventDefault();
     if (!resetPwdUser) return;
     if (!newPassword || newPassword.length < 8) {
-      alert('Password must be at least 8 characters.');
+      if (showToast) showToast('Password must be at least 8 characters.', 'error');
       return;
     }
     setResettingPwd(true);
@@ -325,7 +335,7 @@ export default function HrmsUsersAccessSection({ showToast }) {
       setNewPassword('');
       await loadUsers();
     } catch (err) {
-      alert(`Failed to reset password: ${err.message}`);
+      if (showToast) showToast(`Failed to reset password: ${err.message}`, 'error');
     } finally {
       setResettingPwd(false);
     }
@@ -370,16 +380,16 @@ export default function HrmsUsersAccessSection({ showToast }) {
                 className="pl-8 h-8 text-xs"
               />
             </div>
-            <select
+            <Select
               value={roleFilter}
               onChange={(e) => setRoleFilter(e.target.value)}
-              className="h-8 px-2.5 rounded-md border border-input bg-background text-xs"
+              className="h-8 w-44 text-xs"
             >
               <option value="all">All Roles</option>
               {HRMS_RELEVANT_ROLES.map(r => (
                 <option key={r.key} value={r.key}>{r.label}</option>
               ))}
-            </select>
+            </Select>
           </div>
 
           <div className="border border-border rounded-lg overflow-hidden">
@@ -517,132 +527,198 @@ export default function HrmsUsersAccessSection({ showToast }) {
 
       {editingUser && (
         <Dialog open={!!editingUser} onClose={() => setEditingUser(null)}>
-          <div className="p-6 max-w-3xl w-full bg-card border border-border rounded-xl shadow-xl max-h-[90vh] overflow-y-auto space-y-5">
-            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-3">
-              <div>
-                <h2 className="text-base font-bold text-foreground">
-                  Manage HRMS Access: {editingUser.name || editingUser.email}
-                </h2>
-                <p className="text-xs text-muted-foreground">{editingUser.email}</p>
+          <div className="max-w-3xl w-full bg-card border border-border rounded-xl shadow-2xl max-h-[88vh] flex flex-col overflow-hidden">
+            {/* Sticky Modal Header & Tabs */}
+            <div className="px-6 pt-5 pb-3 border-b border-border bg-card shrink-0 space-y-3">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-base font-bold text-foreground">
+                    Manage HRMS Access: {editingUser.name || editingUser.email}
+                  </h2>
+                  <p className="text-xs text-muted-foreground">{editingUser.email}</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button type="button" variant="outline" size="sm" onClick={handleGrantAllHrmsTabs} className="h-7 text-[11px] gap-1">
+                    <CheckCircle2 className="w-3 h-3 text-emerald-500" />
+                    Grant All HR Tabs
+                  </Button>
+                  <Button type="button" variant="outline" size="sm" onClick={handleResetHrmsOverrides} className="h-7 text-[11px] gap-1">
+                    <RotateCcw className="w-3 h-3" />
+                    Reset Overrides
+                  </Button>
+                </div>
               </div>
-              <div className="flex items-center gap-2">
-                <Button type="button" variant="outline" size="sm" onClick={handleGrantAllHrmsTabs} className="h-7 text-[11px] gap-1">
-                  <CheckCircle2 className="w-3 h-3 text-emerald-500" />
-                  Grant All HR Tabs
-                </Button>
-                <Button type="button" variant="outline" size="sm" onClick={handleResetHrmsOverrides} className="h-7 text-[11px] gap-1">
-                  <RotateCcw className="w-3 h-3" />
-                  Reset Overrides
-                </Button>
+
+              <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none">
+                {[
+                  { id: 'roles', label: '1. Roles & Portal' },
+                  { id: 'approvals', label: '2. Approvals & Payroll' },
+                  { id: 'tabs', label: '3. Suite Tabs' }
+                ].map(t => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setAccessTab(t.id)}
+                    className={cn(
+                      'px-3 py-1.5 rounded-lg text-[11px] font-semibold whitespace-nowrap transition-all cursor-pointer',
+                      accessTab === t.id
+                        ? 'bg-primary text-primary-foreground shadow-xs'
+                        : 'bg-muted/50 text-muted-foreground hover:text-foreground hover:bg-muted'
+                    )}
+                  >
+                    {t.label}
+                  </button>
+                ))}
               </div>
             </div>
 
-            {/* Roles */}
-            <div className="space-y-2">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-primary">Assigned Roles</div>
-              <div className="flex flex-wrap gap-1.5">
-                {HRMS_RELEVANT_ROLES.map(r => {
-                  const active = editRoles.map(x => String(x).toLowerCase().trim()).includes(r.key);
-                  return (
-                    <button
-                      key={r.key}
-                      type="button"
-                      onClick={() => toggleRole(r.key)}
-                      className={cn(
-                        'px-2.5 py-1 rounded-md text-xs font-medium border transition-colors cursor-pointer',
-                        active
-                          ? 'bg-primary text-primary-foreground border-primary'
-                          : 'bg-background text-muted-foreground border-border hover:text-foreground'
-                      )}
+            {/* Scrollable Body */}
+            <div className="flex-1 overflow-y-auto p-6 space-y-4">
+              {accessTab === 'roles' && (
+                <>
+                  <div className="space-y-2">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-primary">Assigned Roles</div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {HRMS_RELEVANT_ROLES.map(r => {
+                        const active = editRoles.map(x => String(x).toLowerCase().trim()).includes(r.key);
+                        return (
+                          <button
+                            key={r.key}
+                            type="button"
+                            onClick={() => toggleRole(r.key)}
+                            className={cn(
+                              'px-2.5 py-1 rounded-md text-xs font-medium border transition-colors cursor-pointer',
+                              active
+                                ? 'bg-primary text-primary-foreground border-primary'
+                                : 'bg-background text-muted-foreground border-border hover:text-foreground'
+                            )}
+                          >
+                            {r.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {editPerms?.pts_tabs?.hrms === true && !editRoles.some(r => ['admin', 'director', 'hr', 'hr_admin', 'operations'].includes(String(r).toLowerCase().trim())) && (
+                      <p className="text-[11px] text-amber-500">
+                        Tip: Assign &quot;HR&quot; or &quot;HR Admin&quot; role above if this user also needs Add/Edit Employee or HR write access.
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="p-3 rounded-lg border border-border bg-muted/20 flex items-center justify-between gap-3">
+                    <div>
+                      <div className="text-xs font-semibold text-foreground">HRMS Suite Portal Access</div>
+                      <div className="text-[11px] text-muted-foreground">Controls whether this user can open the HR Management Suite.</div>
+                    </div>
+                    <Select
+                      value={editPerms?.pts_tabs?.hrms === true ? 'allow' : editPerms?.pts_tabs?.hrms === false ? 'deny' : 'default'}
+                      onChange={(e) => setHrmsPortalAccess(e.target.value)}
+                      className="h-7 w-36 text-xs font-medium shrink-0"
                     >
-                      {r.label}
-                    </button>
-                  );
-                })}
-              </div>
-              {editPerms?.pts_tabs?.hrms === true && !editRoles.some(r => ['admin', 'director', 'hr', 'hr_admin', 'operations'].includes(String(r).toLowerCase().trim())) && (
-                <p className="text-[11px] text-amber-500">
-                  Tip: Assign &quot;HR&quot; or &quot;HR Admin&quot; role above if this user also needs Add/Edit Employee or HR write access.
-                </p>
+                      <option value="default">Role Default</option>
+                      <option value="allow">Allow</option>
+                      <option value="deny">Deny</option>
+                    </Select>
+                  </div>
+                </>
+              )}
+
+              {accessTab === 'approvals' && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {[...hrmsApprovals, ...hrmsFeatures].map(p => {
+                    const val = editPerms?.[p.key];
+                    const stateVal = val === true ? 'allow' : val === false ? 'deny' : 'default';
+                    return (
+                      <div key={p.key} className="p-2.5 rounded-lg border border-border bg-background flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="text-xs font-medium text-foreground truncate">{p.label}</div>
+                          <div className="text-[10px] text-muted-foreground truncate">{p.desc}</div>
+                        </div>
+                        <Select
+                          value={stateVal}
+                          onChange={(e) => setTriStatePerm(p.key, e.target.value)}
+                          className="h-7 w-32 text-[11px] font-medium shrink-0"
+                        >
+                          <option value="default">Role Default</option>
+                          <option value="allow">Allow</option>
+                          <option value="deny">Deny</option>
+                        </Select>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {accessTab === 'tabs' && (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {HRMS_SUBMODULE_KEYS.map(t => {
+                    const val = editPerms?.hrms_tabs?.[t.key];
+                    const stateVal = val === true ? 'allow' : val === false ? 'deny' : 'default';
+                    return (
+                      <div key={t.key} className="p-2 rounded-lg border border-border bg-background flex items-center justify-between gap-1.5">
+                        <span className="text-[11px] font-medium truncate">{t.label}</span>
+                        <Select
+                          value={stateVal}
+                          onChange={(e) => setHrmsTabAccess(t.key, e.target.value)}
+                          className="h-7 w-24 text-[10px] font-medium shrink-0"
+                        >
+                          <option value="default">Default</option>
+                          <option value="allow">Show</option>
+                          <option value="deny">Hide</option>
+                        </Select>
+                      </div>
+                    );
+                  })}
+                </div>
               )}
             </div>
 
-            {/* Master HRMS Portal Access */}
-            <div className="p-3 rounded-lg border border-border bg-muted/20 flex items-center justify-between gap-3">
+            {/* Sticky Footer */}
+            <div className="px-6 py-3.5 border-t border-border bg-muted/20 flex items-center justify-between gap-2 shrink-0">
+              <span className="text-[11px] text-muted-foreground">
+                {editRoles.length} role{editRoles.length !== 1 ? 's' : ''} assigned
+              </span>
+              <div className="flex items-center gap-2">
+                <Button type="button" variant="outline" size="sm" onClick={() => setEditingUser(null)}>
+                  Cancel
+                </Button>
+                <Button type="button" size="sm" disabled={saving} onClick={handleSaveAccess}>
+                  {saving ? 'Saving...' : 'Save HRMS Access'}
+                </Button>
+              </div>
+            </div>
+          </div>
+        </Dialog>
+      )}
+
+      {/* In-App Confirm Dialog */}
+      {confirmState && (
+        <Dialog open={!!confirmState} onClose={() => setConfirmState(null)}>
+          <div className="p-6 max-w-md w-full bg-card border border-border rounded-xl shadow-2xl space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 rounded-full bg-destructive/10 text-destructive flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
               <div>
-                <div className="text-xs font-semibold text-foreground">HRMS Suite Portal Access</div>
-                <div className="text-[11px] text-muted-foreground">Controls whether this user can open the HR Management Suite.</div>
-              </div>
-              <select
-                value={editPerms?.pts_tabs?.hrms === true ? 'allow' : editPerms?.pts_tabs?.hrms === false ? 'deny' : 'default'}
-                onChange={(e) => setHrmsPortalAccess(e.target.value)}
-                className="h-7 px-2 rounded border border-input bg-background text-xs font-medium"
-              >
-                <option value="default">Role Default</option>
-                <option value="allow">Allow</option>
-                <option value="deny">Deny</option>
-              </select>
-            </div>
-
-            {/* HRMS Approval & Payroll Permissions */}
-            <div className="space-y-2">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-primary">HRMS Approval &amp; Payroll Authority</div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {[...hrmsApprovals, ...hrmsFeatures].map(p => {
-                  const val = editPerms?.[p.key];
-                  const stateVal = val === true ? 'allow' : val === false ? 'deny' : 'default';
-                  return (
-                    <div key={p.key} className="p-2.5 rounded-lg border border-border bg-background flex items-center justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="text-xs font-medium text-foreground truncate">{p.label}</div>
-                        <div className="text-[10px] text-muted-foreground truncate">{p.desc}</div>
-                      </div>
-                      <select
-                        value={stateVal}
-                        onChange={(e) => setTriStatePerm(p.key, e.target.value)}
-                        className="h-7 px-1.5 rounded border border-input bg-background text-[11px] font-medium shrink-0"
-                      >
-                        <option value="default">Role Default</option>
-                        <option value="allow">Allow</option>
-                        <option value="deny">Deny</option>
-                      </select>
-                    </div>
-                  );
-                })}
+                <h3 className="text-sm font-bold text-foreground">{confirmState.title}</h3>
+                <p className="text-xs text-muted-foreground mt-1">{confirmState.message}</p>
               </div>
             </div>
-
-            {/* Per-Tab HRMS Visibility */}
-            <div className="space-y-2">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-primary">HRMS Suite Tab Visibility</div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                {HRMS_SUBMODULE_KEYS.map(t => {
-                  const val = editPerms?.hrms_tabs?.[t.key];
-                  const stateVal = val === true ? 'allow' : val === false ? 'deny' : 'default';
-                  return (
-                    <div key={t.key} className="p-2 rounded-lg border border-border bg-background flex items-center justify-between gap-1.5">
-                      <span className="text-[11px] font-medium truncate">{t.label}</span>
-                      <select
-                        value={stateVal}
-                        onChange={(e) => setHrmsTabAccess(t.key, e.target.value)}
-                        className="h-6 px-1 rounded border border-input bg-background text-[10px] font-medium shrink-0"
-                      >
-                        <option value="default">Default</option>
-                        <option value="allow">Show</option>
-                        <option value="deny">Hide</option>
-                      </select>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-2 pt-3 border-t border-border">
-              <Button type="button" variant="outline" size="sm" onClick={() => setEditingUser(null)}>
+            <div className="flex justify-end gap-2 pt-2 border-t border-border">
+              <Button type="button" variant="outline" size="sm" onClick={() => setConfirmState(null)}>
                 Cancel
               </Button>
-              <Button type="button" size="sm" disabled={saving} onClick={handleSaveAccess}>
-                {saving ? 'Saving...' : 'Save HRMS Access'}
+              <Button
+                type="button"
+                variant={confirmState.destructive ? 'destructive' : 'default'}
+                size="sm"
+                onClick={async () => {
+                  const fn = confirmState.onConfirm;
+                  setConfirmState(null);
+                  if (fn) await fn();
+                }}
+              >
+                {confirmState.confirmLabel || 'Confirm'}
               </Button>
             </div>
           </div>

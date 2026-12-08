@@ -81,7 +81,7 @@ export function HrmsComplianceFnfSection({ employees = [], callRpc, isHR, showTo
         companyDetails
       });
     } catch (err) {
-      alert(err.message || 'Failed to generate Form 16');
+      showToast(err.message || 'Failed to generate Form 16', 'error');
     }
   };
 
@@ -90,7 +90,7 @@ export function HrmsComplianceFnfSection({ employees = [], callRpc, isHR, showTo
       const res = await callRpc('exportPfEcrData', { month: pfMonth, year: pfYear });
       setPfEcrData(res);
     } catch (err) {
-      alert(err.message || 'Failed to fetch PF ECR');
+      showToast(err.message || 'Failed to fetch PF ECR', 'error');
     }
   };
 
@@ -109,14 +109,14 @@ export function HrmsComplianceFnfSection({ employees = [], callRpc, isHR, showTo
 
   const handleCalculateFnf = async () => {
     if (!fnfEmpId) {
-      alert('Select an employee first.');
+      showToast('Select an employee first.', 'error');
       return;
     }
     try {
       const res = await callRpc('calculateFnfSettlement', { employee_id: fnfEmpId, last_working_date: fnfLwd });
       setFnfForm(res.existing || res.computed);
     } catch (err) {
-      alert(err.message || 'F&F calculation failed');
+      showToast(err.message || 'F&F calculation failed', 'error');
     }
   };
 
@@ -128,7 +128,7 @@ export function HrmsComplianceFnfSection({ employees = [], callRpc, isHR, showTo
       setFnfForm(null);
       loadData();
     } catch (err) {
-      alert(err.message || 'Failed to save F&F settlement');
+      showToast(err.message || 'Failed to save F&F settlement', 'error');
     }
   };
 

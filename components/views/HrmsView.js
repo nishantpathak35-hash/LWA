@@ -184,8 +184,10 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
 
   // Modals
   const [employeeModalOpen, setEmployeeModalOpen] = useState(false);
+  const [employeeModalTab, setEmployeeModalTab] = useState('profile');
   const [editingEmployee, setEditingEmployee] = useState(null);
   const [sendingInvite, setSendingInvite] = useState(false);
+  const [confirmDialog, setConfirmDialog] = useState(null);
   const [employeeFormData, setEmployeeFormData] = useState({
     employee_id: '',
     name: '',
@@ -564,11 +566,13 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
       login_roles: ['employee'],
       login_password: 'ChangeMe123!'
     });
+    setEmployeeModalTab('profile');
     setEmployeeModalOpen(true);
   };
 
   const handleOpenEditEmployee = (emp) => {
     setEditingEmployee(emp);
+    setEmployeeModalTab('profile');
     let parsedPortalRoles = ['employee'];
     if (emp.portal_roles) {
       try {
@@ -615,11 +619,11 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
     const file = e.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith('image/')) {
-      alert('Please select a valid image file (JPG, PNG, WebP).');
+      showToast('Please select a valid image file (JPG, PNG, WebP).', 'error');
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      alert('Photo size must be under 5 MB.');
+      showToast('Photo size must be under 5 MB.', 'error');
       return;
     }
     const reader = new FileReader();
@@ -634,7 +638,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
   const handleSendEmployeeInvite = async () => {
     const cleanEmail = (employeeFormData.email || '').trim();
     if (!cleanEmail) {
-      alert('Please enter the employee email address before sending an invite.');
+      showToast('Please enter the employee email address before sending an invite.', 'error');
       return;
     }
     setSendingInvite(true);
@@ -647,13 +651,13 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
       if (res?.inviteEmailSent) {
         showToast(`Portal invitation email sent to ${cleanEmail}.`);
       } else if (res?.inviteError) {
-        showToast(`Portal login updated, but invitation email failed: ${res.inviteError}`);
+        showToast(`Portal login updated, but invitation email failed: ${res.inviteError}`, 'error');
       } else {
         showToast(`Portal invite prepared for ${cleanEmail}.`);
       }
       loadEmployees();
     } catch (err) {
-      alert(`Failed to send invite: ${err.message}`);
+      showToast(`Failed to send invite: ${err.message}`, 'error');
     } finally {
       setSendingInvite(false);
     }
@@ -661,12 +665,22 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
 
   const handleSaveEmployee = async (e) => {
     e.preventDefault();
+    if (!String(employeeFormData.employee_id || '').trim() || !String(employeeFormData.name || '').trim()) {
+      setEmployeeModalTab('profile');
+      showToast('Employee ID and Full Name are required.', 'error');
+      return;
+    }
+    if (!String(employeeFormData.designation || '').trim()) {
+      setEmployeeModalTab('job');
+      showToast('Designation is required.', 'error');
+      return;
+    }
     try {
       const res = await callRpc('saveHrmsEmployee', employeeFormData);
       if (res?.inviteEmailSent) {
         showToast(`Employee ${employeeFormData.name} saved & invitation email sent.`);
       } else if (res?.inviteError) {
-        showToast(`Employee saved, but invitation email failed: ${res.inviteError}`);
+        showToast(`Employee saved, but invitation email failed: ${res.inviteError}`, 'error');
       } else {
         showToast(`Employee ${employeeFormData.name} saved successfully.`);
       }
@@ -674,20 +688,26 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
       loadEmployees();
       loadDashboard();
     } catch (err) {
-      alert(`Failed to save employee: ${err.message}`);
+      showToast(`Failed to save employee: ${err.message}`, 'error');
     }
   };
 
-  const handleDeleteEmployee = async (emp) => {
+  const handleDeleteEmployee = (emp) => {
     if (!emp?.employee_id) return;
-    if (!window.confirm(`Permanently delete employee ${emp.name} (${emp.employee_id}) and all associated HRMS records? This cannot be undone.`)) return;
-    try {
-      await callRpc('deleteHrmsEmployee', { employee_id: emp.employee_id });
-      showToast(`Employee ${emp.name} deleted.`);
-      await Promise.all([loadEmployees(), loadDashboard(), loadApprovals()]);
-    } catch (err) {
-      alert(`Failed to delete employee: ${err.message}`);
-    }
+    setConfirmDialog({
+      title: 'Delete Employee',
+      message: `Permanently delete employee ${emp.name} (${emp.employee_id}) and all associated HRMS records? This cannot be undone.`,
+      confirmLabel: 'Delete Employee',
+      onConfirm: async () => {
+        try {
+          await callRpc('deleteHrmsEmployee', { employee_id: emp.employee_id });
+          showToast(`Employee ${emp.name} deleted.`);
+          await Promise.all([loadEmployees(), loadDashboard(), loadApprovals()]);
+        } catch (err) {
+          showToast(`Failed to delete employee: ${err.message}`, 'error');
+        }
+      }
+    });
   };
 
   const handleOpenLeaveTypeConfig = async () => {
@@ -722,7 +742,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
         apply_to_employees: true, sync_existing_quota: false, isEditing: false
       });
     } catch (err) {
-      alert(`Failed to save leave type: ${err.message}`);
+      showToast(`Failed to save leave type: ${err.message}`, 'error');
     } finally {
       setSavingLeaveType(false);
     }
@@ -751,7 +771,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
       setLifecycleModalOpen(false);
       loadEmployees();
     } catch (err) {
-      alert(`Lifecycle update failed: ${err.message}`);
+      showToast(`Lifecycle update failed: ${err.message}`, 'error');
     }
   };
 
@@ -787,7 +807,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
       await Promise.all([loadLeaveData(), loadApprovals(), loadDashboard()]);
       notifyApprovalsUpdated();
     } catch (err) {
-      alert(`Review failed: ${err.message}`);
+      showToast(`Review failed: ${err.message}`, 'error');
     } finally {
       setReviewingLeave(false);
     }
@@ -816,7 +836,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
       await Promise.all([loadLeaveData(), loadApprovals(), loadDashboard()]);
       notifyApprovalsUpdated();
     } catch (err) {
-      alert(`Review failed: ${err.message}`);
+      showToast(`Review failed: ${err.message}`, 'error');
     } finally {
       setBusyApprovalKey('');
     }
@@ -831,7 +851,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
       loadLeaveData();
       loadApprovals();
     } catch (err) {
-      alert(`Application failed: ${err.message}`);
+      showToast(`Application failed: ${err.message}`, 'error');
     }
   };
 
@@ -852,13 +872,13 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
       setLockConfirmOpen(false);
       loadPayrollExport();
     } catch (err) {
-      alert(`Lock/Unlock action failed: ${err.message}`);
+      showToast(`Lock/Unlock action failed: ${err.message}`, 'error');
     }
   };
 
   const handleExportPayrollExcel = () => {
     if (!payrollData || !payrollData.summary || !payrollData.summary.length) {
-      alert('No payroll attendance data available to export.');
+      showToast('No payroll attendance data available to export.', 'error');
       return;
     }
 
@@ -1022,42 +1042,54 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
     <div className="flex flex-col h-full overflow-hidden bg-background">
       {/* Toast */}
       {toastMessage && (
-        <div className={`fixed top-4 right-4 z-50 px-4 py-3 rounded-lg shadow-lg text-sm font-medium flex items-center gap-2 ${
-          toastMessage.type === 'error' ? 'bg-destructive text-destructive-foreground' : 'bg-primary text-primary-foreground'
+        <div className={`fixed top-4 right-4 z-[100] px-4 py-3 rounded-lg shadow-xl text-xs font-medium flex items-center gap-2 border ${
+          toastMessage.type === 'error'
+            ? 'bg-destructive text-destructive-foreground border-destructive/40'
+            : 'bg-primary text-primary-foreground border-primary/40'
         }`}>
-          <CheckCircle2 className="w-4 h-4" />
+          {toastMessage.type === 'error' ? <AlertTriangle className="w-4 h-4 shrink-0" /> : <CheckCircle2 className="w-4 h-4 shrink-0" />}
           <span>{toastMessage.msg}</span>
         </div>
       )}
 
-      {/* Top Header */}
-      <div className="border-b border-border bg-card px-6 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-xl font-bold tracking-tight text-foreground">HRMS & Workforce Management</h1>
-            <Badge variant="outline" className="border-primary/40 text-primary bg-primary/10 text-xs font-semibold">
-              Enterprise v2.0
-            </Badge>
-          </div>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Lifecycle, live site allocation, attendance verification, leave management & payroll-ready exports
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2.5">
-          <Button variant="outline" size="sm" onClick={refreshCurrentTab} disabled={loading} className="gap-1.5 text-xs">
+      {/* Top Header: slim action bar in Standalone /hrms, full header in PTS */}
+      {hideTabsBar ? (
+        <div className="px-6 pt-4 pb-1 flex items-center justify-end gap-2">
+          <Button variant="outline" size="sm" onClick={refreshCurrentTab} disabled={loading} className="gap-1.5 text-xs h-8">
             <RefreshCw className={cn('w-3.5 h-3.5', loading && 'animate-spin')} />
             Refresh
           </Button>
-
           {isHR && (
-            <Button size="sm" onClick={handleOpenAddEmployee} className="gap-1.5 text-xs shadow-xs">
-              <UserPlus className="w-4 h-4" />
+            <Button size="sm" onClick={handleOpenAddEmployee} className="gap-1.5 text-xs h-8 shadow-xs">
+              <UserPlus className="w-3.5 h-3.5" />
               Add Employee
             </Button>
           )}
         </div>
-      </div>
+      ) : (
+        <div className="border-b border-border bg-card px-6 py-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <h1 className="text-lg font-bold tracking-tight text-foreground">HRMS &amp; Workforce</h1>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              People directory, attendance, leave management, payroll &amp; compliance
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={refreshCurrentTab} disabled={loading} className="gap-1.5 text-xs h-8">
+              <RefreshCw className={cn('w-3.5 h-3.5', loading && 'animate-spin')} />
+              Refresh
+            </Button>
+
+            {isHR && (
+              <Button size="sm" onClick={handleOpenAddEmployee} className="gap-1.5 text-xs h-8 shadow-xs">
+                <UserPlus className="w-3.5 h-3.5" />
+                Add Employee
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Grouped Submodule Navigation Tabs */}
       {!hideTabsBar && (() => {
@@ -1066,9 +1098,9 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
         const groupTabs = visibleTabs.filter(t => activeGroup.tabs.includes(t.id));
 
         return (
-          <div className="border-b border-border bg-muted/30 px-6 py-2 space-y-2">
-            {/* Category Pills */}
-            <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none">
+          <div className="border-b border-border bg-card">
+            {/* Category Tabs (Clean Architectural Underline Bar) */}
+            <div className="px-6 flex items-center gap-5 overflow-x-auto scrollbar-none border-b border-border/60">
               {SUBMODULE_GROUPS.filter(g => g.tabs.some(tid => visibleSet.has(tid))).map(g => {
                 const isGroupActive = activeGroup.id === g.id;
                 const groupBadge = g.tabs.includes('approvals') ? approvalsSummary.totalPending : 0;
@@ -1081,15 +1113,15 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                       if (firstTab && !g.tabs.includes(activeTab)) setActiveTab(firstTab);
                     }}
                     className={cn(
-                      'px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider whitespace-nowrap transition-all flex items-center gap-1.5',
+                      'py-2.5 text-xs font-semibold whitespace-nowrap transition-colors flex items-center gap-1.5 border-b-2 -mb-px cursor-pointer',
                       isGroupActive
-                        ? 'bg-primary text-primary-foreground shadow-xs'
-                        : 'bg-background/60 text-muted-foreground hover:text-foreground border border-border/60'
+                        ? 'border-primary text-foreground'
+                        : 'border-transparent text-muted-foreground hover:text-foreground'
                     )}
                   >
                     <span>{g.label}</span>
                     {groupBadge > 0 && (
-                      <span className={cn('px-1.5 rounded-full text-[10px]', isGroupActive ? 'bg-white/20 text-white' : 'bg-amber-500/20 text-amber-600 dark:text-amber-400')}>
+                      <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-primary/15 text-primary">
                         {groupBadge}
                       </span>
                     )}
@@ -1098,7 +1130,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
               })}
             </div>
             {/* Active Group Submodules */}
-            <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none">
+            <div className="px-6 py-2 bg-muted/20 flex items-center gap-1 overflow-x-auto scrollbar-none">
               {groupTabs.map(tab => {
                 const Icon = tab.icon;
                 const isActive = activeTab === tab.id;
@@ -1108,16 +1140,16 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                     key={tab.id}
                     onClick={() => setActiveTab(tab.id)}
                     className={cn(
-                      'flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all',
+                      'flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap transition-all cursor-pointer',
                       isActive
                         ? 'bg-background text-foreground shadow-xs font-semibold border border-border'
-                        : 'text-muted-foreground hover:text-foreground hover:bg-background/50'
+                        : 'text-muted-foreground hover:text-foreground hover:bg-background/60'
                     )}
                   >
                     <Icon className={cn('w-3.5 h-3.5', isActive ? 'text-primary' : 'text-muted-foreground')} />
                     <span>{tab.label}</span>
                     {badgeCount > 0 && (
-                      <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-500 border border-amber-500/40">
+                      <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-primary/15 text-primary">
                         {badgeCount}
                       </span>
                     )}
@@ -3728,286 +3760,326 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
       {/* ───────────────────────────────────────────────────────── */}
       {employeeModalOpen && (
         <Dialog open={employeeModalOpen} onClose={() => setEmployeeModalOpen(false)}>
-          <div className="p-6 max-w-2xl w-full bg-card border border-border rounded-xl shadow-xl max-h-[90vh] overflow-y-auto">
-            <h2 className="text-base font-bold text-foreground mb-4">
-              {editingEmployee ? `Edit Employee: ${editingEmployee.employee_id}` : 'Add New Employee'}
-            </h2>
-
-            <form onSubmit={handleSaveEmployee} className="space-y-4 text-xs">
-              <div className="flex items-center gap-4 p-3 rounded-lg bg-muted/30 border border-border">
-                {employeeFormData.photo_url ? (
-                  <img
-                    src={employeeFormData.photo_url}
-                    alt={employeeFormData.name || 'Employee'}
-                    className="w-14 h-14 rounded-full object-cover border border-border shrink-0"
-                  />
-                ) : (
-                  <div className="w-14 h-14 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-sm font-bold text-primary shrink-0">
-                    {(employeeFormData.name || 'EM').slice(0, 2).toUpperCase()}
-                  </div>
-                )}
-                <div className="flex-1 min-w-0">
-                  <div className="font-semibold text-foreground">Employee Photo</div>
-                  <p className="text-[11px] text-muted-foreground mb-2">Upload a profile photo (JPG, PNG, WebP up to 5 MB).</p>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-border bg-background hover:bg-muted cursor-pointer text-[11px] font-medium text-foreground">
-                      <Camera className="w-3.5 h-3.5" />
-                      {employeeFormData.photo_url ? 'Change Photo' : 'Add Photo'}
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={handleEmployeePhotoChange}
-                        className="hidden"
-                      />
-                    </label>
-                    {employeeFormData.photo_url && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="h-7 px-2 text-[11px] text-destructive hover:text-destructive"
-                        onClick={() => setEmployeeFormData(prev => ({ ...prev, photo_url: '' }))}
-                      >
-                        Remove Photo
-                      </Button>
-                    )}
-                  </div>
+          <form
+            onSubmit={handleSaveEmployee}
+            className="max-w-2xl w-full bg-card border border-border rounded-xl shadow-2xl max-h-[88vh] flex flex-col overflow-hidden text-xs"
+          >
+            {/* Sticky Modal Header & Tabs */}
+            <div className="px-6 pt-5 pb-3 border-b border-border bg-card shrink-0 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-base font-bold text-foreground">
+                    {editingEmployee ? `Edit Employee: ${editingEmployee.name || editingEmployee.employee_id}` : 'Add New Employee'}
+                  </h2>
+                  <p className="text-[11px] text-muted-foreground font-mono">
+                    {editingEmployee ? editingEmployee.employee_id : 'Complete profile, job, KYC & portal invite'}
+                  </p>
                 </div>
+                {editingEmployee && (
+                  <Badge variant="outline" className="text-[10px] capitalize">
+                    {employeeFormData.status || 'active'}
+                  </Badge>
+                )}
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div>
-                  <label className="font-medium text-foreground">Employee ID *</label>
-                  <Input
-                    required
-                    value={employeeFormData.employee_id}
-                    onChange={(e) => setEmployeeFormData({ ...employeeFormData, employee_id: e.target.value })}
-                    disabled={!!editingEmployee}
-                    className="mt-1 h-8 text-xs font-mono"
-                  />
-                </div>
+              <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none">
+                {[
+                  { id: 'profile', label: '1. Profile & Photo' },
+                  { id: 'job', label: '2. Job & Shift' },
+                  { id: 'bank', label: '3. Bank & KYC' },
+                  { id: 'portal', label: '4. Portal & Invite' }
+                ].map(t => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setEmployeeModalTab(t.id)}
+                    className={cn(
+                      'px-3 py-1.5 rounded-lg text-[11px] font-semibold whitespace-nowrap transition-all cursor-pointer',
+                      employeeModalTab === t.id
+                        ? 'bg-primary text-primary-foreground shadow-xs'
+                        : 'bg-muted/50 text-muted-foreground hover:text-foreground hover:bg-muted'
+                    )}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            </div>
 
-                <div>
-                  <label className="font-medium text-foreground">Full Name *</label>
-                  <Input
-                    required
-                    value={employeeFormData.name}
-                    onChange={(e) => setEmployeeFormData({ ...employeeFormData, name: e.target.value })}
-                    className="mt-1 h-8 text-xs"
-                  />
-                </div>
-
-                <div>
-                  <div className="flex items-center justify-between">
-                    <label className="font-medium text-foreground">Department *</label>
-                    <button
-                      type="button"
-                      onClick={() => setAddingCustomDept(v => !v)}
-                      className="text-[11px] font-semibold text-primary hover:underline"
-                    >
-                      {addingCustomDept ? 'Cancel' : '+ Add Custom'}
-                    </button>
-                  </div>
-                  {addingCustomDept ? (
-                    <div className="mt-1 flex items-center gap-1.5">
-                      <Input
-                        value={customDeptInput}
-                        onChange={(e) => setCustomDeptInput(e.target.value)}
-                        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddCustomDepartment(); } }}
-                        placeholder="e.g. Interior Fit-Out"
-                        className="h-8 text-xs flex-1"
-                        autoFocus
+            {/* Scrollable Tab Body */}
+            <div className="flex-1 overflow-y-auto p-6 space-y-4">
+              {employeeModalTab === 'profile' && (
+                <>
+                  <div className="flex items-center gap-4 p-3 rounded-lg bg-muted/30 border border-border">
+                    {employeeFormData.photo_url ? (
+                      <img
+                        src={employeeFormData.photo_url}
+                        alt={employeeFormData.name || 'Employee'}
+                        className="w-14 h-14 rounded-full object-cover border border-border shrink-0"
                       />
-                      <Button type="button" size="sm" onClick={handleAddCustomDepartment} className="h-8 px-2.5 text-xs">
-                        Add
-                      </Button>
+                    ) : (
+                      <div className="w-14 h-14 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-sm font-bold text-primary shrink-0">
+                        {(employeeFormData.name || 'EM').slice(0, 2).toUpperCase()}
+                      </div>
+                    )}
+                    <div className="flex-1 min-w-0">
+                      <div className="font-semibold text-foreground">Employee Photo</div>
+                      <p className="text-[11px] text-muted-foreground mb-2">Upload a profile photo (JPG, PNG, WebP up to 5 MB).</p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-border bg-background hover:bg-muted cursor-pointer text-[11px] font-medium text-foreground">
+                          <Camera className="w-3.5 h-3.5" />
+                          {employeeFormData.photo_url ? 'Change Photo' : 'Add Photo'}
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={handleEmployeePhotoChange}
+                            className="hidden"
+                          />
+                        </label>
+                        {employeeFormData.photo_url && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="h-7 px-2 text-[11px] text-destructive hover:text-destructive"
+                            onClick={() => setEmployeeFormData(prev => ({ ...prev, photo_url: '' }))}
+                          >
+                            Remove Photo
+                          </Button>
+                        )}
+                      </div>
                     </div>
-                  ) : (
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div>
+                      <label className="font-medium text-foreground">Employee ID *</label>
+                      <Input
+                        value={employeeFormData.employee_id}
+                        onChange={(e) => setEmployeeFormData({ ...employeeFormData, employee_id: e.target.value })}
+                        disabled={!!editingEmployee}
+                        className="mt-1 h-8 text-xs font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-medium text-foreground">Full Name *</label>
+                      <Input
+                        value={employeeFormData.name}
+                        onChange={(e) => setEmployeeFormData({ ...employeeFormData, name: e.target.value })}
+                        className="mt-1 h-8 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-medium text-foreground">Email</label>
+                      <Input
+                        type="email"
+                        value={employeeFormData.email}
+                        onChange={(e) => setEmployeeFormData({ ...employeeFormData, email: e.target.value })}
+                        className="mt-1 h-8 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-medium text-foreground">Phone</label>
+                      <Input
+                        value={employeeFormData.phone}
+                        onChange={(e) => setEmployeeFormData({ ...employeeFormData, phone: e.target.value })}
+                        className="mt-1 h-8 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-medium text-foreground">Date of Birth</label>
+                      <Input
+                        type="date"
+                        value={employeeFormData.date_of_birth}
+                        onChange={(e) => setEmployeeFormData({ ...employeeFormData, date_of_birth: e.target.value })}
+                        className="mt-1 h-8 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-medium text-foreground">Employment Status</label>
+                      <Select
+                        value={employeeFormData.status}
+                        onChange={(e) => setEmployeeFormData({ ...employeeFormData, status: e.target.value })}
+                        className="mt-1 h-8 text-xs"
+                      >
+                        <option value="active">Active</option>
+                        <option value="on_leave">On Leave</option>
+                        <option value="on_notice">On Notice</option>
+                        <option value="inactive">Inactive</option>
+                      </Select>
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {employeeModalTab === 'job' && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <label className="font-medium text-foreground">Department *</label>
+                      <button
+                        type="button"
+                        onClick={() => setAddingCustomDept(v => !v)}
+                        className="text-[11px] font-semibold text-primary hover:underline"
+                      >
+                        {addingCustomDept ? 'Cancel' : '+ Add Custom'}
+                      </button>
+                    </div>
+                    {addingCustomDept ? (
+                      <div className="mt-1 flex items-center gap-1.5">
+                        <Input
+                          value={customDeptInput}
+                          onChange={(e) => setCustomDeptInput(e.target.value)}
+                          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddCustomDepartment(); } }}
+                          placeholder="e.g. Interior Fit-Out"
+                          className="h-8 text-xs flex-1"
+                          autoFocus
+                        />
+                        <Button type="button" size="sm" onClick={handleAddCustomDepartment} className="h-8 px-2.5 text-xs">
+                          Add
+                        </Button>
+                      </div>
+                    ) : (
+                      <Select
+                        value={employeeFormData.department}
+                        onChange={(e) => setEmployeeFormData({ ...employeeFormData, department: e.target.value })}
+                        className="mt-1 h-8 text-xs"
+                      >
+                        {departmentsList.map(d => <option key={d} value={d}>{d}</option>)}
+                      </Select>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="font-medium text-foreground">Designation *</label>
+                    <Input
+                      value={employeeFormData.designation}
+                      onChange={(e) => setEmployeeFormData({ ...employeeFormData, designation: e.target.value })}
+                      className="mt-1 h-8 text-xs"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="font-medium text-foreground">Employment Type</label>
                     <Select
-                      value={employeeFormData.department}
-                      onChange={(e) => setEmployeeFormData({ ...employeeFormData, department: e.target.value })}
+                      value={employeeFormData.employment_type}
+                      onChange={(e) => setEmployeeFormData({ ...employeeFormData, employment_type: e.target.value })}
                       className="mt-1 h-8 text-xs"
                     >
-                      {departmentsList.map(d => <option key={d} value={d}>{d}</option>)}
+                      <option value="full_time">Full-Time</option>
+                      <option value="contract">Contract</option>
+                      <option value="intern">Intern / Trainee</option>
+                      <option value="consultant">Consultant</option>
                     </Select>
-                  )}
-                </div>
+                  </div>
 
-                <div>
-                  <label className="font-medium text-foreground">Designation *</label>
-                  <Input
-                    required
-                    value={employeeFormData.designation}
-                    onChange={(e) => setEmployeeFormData({ ...employeeFormData, designation: e.target.value })}
-                    className="mt-1 h-8 text-xs"
-                  />
-                </div>
+                  <div>
+                    <label className="font-medium text-foreground">Assigned Shift</label>
+                    <Select
+                      value={employeeFormData.shift_id}
+                      onChange={(e) => setEmployeeFormData({ ...employeeFormData, shift_id: Number(e.target.value) })}
+                      className="mt-1 h-8 text-xs"
+                    >
+                      {shifts.length === 0 ? (
+                        <option value={1}>General Shift (Default)</option>
+                      ) : (
+                        shifts.map(s => (
+                          <option key={s.id} value={s.id}>{s.name} ({s.start_time} - {s.end_time})</option>
+                        ))
+                      )}
+                    </Select>
+                  </div>
 
-                <div>
-                  <label className="font-medium text-foreground">Email</label>
-                  <Input
-                    type="email"
-                    value={employeeFormData.email}
-                    onChange={(e) => setEmployeeFormData({ ...employeeFormData, email: e.target.value })}
-                    className="mt-1 h-8 text-xs"
-                  />
-                </div>
+                  <div>
+                    <label className="font-medium text-foreground">Primary Project / Site</label>
+                    <Select
+                      value={employeeFormData.primary_project}
+                      onChange={(e) => setEmployeeFormData({ ...employeeFormData, primary_project: e.target.value })}
+                      className="mt-1 h-8 text-xs"
+                    >
+                      <option value="">Unassigned</option>
+                      {projectList.map(p => <option key={p} value={p}>{p}</option>)}
+                    </Select>
+                  </div>
 
-                <div>
-                  <label className="font-medium text-foreground">Phone</label>
-                  <Input
-                    value={employeeFormData.phone}
-                    onChange={(e) => setEmployeeFormData({ ...employeeFormData, phone: e.target.value })}
-                    className="mt-1 h-8 text-xs"
-                  />
-                </div>
+                  <div>
+                    <label className="font-medium text-foreground">Joining Date</label>
+                    <Input
+                      type="date"
+                      value={employeeFormData.joining_date}
+                      onChange={(e) => setEmployeeFormData({ ...employeeFormData, joining_date: e.target.value })}
+                      className="mt-1 h-8 text-xs"
+                    />
+                  </div>
 
-                <div>
-                  <label className="font-medium text-foreground">Date of Birth</label>
-                  <Input
-                    type="date"
-                    value={employeeFormData.date_of_birth}
-                    onChange={(e) => setEmployeeFormData({ ...employeeFormData, date_of_birth: e.target.value })}
-                    className="mt-1 h-8 text-xs"
-                  />
-                </div>
+                  <div>
+                    <label className="font-medium text-foreground">Probation Period (Months)</label>
+                    <Input
+                      type="number"
+                      value={employeeFormData.probation_months}
+                      onChange={(e) => setEmployeeFormData({ ...employeeFormData, probation_months: e.target.value })}
+                      className="mt-1 h-8 text-xs"
+                    />
+                  </div>
 
-                <div>
-                  <label className="font-medium text-foreground">Employment Type</label>
-                  <Select
-                    value={employeeFormData.employment_type}
-                    onChange={(e) => setEmployeeFormData({ ...employeeFormData, employment_type: e.target.value })}
-                    className="mt-1 h-8 text-xs"
-                  >
-                    <option value="full_time">Full-Time</option>
-                    <option value="contract">Contract</option>
-                    <option value="intern">Intern / Trainee</option>
-                    <option value="consultant">Consultant</option>
-                  </Select>
-                </div>
+                  <div>
+                    <label className="font-medium text-foreground">Weekly Off Day</label>
+                    <Select
+                      value={employeeFormData.weekly_off}
+                      onChange={(e) => setEmployeeFormData({ ...employeeFormData, weekly_off: e.target.value })}
+                      className="mt-1 h-8 text-xs"
+                    >
+                      <option value="Sunday">Sunday</option>
+                      <option value="Monday">Monday</option>
+                      <option value="Tuesday">Tuesday</option>
+                      <option value="Wednesday">Wednesday</option>
+                      <option value="Thursday">Thursday</option>
+                      <option value="Friday">Friday</option>
+                      <option value="Saturday">Saturday</option>
+                    </Select>
+                  </div>
 
-                <div>
-                  <label className="font-medium text-foreground">Assigned Shift</label>
-                  <Select
-                    value={employeeFormData.shift_id}
-                    onChange={(e) => setEmployeeFormData({ ...employeeFormData, shift_id: Number(e.target.value) })}
-                    className="mt-1 h-8 text-xs"
-                  >
-                    {shifts.length === 0 ? (
-                      <option value={1}>General Shift (Default)</option>
-                    ) : (
-                      shifts.map(s => (
-                        <option key={s.id} value={s.id}>{s.name} ({s.start_time} - {s.end_time})</option>
-                      ))
-                    )}
-                  </Select>
-                </div>
-
-                <div>
-                  <label className="font-medium text-foreground">Primary Project / Site</label>
-                  <Select
-                    value={employeeFormData.primary_project}
-                    onChange={(e) => setEmployeeFormData({ ...employeeFormData, primary_project: e.target.value })}
-                    className="mt-1 h-8 text-xs"
-                  >
-                    <option value="">Unassigned</option>
-                    {projectList.map(p => <option key={p} value={p}>{p}</option>)}
-                  </Select>
-                </div>
-
-                <div>
-                  <label className="font-medium text-foreground">Employment Status</label>
-                  <Select
-                    value={employeeFormData.status}
-                    onChange={(e) => setEmployeeFormData({ ...employeeFormData, status: e.target.value })}
-                    className="mt-1 h-8 text-xs"
-                  >
-                    <option value="active">Active</option>
-                    <option value="on_leave">On Leave</option>
-                    <option value="on_notice">On Notice</option>
-                    <option value="inactive">Inactive</option>
-                  </Select>
-                </div>
-
-                <div>
-                  <label className="font-medium text-foreground">Joining Date</label>
-                  <Input
-                    type="date"
-                    value={employeeFormData.joining_date}
-                    onChange={(e) => setEmployeeFormData({ ...employeeFormData, joining_date: e.target.value })}
-                    className="mt-1 h-8 text-xs"
-                  />
-                </div>
-
-                <div>
-                  <label className="font-medium text-foreground">Probation Period (Months)</label>
-                  <Input
-                    type="number"
-                    value={employeeFormData.probation_months}
-                    onChange={(e) => setEmployeeFormData({ ...employeeFormData, probation_months: e.target.value })}
-                    className="mt-1 h-8 text-xs"
-                  />
-                </div>
-
-                <div>
-                  <label className="font-medium text-foreground">Weekly Off Day</label>
-                  <Select
-                    value={employeeFormData.weekly_off}
-                    onChange={(e) => setEmployeeFormData({ ...employeeFormData, weekly_off: e.target.value })}
-                    className="mt-1 h-8 text-xs"
-                  >
-                    <option value="Sunday">Sunday</option>
-                    <option value="Monday">Monday</option>
-                    <option value="Tuesday">Tuesday</option>
-                    <option value="Wednesday">Wednesday</option>
-                    <option value="Thursday">Thursday</option>
-                    <option value="Friday">Friday</option>
-                    <option value="Saturday">Saturday</option>
-                  </Select>
-                </div>
-
-                <div>
-                  <label className="font-medium text-foreground">Reporting Manager</label>
-                  <Select
-                    value={employeeFormData.reporting_manager || ''}
-                    onChange={(e) => setEmployeeFormData({ ...employeeFormData, reporting_manager: e.target.value })}
-                    className="mt-1 h-8 text-xs"
-                  >
-                    <option value="">-- Select Reporting Manager --</option>
-                    {(() => {
-                      const opts = [];
-                      const seen = new Set();
-                      if (user?.email) {
-                        const ue = user.email.trim().toLowerCase();
-                        seen.add(ue);
-                        opts.push({ email: user.email, label: `${user.name || 'Current Admin'} (${user.email})` });
-                      }
-                      employees.forEach((emp) => {
-                        if (editingEmployee?.employee_id && emp.employee_id === editingEmployee.employee_id) return;
-                        const em = (emp.user_email || emp.email || '').trim();
-                        if (!em || seen.has(em.toLowerCase())) return;
-                        seen.add(em.toLowerCase());
-                        opts.push({
-                          email: em,
-                          label: `${emp.name}${emp.designation ? ` · ${emp.designation}` : ''} (${em})`
+                  <div className="md:col-span-2">
+                    <label className="font-medium text-foreground">Reporting Manager</label>
+                    <Select
+                      value={employeeFormData.reporting_manager || ''}
+                      onChange={(e) => setEmployeeFormData({ ...employeeFormData, reporting_manager: e.target.value })}
+                      className="mt-1 h-8 text-xs"
+                    >
+                      <option value="">-- Select Reporting Manager --</option>
+                      {(() => {
+                        const opts = [];
+                        const seen = new Set();
+                        if (user?.email) {
+                          const ue = user.email.trim().toLowerCase();
+                          seen.add(ue);
+                          opts.push({ email: user.email, label: `${user.name || 'Current Admin'} (${user.email})` });
+                        }
+                        employees.forEach((emp) => {
+                          if (editingEmployee?.employee_id && emp.employee_id === editingEmployee.employee_id) return;
+                          const em = (emp.user_email || emp.email || '').trim();
+                          if (!em || seen.has(em.toLowerCase())) return;
+                          seen.add(em.toLowerCase());
+                          opts.push({
+                            email: em,
+                            label: `${emp.name}${emp.designation ? ` · ${emp.designation}` : ''} (${em})`
+                          });
                         });
-                      });
-                      const cur = (employeeFormData.reporting_manager || '').trim();
-                      if (cur && !seen.has(cur.toLowerCase())) {
-                        opts.unshift({ email: cur, label: cur });
-                      }
-                      return opts.map((o) => (
-                        <option key={o.email} value={o.email}>{o.label}</option>
-                      ));
-                    })()}
-                  </Select>
+                        const cur = (employeeFormData.reporting_manager || '').trim();
+                        if (cur && !seen.has(cur.toLowerCase())) {
+                          opts.unshift({ email: cur, label: cur });
+                        }
+                        return opts.map((o) => (
+                          <option key={o.email} value={o.email}>{o.label}</option>
+                        ));
+                      })()}
+                    </Select>
+                  </div>
                 </div>
-              </div>
+              )}
 
-              {/* Statutory & Bank Information */}
-              <div className="pt-3 border-t border-border">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-primary">Bank & Statutory Identity</span>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-2">
+              {employeeModalTab === 'bank' && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div>
                     <label className="font-medium text-foreground">Bank Name</label>
                     <Input
@@ -4057,105 +4129,120 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                     />
                   </div>
                 </div>
-              </div>
+              )}
 
-              <div className="pt-3 border-t border-border space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      id="createHrmsLogin"
-                      checked={Boolean(employeeFormData.create_login || employeeFormData.send_invite)}
-                      onChange={(e) => setEmployeeFormData({
-                        ...employeeFormData,
-                        create_login: e.target.checked,
-                        send_invite: e.target.checked
-                      })}
-                    />
-                    <label htmlFor="createHrmsLogin" className="font-medium text-foreground">
-                      {editingEmployee
-                        ? 'Create / update LWA portal login & send invite'
-                        : 'Also create LWA portal user login (Option 2 direct onboarding)'}
-                    </label>
-                  </div>
-                  {editingEmployee && (
+              {employeeModalTab === 'portal' && (
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-lg bg-muted/30 border border-border">
                     <div className="flex items-center gap-2">
-                      <Badge
-                        variant="outline"
-                        className={cn(
-                          'text-[10px] font-semibold',
-                          editingEmployee.portal_status === 'active'
-                            ? 'text-emerald-500 border-emerald-500/30'
+                      <input
+                        type="checkbox"
+                        id="createHrmsLogin"
+                        checked={Boolean(employeeFormData.create_login || employeeFormData.send_invite)}
+                        onChange={(e) => setEmployeeFormData({
+                          ...employeeFormData,
+                          create_login: e.target.checked,
+                          send_invite: e.target.checked
+                        })}
+                      />
+                      <label htmlFor="createHrmsLogin" className="font-medium text-foreground">
+                        {editingEmployee
+                          ? 'Create / update LWA portal login & send invite'
+                          : 'Create LWA portal user login'}
+                      </label>
+                    </div>
+                    {editingEmployee && (
+                      <div className="flex items-center gap-2">
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            'text-[10px] font-semibold',
+                            editingEmployee.portal_status === 'active'
+                              ? 'text-emerald-500 border-emerald-500/30'
+                              : editingEmployee.portal_status === 'invited'
+                                ? 'text-amber-500 border-amber-500/30'
+                                : 'text-muted-foreground border-border'
+                          )}
+                        >
+                          {editingEmployee.portal_status === 'active'
+                            ? 'Portal Active'
                             : editingEmployee.portal_status === 'invited'
-                              ? 'text-amber-500 border-amber-500/30'
-                              : 'text-muted-foreground border-border'
-                        )}
-                      >
-                        {editingEmployee.portal_status === 'active'
-                          ? 'Portal Active'
-                          : editingEmployee.portal_status === 'invited'
-                            ? 'Invite Sent'
-                            : 'No Portal Login'}
-                      </Badge>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={sendingInvite || !employeeFormData.email?.trim()}
-                        onClick={handleSendEmployeeInvite}
-                        className="h-7 px-2.5 text-[11px] gap-1"
-                      >
-                        <Send className="w-3 h-3" />
-                        {sendingInvite
-                          ? 'Sending...'
-                          : (editingEmployee.portal_status === 'active' || editingEmployee.portal_status === 'invited')
-                            ? 'Resend Invite'
-                            : 'Send Invite'}
-                      </Button>
+                              ? 'Invite Sent'
+                              : 'No Portal Login'}
+                        </Badge>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={sendingInvite || !employeeFormData.email?.trim()}
+                          onClick={handleSendEmployeeInvite}
+                          className="h-7 px-2.5 text-[11px] gap-1"
+                        >
+                          <Send className="w-3 h-3" />
+                          {sendingInvite
+                            ? 'Sending...'
+                            : (editingEmployee.portal_status === 'active' || editingEmployee.portal_status === 'invited')
+                              ? 'Resend Invite'
+                              : 'Send Invite'}
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+
+                  {!employeeFormData.email?.trim() && (
+                    <p className="text-[11px] text-amber-500">
+                      Add the employee&apos;s email in Profile &amp; Photo tab to send a portal invitation.
+                    </p>
+                  )}
+
+                  {(employeeFormData.create_login || employeeFormData.send_invite) && (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      <div>
+                        <label className="font-medium text-foreground">Initial Login Password (Optional)</label>
+                        <Input
+                          type="text"
+                          value={employeeFormData.login_password}
+                          onChange={(e) => setEmployeeFormData({ ...employeeFormData, login_password: e.target.value })}
+                          placeholder="Min 8 chars (or set via invite link)"
+                          className="mt-1 h-8 text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="font-medium text-foreground">Portal Role</label>
+                        <Select
+                          value={(employeeFormData.login_roles && employeeFormData.login_roles[0]) || 'employee'}
+                          onChange={(e) => setEmployeeFormData({ ...employeeFormData, login_roles: [e.target.value] })}
+                          className="mt-1 h-8 text-xs"
+                        >
+                          <option value="employee">Employee (Self-Service)</option>
+                          <option value="site_supervisor">Site Supervisor</option>
+                          <option value="pm">Project Manager</option>
+                          <option value="hr">HR / Admin</option>
+                        </Select>
+                      </div>
+                      <div className="md:col-span-2 flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          id="sendHrmsInvite"
+                          checked={employeeFormData.send_invite !== false}
+                          onChange={(e) => setEmployeeFormData({ ...employeeFormData, send_invite: e.target.checked })}
+                        />
+                        <label htmlFor="sendHrmsInvite" className="text-xs text-muted-foreground">
+                          Send portal invitation &amp; onboarding link to employee&apos;s email automatically
+                        </label>
+                      </div>
                     </div>
                   )}
                 </div>
-                {(employeeFormData.create_login || employeeFormData.send_invite) && (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    <div>
-                      <label className="font-medium text-foreground">Initial Login Password (Optional)</label>
-                      <Input
-                        type="text"
-                        value={employeeFormData.login_password}
-                        onChange={(e) => setEmployeeFormData({ ...employeeFormData, login_password: e.target.value })}
-                        placeholder="Min 8 chars (or set via invite link)"
-                        className="mt-1 h-8 text-xs"
-                      />
-                    </div>
-                    <div>
-                      <label className="font-medium text-foreground">Portal Role</label>
-                      <Select
-                        value={(employeeFormData.login_roles && employeeFormData.login_roles[0]) || 'employee'}
-                        onChange={(e) => setEmployeeFormData({ ...employeeFormData, login_roles: [e.target.value] })}
-                        className="mt-1 h-8 text-xs"
-                      >
-                        <option value="employee">Employee (Self-Service)</option>
-                        <option value="site_supervisor">Site Supervisor</option>
-                        <option value="pm">Project Manager</option>
-                        <option value="hr">HR / Admin</option>
-                      </Select>
-                    </div>
-                    <div className="md:col-span-2 flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        id="sendHrmsInvite"
-                        checked={employeeFormData.send_invite !== false}
-                        onChange={(e) => setEmployeeFormData({ ...employeeFormData, send_invite: e.target.checked })}
-                      />
-                      <label htmlFor="sendHrmsInvite" className="text-xs text-muted-foreground">
-                        Send portal invitation &amp; onboarding link to employee&apos;s email automatically
-                      </label>
-                    </div>
-                  </div>
-                )}
-              </div>
+              )}
+            </div>
 
-              <div className="pt-4 border-t border-border flex items-center justify-end gap-2">
+            {/* Sticky Modal Footer */}
+            <div className="px-6 py-3.5 border-t border-border bg-muted/20 flex items-center justify-between gap-2 shrink-0">
+              <span className="text-[11px] text-muted-foreground">
+                {employeeFormData.name ? `${employeeFormData.name} (${employeeFormData.employee_id || 'New'})` : 'New Employee'}
+              </span>
+              <div className="flex items-center gap-2">
                 <Button type="button" variant="outline" size="sm" onClick={() => setEmployeeModalOpen(false)}>
                   Cancel
                 </Button>
@@ -4163,7 +4250,41 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                   Save Employee
                 </Button>
               </div>
-            </form>
+            </div>
+          </form>
+        </Dialog>
+      )}
+
+      {/* IN-APP CONFIRM DIALOG */}
+      {confirmDialog && (
+        <Dialog open={!!confirmDialog} onClose={() => setConfirmDialog(null)}>
+          <div className="p-6 max-w-md w-full bg-card border border-border rounded-xl shadow-2xl space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 rounded-full bg-destructive/10 text-destructive flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-foreground">{confirmDialog.title}</h3>
+                <p className="text-xs text-muted-foreground mt-1">{confirmDialog.message}</p>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2 border-t border-border">
+              <Button type="button" variant="outline" size="sm" onClick={() => setConfirmDialog(null)}>
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                onClick={async () => {
+                  const fn = confirmDialog.onConfirm;
+                  setConfirmDialog(null);
+                  if (fn) await fn();
+                }}
+              >
+                {confirmDialog.confirmLabel || 'Confirm'}
+              </Button>
+            </div>
           </div>
         </Dialog>
       )}

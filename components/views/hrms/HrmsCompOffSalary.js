@@ -59,7 +59,7 @@ export function HrmsCompOffSection({ employees = [], callRpc, isHR, showToast })
       setApplyOpen(false);
       await loadData();
     } catch (err) {
-      alert(err.message || 'Comp-Off application failed');
+      showToast(err.message || 'Comp-Off application failed', 'error');
     }
   };
 
@@ -72,7 +72,7 @@ export function HrmsCompOffSection({ employees = [], callRpc, isHR, showToast })
       await loadData();
       if (typeof window !== 'undefined') window.dispatchEvent(new Event('hrms:approvals-updated'));
     } catch (err) {
-      alert(err.message || 'Review failed');
+      showToast(err.message || 'Review failed', 'error');
     }
   };
 
@@ -481,7 +481,7 @@ export function HrmsSalaryPayslipsSection({ callRpc, isHR, showToast, companyDet
       setEditModalOpen(false);
       await loadAll();
     } catch (err) {
-      alert(err.message || 'Failed to save salary structure');
+      showToast(err.message || 'Failed to save salary structure', 'error');
     }
   };
 
@@ -492,7 +492,7 @@ export function HrmsSalaryPayslipsSection({ callRpc, isHR, showToast, companyDet
       setHistoryRows(Array.isArray(hist) ? hist : []);
       setHistoryModalOpen(true);
     } catch (err) {
-      alert(err.message || 'Failed to load salary history');
+      showToast(err.message || 'Failed to load salary history', 'error');
     }
   };
 
@@ -505,7 +505,7 @@ export function HrmsSalaryPayslipsSection({ callRpc, isHR, showToast, companyDet
       setAdjForm({ employee_id: '', adjustment_type: 'addition', category: 'Performance Bonus', amount: '', remarks: '' });
       await loadAll();
     } catch (err) {
-      alert(err.message || 'Failed to save adjustment');
+      showToast(err.message || 'Failed to save adjustment', 'error');
     }
   };
 
@@ -516,7 +516,7 @@ export function HrmsSalaryPayslipsSection({ callRpc, isHR, showToast, companyDet
       showToast('Adjustment removed.');
       await loadAll();
     } catch (err) {
-      alert(err.message || 'Failed to delete adjustment');
+      showToast(err.message || 'Failed to delete adjustment', 'error');
     }
   };
 
@@ -528,7 +528,7 @@ export function HrmsSalaryPayslipsSection({ callRpc, isHR, showToast, companyDet
       showToast(`Payroll for ${month}/${year} locked.`);
       await loadAll();
     } catch (err) {
-      alert(err.message || 'Failed to lock payroll');
+      showToast(err.message || 'Failed to lock payroll', 'error');
     } finally {
       setLockingPayroll(false);
     }
@@ -536,7 +536,7 @@ export function HrmsSalaryPayslipsSection({ callRpc, isHR, showToast, companyDet
 
   const handleGeneratePayslips = async () => {
     if (!payrollLocked) {
-      alert(`Payroll for ${month}/${year} is not locked yet. Please lock the monthly payroll first.`);
+      showToast(`Payroll for ${month}/${year} is not locked yet. Please lock the monthly payroll first.`, 'error');
       return;
     }
     try {

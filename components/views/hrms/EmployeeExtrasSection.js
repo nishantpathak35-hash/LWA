@@ -76,7 +76,7 @@ export function EmployeeTaxDeclarationSection({ callRpc, showToast, companyDetai
       showToast('Income Tax declaration submitted for HR verification.');
       loadData();
     } catch (err) {
-      alert(err.message);
+      showToast(err.message || 'Failed to submit tax declaration', 'error');
     } finally {
       setSaving(false);
     }
@@ -224,7 +224,7 @@ export function EmployeePmsSection({ callRpc, showToast, selfEmployeeId }) {
 
   const handleSubmitSelfReview = async (e) => {
     e.preventDefault();
-    if (!selectedCycleId) return alert('No active appraisal cycle available.');
+    if (!selectedCycleId) return showToast('No active appraisal cycle available.', 'error');
     try {
       await callRpc('submitAppraisalReview', {
         cycle_id: Number(selectedCycleId),
