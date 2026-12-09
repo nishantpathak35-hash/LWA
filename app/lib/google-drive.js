@@ -186,3 +186,93 @@ export async function uploadBackupToGoogleDrive({
     webViewLink: result.webViewLink
   };
 }
+
+function validateAppsScriptUrl(url) {
+  const clean = String(url || '').trim();
+  if (!clean) throw new Error('Google Apps Script Web App URL is required');
+  let parsed;
+  try {
+    parsed = new URL(clean);
+  } catch {
+    throw new Error('Invalid Google Apps Script URL');
+  }
+  if (parsed.protocol !== 'https:' || !/^script\.google\.com$/i.test(parsed.hostname)) {
+    throw new Error('URL must be a valid https://script.google.com/... Web App URL');
+  }
+  return clean;
+}
+
+/**
+ * Tests a Google Apps Script Web App backup endpoint.
+ */
+export async function testAppsScriptConnection({ appsScriptUrl, appsScriptSecret = '', folderId = '' }) {
+  const cleanUrl = validateAppsScriptUrl(appsScriptUrl);
+  const res = await fetch(cleanUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      action: 'test',
+      secret: String(appsScriptSecret || '').trim(),
+      folderId: String(folderId || '').trim()
+    })
+  });
+
+  const text = await res.text();
+  let data = null;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error(`Apps Script returned non-JSON (${res.status}). Ensure "Who has access" is set to "Anyone" and the Web App URL ends with /exec.`);
+  }
+
+  if (!res.ok || !data?.success) {
+    throw new Error(data?.error || `Apps Script connection failed (${res.status})`);
+  }
+
+  return {
+    success: true,
+    folderId: data.folderId || folderId || 'root',
+    folderName: data.folderName || 'LWA_ERP_Backups',
+    canWrite: true
+  };
+}
+
+/**
+ * Uploads a JSON backup payload via a Google Apps Script Web App endpoint.
+ */
+export async function uploadBackupViaAppsScript({ appsScriptUrl, appsScriptSecret = '', folderId = '', fileName, fileContent }) {
+  const cleanUrl = validateAppsScriptUrl(appsScriptUrl);
+  const jsonStr = typeof fileContent === 'string' ? fileContent : JSON.stringify(fileContent, null, 2);
+
+  const res = await fetch(cleanUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      action: 'backup',
+      secret: String(appsScriptSecret || '').trim(),
+      folderId: String(folderId || '').trim(),
+      fileName,
+      content: jsonStr
+    })
+  });
+
+  const text = await res.text();
+  let data = null;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error(`Apps Script upload returned non-JSON (${res.status}). Check deployment permissions ("Anyone").`);
+  }
+
+  if (!res.ok || !data?.success) {
+    throw new Error(data?.error || `Apps Script backup upload failed (${res.status})`);
+  }
+
+  return {
+    success: true,
+    fileId: data.fileId || 'apps-script',
+    fileName: data.fileName || fileName,
+    size: data.size || jsonStr.length,
+    webViewLink: data.webViewLink || (data.fileId ? `https://drive.google.com/file/d/${data.fileId}/view` : '')
+  };
+}

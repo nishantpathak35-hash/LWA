@@ -15,7 +15,9 @@ import {
   EyeOff, 
   HelpCircle,
   Activity,
-  HardDrive
+  HardDrive,
+  Copy,
+  Check
 } from 'lucide-react';
 
 export default function SettingsSystemTab({
@@ -35,6 +37,7 @@ export default function SettingsSystemTab({
 
   // Local Snapshot & Diagnostics props
   backupDownloading, handleDownloadLocalBackup,
+  restoringBackup, restoreProgress, handleRestoreFromBackupFile,
   systemHealth, diagnosticsLoading, handleRunDiagnostics,
   
   // Legacy Correction props
@@ -51,6 +54,42 @@ export default function SettingsSystemTab({
 }) {
   const [showPrivateKey, setShowPrivateKey] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
+  const [copiedScript, setCopiedScript] = useState(false);
+  const [restoreMode, setRestoreMode] = useState('merge');
+  const [pendingRestoreFile, setPendingRestoreFile] = useState(null);
+
+  const backupMode = gdriveForm?.backupMode || 'apps_script';
+  const appsScriptSnippet = `function doPost(e) {
+  try {
+    var req = JSON.parse(e.postData.contents || '{}');
+    var EXPECTED_SECRET = '${(gdriveForm?.appsScriptSecret && !String(gdriveForm.appsScriptSecret).includes('••••')) ? gdriveForm.appsScriptSecret : ''}';
+    if (EXPECTED_SECRET && req.secret !== EXPECTED_SECRET) {
+      return ContentService.createTextOutput(JSON.stringify({ success: false, error: 'Invalid secret' })).setMimeType(ContentService.MimeType.JSON);
+    }
+    var folder;
+    if (req.folderId) {
+      folder = DriveApp.getFolderById(req.folderId);
+    } else {
+      var it = DriveApp.getFoldersByName('LWA_ERP_Backups');
+      folder = it.hasNext() ? it.next() : DriveApp.createFolder('LWA_ERP_Backups');
+    }
+    if (req.action === 'test') {
+      return ContentService.createTextOutput(JSON.stringify({ success: true, folderId: folder.getId(), folderName: folder.getName() })).setMimeType(ContentService.MimeType.JSON);
+    }
+    var file = folder.createFile(req.fileName || ('lwa_backup_' + Date.now() + '.json'), req.content || '{}', MimeType.PLAIN_TEXT);
+    return ContentService.createTextOutput(JSON.stringify({ success: true, fileId: file.getId(), fileName: file.getName(), size: file.getSize(), webViewLink: file.getUrl() })).setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({ success: false, error: err.message })).setMimeType(ContentService.MimeType.JSON);
+  }
+}`;
+
+  const handleCopyScript = async () => {
+    try {
+      await navigator.clipboard.writeText(appsScriptSnippet);
+      setCopiedScript(true);
+      setTimeout(() => setCopiedScript(false), 2500);
+    } catch {}
+  };
 
   return (
     <>
@@ -95,8 +134,8 @@ export default function SettingsSystemTab({
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-lg bg-muted/30 border border-border">
                 <div className="flex items-center gap-2.5 text-xs text-foreground">
                   <span className="font-semibold">Cron Schedule:</span>
-                  <span className="font-mono bg-muted px-2 py-0.5 rounded text-[11px] text-muted-foreground">0 2 * * *</span>
-                  <span className="text-muted-foreground">(Daily at 02:00 AM UTC / 07:30 AM IST)</span>
+                  <span className="font-mono bg-muted px-2 py-0.5 rounded text-[11px] text-muted-foreground">0 2 */4 * *</span>
+                  <span className="text-muted-foreground">(Every 4 days at 02:00 AM UTC / 07:30 AM IST)</span>
                 </div>
                 <label className="flex items-center gap-2 text-xs font-medium cursor-pointer text-foreground select-none">
                   <input
@@ -109,7 +148,116 @@ export default function SettingsSystemTab({
                 </label>
               </div>
 
+              {/* Connection Mode Switcher */}
+              <div className="flex flex-wrap items-center gap-2 p-1 rounded-lg bg-muted/50 border border-border w-fit">
+                <button
+                  type="button"
+                  onClick={() => setGDriveForm?.(prev => ({ ...prev, backupMode: 'apps_script' }))}
+                  className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                    backupMode === 'apps_script'
+                      ? 'bg-background text-primary shadow-xs border border-border'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  Apps Script (1-Min Easy Setup)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setGDriveForm?.(prev => ({ ...prev, backupMode: 'service_account' }))}
+                  className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                    backupMode === 'service_account'
+                      ? 'bg-background text-primary shadow-xs border border-border'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  Service Account (Advanced)
+                </button>
+              </div>
+
               {/* Form Grid */}
+              {backupMode === 'apps_script' ? (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="md:col-span-2 space-y-1.5">
+                      <label className="text-xs font-medium text-foreground flex items-center justify-between">
+                        <span>Google Apps Script Web App URL *</span>
+                        <a
+                          href="https://script.google.com/home/start"
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-[10px] text-primary hover:underline inline-flex items-center gap-1"
+                        >
+                          Open script.google.com <ExternalLink className="w-3 h-3" />
+                        </a>
+                      </label>
+                      <Input
+                        type="url"
+                        placeholder="https://script.google.com/macros/s/.../exec"
+                        value={gdriveForm?.appsScriptUrl || ''}
+                        onChange={e => setGDriveForm?.(prev => ({ ...prev, appsScriptUrl: e.target.value }))}
+                        className="bg-background text-foreground text-xs font-mono"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-medium text-foreground flex items-center justify-between">
+                        <span>Secret Token (Optional)</span>
+                        <button
+                          type="button"
+                          onClick={() => setGDriveForm?.(prev => ({ ...prev, appsScriptSecret: `lwa_${Math.random().toString(36).slice(2, 10)}` }))}
+                          className="text-[10px] text-primary hover:underline cursor-pointer"
+                        >
+                          Generate Token
+                        </button>
+                      </label>
+                      <Input
+                        type="text"
+                        placeholder="Optional shared secret"
+                        value={gdriveForm?.appsScriptSecret || ''}
+                        onChange={e => setGDriveForm?.(prev => ({ ...prev, appsScriptSecret: e.target.value }))}
+                        className="bg-background text-foreground text-xs font-mono"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-medium text-foreground flex items-center justify-between">
+                        <span>Google Drive Folder ID (Optional)</span>
+                        {gdriveForm?.folderId && (
+                          <a
+                            href={`https://drive.google.com/drive/folders/${gdriveForm.folderId}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-[10px] text-primary hover:underline inline-flex items-center gap-1"
+                          >
+                            Open Folder <ExternalLink className="w-3 h-3" />
+                          </a>
+                        )}
+                      </label>
+                      <Input
+                        type="text"
+                        placeholder="Leave blank to auto-create LWA_ERP_Backups"
+                        value={gdriveForm?.folderId || ''}
+                        onChange={e => setGDriveForm?.(prev => ({ ...prev, folderId: e.target.value }))}
+                        className="bg-background text-foreground text-xs font-mono"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Copyable Apps Script Code */}
+                  <div className="p-3.5 rounded-xl bg-muted/40 border border-border/80 space-y-2.5 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-semibold text-foreground">1-Minute Setup: Paste in script.google.com &rarr; Deploy &rarr; Web App (Anyone)</span>
+                      <Button type="button" size="sm" variant="outline" onClick={handleCopyScript} className="h-7 text-[11px] gap-1">
+                        {copiedScript ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
+                        {copiedScript ? 'Copied Script!' : 'Copy Script Code'}
+                      </Button>
+                    </div>
+                    <pre className="p-2.5 rounded-lg bg-background border border-border text-[10px] font-mono text-muted-foreground overflow-x-auto max-h-36">
+                      {appsScriptSnippet}
+                    </pre>
+                  </div>
+                </div>
+              ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <label className="text-xs font-medium text-foreground flex items-center justify-between">
@@ -176,6 +324,7 @@ export default function SettingsSystemTab({
                   </p>
                 </div>
               </div>
+              )}
 
               {/* Action Buttons */}
               <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-border">
@@ -193,7 +342,7 @@ export default function SettingsSystemTab({
                     size="sm"
                     variant="outline"
                     onClick={handleTestGDriveConnection}
-                    disabled={gdriveTesting || !gdriveForm?.folderId}
+                    disabled={gdriveTesting || (backupMode === 'apps_script' ? !gdriveForm?.appsScriptUrl : !gdriveForm?.folderId)}
                     className="text-xs"
                   >
                     {gdriveTesting ? (
@@ -315,7 +464,7 @@ export default function SettingsSystemTab({
                 <div>
                   <CardTitle className="text-foreground font-semibold text-base">Full Database Snapshot (.json)</CardTitle>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    Export an offline, encrypted SHA-256 verifiable JSON bundle of all 17 core business tables for local storage or disaster recovery.
+                    Export or restore a SHA-256 verifiable JSON bundle of ALL database tables (Finance, POs, Invoices, HRMS, Attendance, BOQ, Settings, Audit Logs).
                   </p>
                 </div>
               </div>
@@ -356,6 +505,59 @@ export default function SettingsSystemTab({
                   <span className="font-mono text-[11px] truncate max-w-xs">{systemHealth.lastBackup.checksum}</span>
                 </div>
               )}
+
+              {/* Restore from Backup JSON */}
+              <div className="p-4 rounded-xl bg-muted/20 border border-border space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-1">
+                    <div className="font-semibold text-sm text-foreground">Restore Database from Snapshot (.json)</div>
+                    <div className="text-xs text-muted-foreground">
+                      Verifies SHA-256 checksum and restores tables in safe chunks.
+                    </div>
+                  </div>
+                  <select
+                    value={restoreMode}
+                    onChange={e => setRestoreMode(e.target.value)}
+                    disabled={restoringBackup}
+                    className="h-8 rounded-md border border-border bg-background text-foreground px-2.5 text-xs"
+                  >
+                    <option value="merge">Merge / Upsert (Safe)</option>
+                    <option value="replace">Full Replace (Overwrite)</option>
+                  </select>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <input
+                    type="file"
+                    accept=".json,application/json"
+                    disabled={restoringBackup}
+                    onChange={e => setPendingRestoreFile(e.target.files?.[0] || null)}
+                    className="text-xs text-muted-foreground file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border file:border-border file:text-xs file:font-medium file:bg-background file:text-foreground hover:file:bg-muted cursor-pointer"
+                  />
+                  {pendingRestoreFile && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={restoringBackup}
+                      onClick={() => handleRestoreFromBackupFile?.(pendingRestoreFile, restoreMode)}
+                      className="text-xs border-amber-500/40 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10"
+                    >
+                      {restoringBackup ? (
+                        <>
+                          <RefreshCw className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+                          Restoring...
+                        </>
+                      ) : (
+                        `Restore (${restoreMode === 'replace' ? 'Full Replace' : 'Merge'})`
+                      )}
+                    </Button>
+                  )}
+                </div>
+
+                {restoringBackup && restoreProgress && (
+                  <div className="text-xs font-mono text-primary">{restoreProgress}</div>
+                )}
+              </div>
             </CardContent>
           </Card>
 

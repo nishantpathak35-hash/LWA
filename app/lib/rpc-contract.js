@@ -196,6 +196,7 @@ export const RPC_CONTRACT = Object.freeze({
   listActiveInvitations: {"args":0,"sessionIndex":0,"access":"internal"},
   getAuditLogs: {"args":1,"sessionIndex":1,"access":"internal"},
   createDatabaseBackup: {"args":0,"sessionIndex":0,"access":"internal"},
+  restoreDatabaseTableChunk: {"args":1,"sessionIndex":1,"access":"internal"},
   getSystemHealthAndDiagnostics: {"args":0,"sessionIndex":0,"access":"internal"},
   getGoogleDriveConfig: {"args":0,"sessionIndex":-1,"access":"internal"},
   saveGoogleDriveConfig: {"args":1,"sessionIndex":1,"access":"internal"},

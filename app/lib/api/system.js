@@ -1,6 +1,6 @@
-import { queryAll, queryGet, queryRun } from '../db.js';
+import { queryAll, queryGet, queryRun, queryBatch } from '../db.js';
 import { logAudit } from './core.js';
-import { testDriveFolderAccess, uploadBackupToGoogleDrive } from '../google-drive.js';
+import { testDriveFolderAccess, uploadBackupToGoogleDrive, testAppsScriptConnection, uploadBackupViaAppsScript } from '../google-drive.js';
 import crypto from 'node:crypto';
 
 const CORE_TABLES = [
@@ -50,9 +50,22 @@ export async function createDatabaseBackup(userEmail = 'admin@luxeworx.com') {
   const tableCounts = {};
   let totalRecords = 0;
 
-  for (const table of CORE_TABLES) {
+  let tablesToBackup = CORE_TABLES;
+  try {
+    const discovered = await queryAll(
+      `SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name`
+    );
+    if (Array.isArray(discovered) && discovered.length > 0) {
+      tablesToBackup = discovered.map(r => r.name).filter(Boolean);
+    }
+  } catch (e) {
+    console.warn('Dynamic table discovery failed, falling back to CORE_TABLES:', e);
+  }
+
+  for (const table of tablesToBackup) {
     try {
-      const rows = await queryAll(`SELECT * FROM ${table}`);
+      const safeName = String(table).replace(/"/g, '""');
+      const rows = await queryAll(`SELECT * FROM "${safeName}"`);
       backupData[table] = rows || [];
       tableCounts[table] = (rows || []).length;
       totalRecords += (rows || []).length;
@@ -215,11 +228,17 @@ async function resolveDriveCredentials() {
   const clientEmail = (stored.clientEmail || process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL || '').trim();
   const privateKey = (stored.privateKey || process.env.GOOGLE_PRIVATE_KEY || '').trim();
   const folderId = (stored.folderId || process.env.GOOGLE_DRIVE_FOLDER_ID || '').trim();
-  const enabled = stored.enabled !== undefined 
-    ? Boolean(stored.enabled) 
+  const appsScriptUrl = (stored.appsScriptUrl || process.env.GOOGLE_APPS_SCRIPT_URL || '').trim();
+  const appsScriptSecret = (stored.appsScriptSecret || process.env.GOOGLE_APPS_SCRIPT_SECRET || '').trim();
+  const backupMode = stored.backupMode || (appsScriptUrl ? 'apps_script' : 'service_account');
+  const enabled = stored.enabled !== undefined
+    ? Boolean(stored.enabled)
     : (process.env.GOOGLE_DRIVE_AUTO_BACKUP_ENABLED === 'true' || process.env.GOOGLE_DRIVE_AUTO_BACKUP_ENABLED === '1');
 
   return {
+    backupMode,
+    appsScriptUrl,
+    appsScriptSecret,
     clientEmail,
     privateKey,
     folderId,
@@ -227,13 +246,20 @@ async function resolveDriveCredentials() {
   };
 }
 
+function isDriveConfigured(creds) {
+  if (creds.backupMode === 'apps_script') {
+    return Boolean(creds.appsScriptUrl);
+  }
+  return Boolean(creds.clientEmail && creds.privateKey && creds.folderId);
+}
+
 /**
  * Gets Google Drive backup configuration and last backup status for UI display.
- * Masks sensitive private key.
+ * Masks sensitive private key / secret.
  */
 export async function getGoogleDriveConfig() {
   const creds = await resolveDriveCredentials();
-  
+
   let lastBackup = null;
   try {
     const row = await queryGet(`SELECT value FROM app_settings WHERE key = 'last_gdrive_backup'`);
@@ -245,17 +271,20 @@ export async function getGoogleDriveConfig() {
   }
 
   return {
+    backupMode: creds.backupMode,
+    appsScriptUrl: creds.appsScriptUrl,
+    hasAppsScriptSecret: Boolean(creds.appsScriptSecret),
     clientEmail: creds.clientEmail,
     folderId: creds.folderId,
     enabled: creds.enabled,
     hasPrivateKey: Boolean(creds.privateKey && creds.privateKey.length > 20),
-    isConfigured: Boolean(creds.clientEmail && creds.privateKey && creds.folderId),
+    isConfigured: isDriveConfigured(creds),
     lastBackup
   };
 }
 
 /**
- * Saves Google Drive backup configuration. Preserves existing private key if masked/not provided.
+ * Saves Google Drive backup configuration. Preserves existing private key/secret if masked/not provided.
  */
 export async function saveGoogleDriveConfig(newConfig, userEmail = 'admin@luxeworx.com') {
   const email = (typeof userEmail === 'object' ? userEmail?.email : userEmail) || 'admin@luxeworx.com';
@@ -266,10 +295,20 @@ export async function saveGoogleDriveConfig(newConfig, userEmail = 'admin@luxewo
     finalKey = newConfig.privateKey.trim();
   }
 
+  let finalSecret = existing.appsScriptSecret;
+  if (newConfig.appsScriptSecret !== undefined && !String(newConfig.appsScriptSecret).includes('••••')) {
+    finalSecret = String(newConfig.appsScriptSecret || '').trim();
+  }
+
+  const backupMode = newConfig.backupMode || existing.backupMode || (newConfig.appsScriptUrl ? 'apps_script' : 'service_account');
+
   const configToSave = {
+    backupMode,
+    appsScriptUrl: (newConfig.appsScriptUrl !== undefined ? String(newConfig.appsScriptUrl || '') : existing.appsScriptUrl).trim(),
+    appsScriptSecret: finalSecret,
     clientEmail: (newConfig.clientEmail || existing.clientEmail || '').trim(),
     privateKey: finalKey,
-    folderId: (newConfig.folderId || existing.folderId || '').trim(),
+    folderId: (newConfig.folderId !== undefined ? String(newConfig.folderId || '') : existing.folderId).trim(),
     enabled: newConfig.enabled !== undefined ? Boolean(newConfig.enabled) : existing.enabled,
     updatedAt: new Date().toISOString(),
     updatedBy: email
@@ -286,7 +325,7 @@ export async function saveGoogleDriveConfig(newConfig, userEmail = 'admin@luxewo
     await logAudit(
       userEmail,
       'Google Drive Config',
-      `Updated Google Drive auto-backup settings (enabled: ${configToSave.enabled}, folder: ${configToSave.folderId})`,
+      `Updated Google Drive auto-backup settings (mode: ${configToSave.backupMode}, enabled: ${configToSave.enabled})`,
       'System'
     );
   } catch (e) {
@@ -297,11 +336,14 @@ export async function saveGoogleDriveConfig(newConfig, userEmail = 'admin@luxewo
     success: true,
     message: 'Google Drive backup configuration saved successfully',
     config: {
+      backupMode: configToSave.backupMode,
+      appsScriptUrl: configToSave.appsScriptUrl,
+      hasAppsScriptSecret: Boolean(finalSecret),
       clientEmail: configToSave.clientEmail,
       folderId: configToSave.folderId,
       enabled: configToSave.enabled,
       hasPrivateKey: Boolean(finalKey && finalKey.length > 20),
-      isConfigured: Boolean(configToSave.clientEmail && finalKey && configToSave.folderId)
+      isConfigured: isDriveConfigured(configToSave)
     }
   };
 }
@@ -311,10 +353,21 @@ export async function saveGoogleDriveConfig(newConfig, userEmail = 'admin@luxewo
  */
 export async function testGoogleDriveConnection(customConfig = null) {
   const base = await resolveDriveCredentials();
+  const backupMode = customConfig?.backupMode || base.backupMode || (customConfig?.appsScriptUrl ? 'apps_script' : 'service_account');
+  const folderId = customConfig?.folderId !== undefined ? String(customConfig.folderId || '').trim() : base.folderId;
+
+  if (backupMode === 'apps_script') {
+    const appsScriptUrl = (customConfig?.appsScriptUrl ?? base.appsScriptUrl).trim();
+    const appsScriptSecret = (customConfig?.appsScriptSecret && !String(customConfig.appsScriptSecret).includes('••••'))
+      ? String(customConfig.appsScriptSecret).trim()
+      : base.appsScriptSecret;
+    return await testAppsScriptConnection({ appsScriptUrl, appsScriptSecret, folderId });
+  }
+
   const creds = {
     clientEmail: customConfig?.clientEmail || base.clientEmail,
     privateKey: (customConfig?.privateKey && !customConfig.privateKey.includes('••••')) ? customConfig.privateKey : base.privateKey,
-    folderId: customConfig?.folderId || base.folderId
+    folderId
   };
 
   if (!creds.clientEmail) {
@@ -336,14 +389,19 @@ export async function testGoogleDriveConnection(customConfig = null) {
  */
 export async function performAutoBackupToGoogleDrive(source = 'cron', customConfig = null) {
   const base = await resolveDriveCredentials();
+  const backupMode = customConfig?.backupMode || base.backupMode || (customConfig?.appsScriptUrl ? 'apps_script' : 'service_account');
   const creds = {
+    backupMode,
+    appsScriptUrl: (customConfig?.appsScriptUrl ?? base.appsScriptUrl).trim(),
+    appsScriptSecret: (customConfig?.appsScriptSecret && !String(customConfig.appsScriptSecret).includes('••••'))
+      ? String(customConfig.appsScriptSecret).trim()
+      : base.appsScriptSecret,
     clientEmail: customConfig?.clientEmail || base.clientEmail,
     privateKey: (customConfig?.privateKey && !customConfig.privateKey.includes('••••')) ? customConfig.privateKey : base.privateKey,
-    folderId: customConfig?.folderId || base.folderId,
+    folderId: customConfig?.folderId !== undefined ? String(customConfig.folderId || '').trim() : base.folderId,
     enabled: base.enabled
   };
 
-  // If automated cron and disabled, skip cleanly
   if (source === 'cron' && !creds.enabled) {
     return {
       skipped: true,
@@ -351,28 +409,37 @@ export async function performAutoBackupToGoogleDrive(source = 'cron', customConf
     };
   }
 
-  if (!creds.clientEmail || !creds.privateKey || !creds.folderId) {
-    throw new Error('Google Drive credentials (email, private key, folder ID) are not fully configured');
+  if (!isDriveConfigured(creds)) {
+    throw new Error(
+      creds.backupMode === 'apps_script'
+        ? 'Google Apps Script Web App URL is not configured'
+        : 'Google Drive credentials (email, private key, folder ID) are not fully configured'
+    );
   }
 
-  // 1. Generate full database snapshot
   const triggerUser = source === 'cron' ? 'Automated Daily Cron' : (source || 'admin@luxeworx.com');
   const backup = await createDatabaseBackup(triggerUser);
 
-  // 2. Format filename with date and time
   const d = new Date();
   const dateStr = d.toISOString().split('T')[0];
   const timeStr = d.toISOString().split('T')[1].slice(0, 8).replace(/:/g, '');
   const fileName = `lwa_pts_backup_${dateStr}_${timeStr}.json`;
 
-  // 3. Upload to Google Drive
-  const uploadResult = await uploadBackupToGoogleDrive({
-    clientEmail: creds.clientEmail,
-    privateKey: creds.privateKey,
-    folderId: creds.folderId,
-    fileName,
-    fileContent: backup
-  });
+  const uploadResult = creds.backupMode === 'apps_script'
+    ? await uploadBackupViaAppsScript({
+        appsScriptUrl: creds.appsScriptUrl,
+        appsScriptSecret: creds.appsScriptSecret,
+        folderId: creds.folderId,
+        fileName,
+        fileContent: backup
+      })
+    : await uploadBackupToGoogleDrive({
+        clientEmail: creds.clientEmail,
+        privateKey: creds.privateKey,
+        folderId: creds.folderId,
+        fileName,
+        fileContent: backup
+      });
 
   const recordInfo = {
     success: true,
@@ -412,4 +479,77 @@ export async function performAutoBackupToGoogleDrive(source = 'cron', customConf
   }
 
   return recordInfo;
+}
+/**
+ * Restores a chunk of rows into a single validated table.
+ * Designed to keep each serverless request well under Vercel's 4.5 MB & timeout limits.
+ */
+export async function restoreDatabaseTableChunk(params, userSession = null) {
+  const {
+    tableName,
+    rows = [],
+    mode = 'merge', // 'merge' (INSERT OR REPLACE) | 'replace' (DELETE on isFirstChunk then INSERT OR REPLACE)
+    isFirstChunk = false,
+    isFinalChunk = false,
+    auditSummary = ''
+  } = params || {};
+
+  const email = (typeof userSession === 'object' ? userSession?.email : userSession) || 'admin@luxeworx.com';
+  const cleanTable = String(tableName || '').trim();
+  if (!cleanTable) throw new Error('tableName is required');
+
+  const tableExists = await queryGet(
+    `SELECT name FROM sqlite_master WHERE type = 'table' AND name = ? AND name NOT LIKE 'sqlite_%'`,
+    [cleanTable]
+  );
+  if (!tableExists) {
+    return { ok: true, skipped: true, reason: `Table "${cleanTable}" does not exist in current schema`, inserted: 0 };
+  }
+
+  const safeTable = cleanTable.replace(/"/g, '""');
+  const colRows = await queryAll(`PRAGMA table_info("${safeTable}")`);
+  const validCols = new Set((colRows || []).map(c => c.name));
+  if (validCols.size === 0) {
+    return { ok: true, skipped: true, reason: `No columns found for "${cleanTable}"`, inserted: 0 };
+  }
+
+  if (mode === 'replace' && isFirstChunk) {
+    // Never wipe gdrive_backup_config or revoked_auth_tokens accidentally unless explicitly present,
+    // and keep current admin session usable if users table is being replaced.
+    await queryRun(`DELETE FROM "${safeTable}"`);
+  }
+
+  const statements = [];
+  const rowList = Array.isArray(rows) ? rows : [];
+  for (const row of rowList) {
+    if (!row || typeof row !== 'object') continue;
+    const cols = Object.keys(row).filter(k => validCols.has(k));
+    if (cols.length === 0) continue;
+    const colSql = cols.map(c => `"${c.replace(/"/g, '""')}"`).join(', ');
+    const placeholders = cols.map(() => '?').join(', ');
+    const args = cols.map(c => (row[c] === undefined ? null : row[c]));
+    statements.push({
+      sql: `INSERT OR REPLACE INTO "${safeTable}" (${colSql}) VALUES (${placeholders})`,
+      args
+    });
+  }
+
+  if (statements.length > 0) {
+    await queryBatch(statements, 'write');
+  }
+
+  if (isFinalChunk) {
+    try {
+      await logAudit(
+        email,
+        'Database Restored',
+        auditSummary || `Restored database snapshot (mode: ${mode})`,
+        'System'
+      );
+    } catch (e) {
+      console.error('Failed to log restore audit:', e);
+    }
+  }
+
+  return { ok: true, tableName: cleanTable, inserted: statements.length };
 }

@@ -130,13 +130,15 @@ export default function SettingsView() {
   const [controlPolicies, setControlPolicies] = useState({ ...DEFAULT_CONTROL_POLICIES });
   const [savingControlPolicies, setSavingControlPolicies] = useState(false);
   const [gdriveConfig, setGDriveConfig] = useState(null);
-  const [gdriveForm, setGDriveForm] = useState({ clientEmail: '', privateKey: '', folderId: '', enabled: false });
+  const [gdriveForm, setGDriveForm] = useState({ backupMode: 'apps_script', appsScriptUrl: '', appsScriptSecret: '', clientEmail: '', privateKey: '', folderId: '', enabled: false });
   const [gdriveSaving, setGDriveSaving] = useState(false);
   const [gdriveTesting, setGDriveTesting] = useState(false);
   const [gdriveBackingUp, setGDriveBackingUp] = useState(false);
   const [systemHealth, setSystemHealth] = useState(null);
   const [diagnosticsLoading, setDiagnosticsLoading] = useState(false);
   const [backupDownloading, setBackupDownloading] = useState(false);
+  const [restoringBackup, setRestoringBackup] = useState(false);
+  const [restoreProgress, setRestoreProgress] = useState('');
   // Raw permissions from DB (source of truth after load)
   const [permissions, setPermissions] = useState({});
   // Controlled local state for the matrix UI (what checkboxes actually reflect)
@@ -252,6 +254,9 @@ export default function SettingsView() {
       if (gdConfig) {
         setGDriveConfig(gdConfig);
         setGDriveForm({
+          backupMode: gdConfig.backupMode || (gdConfig.appsScriptUrl ? 'apps_script' : 'service_account'),
+          appsScriptUrl: gdConfig.appsScriptUrl || '',
+          appsScriptSecret: gdConfig.hasAppsScriptSecret ? '••••••••' : '',
           clientEmail: gdConfig.clientEmail || '',
           privateKey: gdConfig.hasPrivateKey ? '••••••••••••••••' : '',
           folderId: gdConfig.folderId || '',
@@ -504,6 +509,79 @@ export default function SettingsView() {
       toast.error('Failed to export database snapshot: ' + (e.message || String(e)));
     } finally {
       setBackupDownloading(false);
+    }
+  };
+
+  const handleRestoreFromBackupFile = async (file, mode = 'merge') => {
+    if (!file) return;
+    setRestoringBackup(true);
+    setRestoreProgress('Reading & verifying backup file...');
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      if (!parsed || typeof parsed !== 'object' || !parsed.data || typeof parsed.data !== 'object') {
+        throw new Error('Invalid backup JSON format: missing "data" object');
+      }
+
+      if (parsed.meta?.checksum && String(parsed.meta.checksum).startsWith('sha256:') && window?.crypto?.subtle) {
+        setRestoreProgress('Verifying SHA-256 checksum...');
+        const expected = String(parsed.meta.checksum).replace(/^sha256:/, '');
+        const encoded = new TextEncoder().encode(JSON.stringify(parsed.data));
+        const hashBuf = await window.crypto.subtle.digest('SHA-256', encoded);
+        const actual = Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, '0')).join('');
+        if (actual !== expected) {
+          throw new Error('Backup checksum mismatch! File may be corrupted or modified.');
+        }
+      }
+
+      const entries = Object.entries(parsed.data).filter(([, rows]) => Array.isArray(rows));
+      if (entries.length === 0) {
+        throw new Error('No table data found in backup file');
+      }
+
+      const CHUNK_SIZE = 150;
+      let totalRestored = 0;
+      for (let i = 0; i < entries.length; i++) {
+        const [tableName, rows] = entries[i];
+        const isLastTable = i === entries.length - 1;
+        if (rows.length === 0) {
+          if (mode === 'replace') {
+            setRestoreProgress(`Clearing ${tableName} (${i + 1}/${entries.length})...`);
+            await call('restoreDatabaseTableChunk', {
+              tableName,
+              rows: [],
+              mode,
+              isFirstChunk: true,
+              isFinalChunk: isLastTable,
+              auditSummary: `Restored ${entries.length} tables (${totalRestored} rows) from ${file.name}`
+            });
+          }
+          continue;
+        }
+        for (let offset = 0; offset < rows.length; offset += CHUNK_SIZE) {
+          const chunk = rows.slice(offset, offset + CHUNK_SIZE);
+          const isFirstChunk = offset === 0;
+          const isFinalChunk = isLastTable && (offset + CHUNK_SIZE >= rows.length);
+          setRestoreProgress(`Restoring ${tableName} (${i + 1}/${entries.length}) — ${totalRestored + chunk.length} rows...`);
+          const res = await call('restoreDatabaseTableChunk', {
+            tableName,
+            rows: chunk,
+            mode,
+            isFirstChunk,
+            isFinalChunk,
+            auditSummary: `Restored ${entries.length} tables (${totalRestored + chunk.length} rows) from ${file.name}`
+          });
+          totalRestored += Number(res?.inserted || 0);
+        }
+      }
+
+      toast.success(`Restore complete! ${totalRestored.toLocaleString()} records restored across ${entries.length} tables.`);
+      loadSystem();
+    } catch (e) {
+      toast.error('Restore failed: ' + (e.message || String(e)));
+    } finally {
+      setRestoringBackup(false);
+      setRestoreProgress('');
     }
   };
 
@@ -992,6 +1070,7 @@ export default function SettingsView() {
           gdriveTesting={gdriveTesting} handleTestGDriveConnection={handleTestGDriveConnection}
           gdriveBackingUp={gdriveBackingUp} handleBackupToGDriveNow={handleBackupToGDriveNow}
           backupDownloading={backupDownloading} handleDownloadLocalBackup={handleDownloadLocalBackup}
+          restoringBackup={restoringBackup} restoreProgress={restoreProgress} handleRestoreFromBackupFile={handleRestoreFromBackupFile}
           systemHealth={systemHealth} diagnosticsLoading={diagnosticsLoading} handleRunDiagnostics={handleRunDiagnostics}
           legacyPONo={legacyPONo} setLegacyPONo={setLegacyPONo} legacyPO={legacyPO}
           legacyNewPaid={legacyNewPaid} setLegacyNewPaid={setLegacyNewPaid}
