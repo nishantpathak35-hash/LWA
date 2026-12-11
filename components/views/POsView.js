@@ -257,6 +257,8 @@ export default function POsView() {
         'Status',
         'Payment Status',
         'PO Value',
+        'Invoice Received',
+        'Invoice Count',
         'Paid',
         'Balance',
         'PO Date',
@@ -266,6 +268,8 @@ export default function POsView() {
       const rows = list.map(po => {
         const poValue = Number(po.po_value || 0);
         const paid = Number(po.paid || 0);
+        const totalInvoiced = Number(po.total_invoiced || 0);
+        const invoiceCount = Number(po.invoice_count || 0);
         const rawStatus = String(po.status || po.approval_status || '').toLowerCase();
         const isShortClosed = rawStatus.includes('short closed') || rawStatus.includes('short_closed') || rawStatus.includes('closed');
         return [
@@ -275,6 +279,8 @@ export default function POsView() {
           po.status || po.approval_status || 'Draft',
           po.payment_status || 'Unpaid',
           poValue,
+          totalInvoiced,
+          invoiceCount,
           paid,
           isShortClosed ? 0 : (poValue - paid),
           po.po_date || '',

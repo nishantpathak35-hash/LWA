@@ -934,7 +934,7 @@ export async function punchAttendance(punchData, session) {
       isFlagged = 1;
       flagReason = `Punched ${distMeters}m away from site (Allowed: ${maxRadius}m)`;
 
-      if (geofence.is_mandatory && !isManager(session) && !allow_flagged) {
+      if (geofence.is_mandatory && !isManager(session)) {
         throw new Error(`PUNCH_BLOCKED: You are ${distMeters}m outside the designated site boundary. Attendance must be punched within ${maxRadius}m of the site.`);
       }
     }

@@ -759,7 +759,14 @@ export function HrmsSalaryPayslipsSection({ callRpc, isHR, showToast, companyDet
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {structures.map(row => {
+                {structures.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={9} className="text-center py-8 text-xs text-muted-foreground">
+                      No active employees found for salary structure configuration.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                structures.map(row => {
                   const otherAllow = Number(row.conveyance || 0) + Number(row.special_allowance || 0) + Number(row.medical_allowance || 0) + Number(row.other_allowances || 0);
                   return (
                     <TableRow key={row.employee_id}>
@@ -788,7 +795,7 @@ export function HrmsSalaryPayslipsSection({ callRpc, isHR, showToast, companyDet
                       </TableCell>
                     </TableRow>
                   );
-                })}
+                }))}
               </TableBody>
             </Table>
           </CardContent>

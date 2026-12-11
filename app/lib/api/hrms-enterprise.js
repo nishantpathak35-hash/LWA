@@ -5,7 +5,7 @@
 import { queryAll, queryGet, queryRun, withWriteTransaction } from '../db.js';
 import { uploadAttachment } from './attachments.js';
 import { createNotification } from './notifications.js';
-import { hasUserPermission } from '../permissions.js';
+import { hasUserPermission, parseUserPermissions } from '../permissions.js';
 import {
   initHrmsTables,
   unwrap,
@@ -21,6 +21,16 @@ import {
   calculateIndianTaxBreakdown
 } from './hrms.js';
 
+function requirePermOrRole(user, session, permKeys, fallbackAuthFn) {
+  const keys = Array.isArray(permKeys) ? permKeys : [permKeys];
+  const perms = parseUserPermissions(user?.permissions);
+  if (keys.every(k => perms[k] === false) || (keys.length === 1 && perms[keys[0]] === false)) {
+    throw new Error(`AUTH: Permission "${keys.join('/')}" is restricted for your account.`);
+  }
+  if (!keys.some(k => hasUserPermission(user, k))) {
+    fallbackAuthFn(session);
+  }
+}
 function getISTToday() {
   return new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().split('T')[0];
 }
@@ -292,9 +302,7 @@ export async function exportPfEcrData(params, session) {
 // ---------------------------------------------------------------------------
 export async function calculateFnfSettlement(params, session) {
   const user = requireAuth(session);
-  if (!hasUserPermission(user, 'fnf_approve') && !hasUserPermission(user, 'view_tax_compliance')) {
-    requirePayrollAuthorized(session);
-  }
+  requirePermOrRole(user, session, ['fnf_approve', 'view_tax_compliance'], requirePayrollAuthorized);
   await initHrmsTables();
   const { employee_id, last_working_date } = unwrap(params);
   if (!employee_id) throw new Error('employee_id is required');
@@ -401,13 +409,28 @@ export async function listFnfSettlements(params, session) {
 
 export async function saveFnfSettlement(params, session) {
   const user = requireAuth(session);
-  if (!hasUserPermission(user, 'fnf_approve')) {
-    requirePayrollAuthorized(session);
-  }
+  requirePermOrRole(user, session, 'fnf_approve', requirePayrollAuthorized);
   await initHrmsTables();
   const d = unwrap(params);
   if (!d.employee_id) throw new Error('employee_id is required');
 
+  const numFields = [
+    ['unpaid_salary_amount', d.unpaid_salary_amount],
+    ['leave_encashment_amount', d.leave_encashment_amount],
+    ['gratuity_amount', d.gratuity_amount],
+    ['bonus_or_other_earnings', d.bonus_or_other_earnings],
+    ['approved_expense_reimbursement', d.approved_expense_reimbursement],
+    ['notice_recovery_amount', d.notice_recovery_amount],
+    ['loan_recovery_amount', d.loan_recovery_amount],
+    ['tds_on_fnf', d.tds_on_fnf],
+    ['other_deductions', d.other_deductions]
+  ];
+  for (const [field, rawVal] of numFields) {
+    const val = Number(rawVal || 0);
+    if (!Number.isFinite(val) || val < 0) {
+      throw new Error(`VALIDATION: ${field} must be a non-negative finite number.`);
+    }
+  }
   const grossPayable = Math.round(
     Number(d.unpaid_salary_amount || 0) +
     Number(d.leave_encashment_amount || 0) +
@@ -425,6 +448,13 @@ export async function saveFnfSettlement(params, session) {
   const status = d.action === 'mark_paid' ? 'paid' : (d.action === 'approve' ? 'approved' : (d.status || 'draft'));
 
   return withWriteTransaction(async () => {
+    const existingFnf = await queryGet(
+      `SELECT status FROM hrms_fnf_settlements WHERE employee_id = ?`,
+      [d.employee_id]
+    );
+    if (existingFnf?.status === 'paid') {
+      throw new Error('Paid F&F settlements cannot be modified.');
+    }
     await queryRun(`
       INSERT INTO hrms_fnf_settlements (
         employee_id, resignation_date, last_working_date, unpaid_days, unpaid_salary_amount,
@@ -551,8 +581,8 @@ export async function runLeaveAccrual(params, session) {
           );
           const carryAmt = Math.min(Math.max(0, Number(curBal?.balance || 0)), Number(lt.carry_forward_max || 0));
           await queryRun(
-            `INSERT OR IGNORE INTO hrms_leave_balances (employee_id, leave_type_code, year, total_allocated, balance) VALUES (?, ?, ?, ?, ?)`,
-            [emp.employee_id, lt.code, nextYear, carryAmt, carryAmt]
+            `INSERT OR IGNORE INTO hrms_leave_balances (employee_id, leave_type_code, year, total_allocated, balance) VALUES (?, ?, ?, 0, 0)`,
+            [emp.employee_id, lt.code, nextYear]
           );
           if (carryAmt > 0) {
             await queryRun(
@@ -642,6 +672,13 @@ export async function saveAppraisalCycle(params, session) {
   const d = unwrap(params);
   if (!d.title || !d.start_date || !d.end_date) {
     throw new Error('Cycle title, start_date and end_date are required');
+  }
+  const dateRe = /^\d{4}-\d{2}-\d{2}$/;
+  if (!dateRe.test(String(d.start_date)) || !dateRe.test(String(d.end_date))) {
+    throw new Error('VALIDATION: start_date and end_date must be YYYY-MM-DD');
+  }
+  if (String(d.start_date) > String(d.end_date)) {
+    throw new Error('VALIDATION: Appraisal cycle start_date cannot be after end_date');
   }
   const fy = d.fiscal_year || getFiscalYearForMonth(new Date().getMonth() + 1, new Date().getFullYear());
   if (d.id) {
@@ -851,9 +888,7 @@ export async function submitAppraisalReview(params, session) {
 
 export async function applyAppraisalIncrement(params, session) {
   const user = requireAuth(session);
-  if (!hasUserPermission(user, 'pms_approve')) {
-    requirePayrollAuthorized(session);
-  }
+  requirePermOrRole(user, session, 'pms_approve', requirePayrollAuthorized);
   await initHrmsTables();
   const { appraisal_id, effective_from } = unwrap(params);
   if (!appraisal_id) throw new Error('appraisal_id is required');
@@ -881,6 +916,13 @@ export async function applyAppraisalIncrement(params, session) {
   const effFrom = effective_from || getISTToday();
 
   return withWriteTransaction(async () => {
+    const existingFnf = await queryGet(
+      `SELECT status FROM hrms_fnf_settlements WHERE employee_id = ?`,
+      [d.employee_id]
+    );
+    if (existingFnf?.status === 'paid') {
+      throw new Error('Paid F&F settlements cannot be modified.');
+    }
     await queryRun(`UPDATE hrms_salary_structures SET is_current = 0, effective_to = COALESCE(effective_to, ?) WHERE id = ?`, [effFrom, struct.id]);
     await queryRun(`
       INSERT INTO hrms_salary_structures (
@@ -1014,9 +1056,7 @@ export async function reviewExpenseClaim(params, session) {
   if (!claim) throw new Error('Expense claim not found');
 
   if (action === 'mark_paid') {
-    if (!hasUserPermission(user, 'expense_mark_paid')) {
-      requirePayrollAuthorized(session);
-    }
+    requirePermOrRole(user, session, 'expense_mark_paid', requirePayrollAuthorized);
     if (claim.status === 'reimbursed') throw new Error('Expense claim is already marked as paid');
     if (claim.status !== 'approved') throw new Error('Only approved expense claims can be marked as paid');
     const paidRemark = remarks?.trim() ? `Paid: ${remarks.trim()}` : (claim.review_remarks || 'Marked as paid by Finance');
@@ -1174,9 +1214,7 @@ export async function applyLoanAdvance(params, session) {
 
 export async function reviewLoanAdvance(params, session) {
   const user = requireAuth(session);
-  if (!hasUserPermission(user, 'loan_approve')) {
-    requirePayrollAuthorized(session);
-  }
+  requirePermOrRole(user, session, 'loan_approve', requirePayrollAuthorized);
   await initHrmsTables();
   const { loan_id, action, remarks } = unwrap(params);
   if (!loan_id || !['approve', 'reject'].includes(action)) {
@@ -1238,9 +1276,7 @@ export async function listHrmsAssets(params, session) {
 
 export async function saveHrmsAsset(params, session) {
   const user = requireAuth(session);
-  if (!hasUserPermission(user, 'manage_assets')) {
-    requireHRAuthorized(session);
-  }
+  requirePermOrRole(user, session, 'manage_assets', requireHRAuthorized);
   await initHrmsTables();
   const d = unwrap(params);
   if (!d.asset_code?.trim() || !d.name?.trim()) {

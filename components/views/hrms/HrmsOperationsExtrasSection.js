@@ -89,12 +89,12 @@ export function HrmsAssetsSection({ employees = [], callRpc, isHR, showToast, se
                                 await callRpc('saveHrmsAsset', {
                                   ...a,
                                   assigned_to_employee_id: '',
-                                  status: 'returned'
+                                  status: 'available'
                                 });
-                                showToast(`${a.asset_code} marked returned.`);
+                                showToast(`${a.asset_code} marked available.`);
                                 loadAssets();
                               } catch (err) {
-                                alert(err.message || 'Failed to return asset');
+                                showToast(err.message || 'Failed to return asset', 'error');
                               }
                             }}
                             className="h-7 text-[11px] text-amber-500 border-amber-500/30"

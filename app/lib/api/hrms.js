@@ -49,6 +49,13 @@ export function requireAuth(session) {
   if (!session) {
     throw new Error('AUTH: Authentication required');
   }
+  if (session.active === false || session.user?.active === false) {
+    throw new Error('AUTH: Account is deactivated');
+  }
+  const userType = session.user_type || session.user?.user_type;
+  if (userType === 'vendor') {
+    throw new Error('AUTH: Vendor accounts cannot access internal HRMS endpoints');
+  }
   const email = session.email || session.user?.email;
   if (!email) {
     throw new Error('AUTH: Authentication required');
@@ -68,16 +75,19 @@ export function isHRAuthorized(user) {
   const email = user.email || (typeof user === 'string' ? user : null);
   if (!email) return false;
   if (isSuperAdmin(email)) return true;
-  const roles = user.roles || [];
+  const roles = (user.roles || []).map(r => String(r).toLowerCase().trim());
   return roles.some(r => ['admin', 'director', 'hr', 'hr_admin', 'operations'].includes(r));
 }
 
 export function isPayrollAuthorized(user) {
   if (!user) return false;
+  const email = user.email || (typeof user === 'string' ? user : null);
+  if (email && isSuperAdmin(email)) return true;
+  const perms = parseUserPermissions(user.permissions);
+  if (perms.view_payroll === false && perms.payroll_manage !== true) return false;
   if (hasUserPermission(user, 'view_payroll') || hasUserPermission(user, 'payroll_manage')) return true;
-  if (user.permissions && (user.permissions.view_payroll === false || user.permissions.payroll_manage === false)) return false;
   if (isHRAuthorized(user)) return true;
-  const roles = user?.roles || [];
+  const roles = (user?.roles || []).map(r => String(r).toLowerCase().trim());
   return roles.some(r => ['finance', 'accountant'].includes(r));
 }
 
@@ -1302,42 +1312,44 @@ export async function saveHrmsEmployee(params, session) {
   if (existing) {
     // If Employee ID was customized/renamed, cascade the new ID across child tables first
     if (isRenamingId) {
-      await queryRun(`UPDATE site_employees SET employee_id = ? WHERE employee_id = ?`, [empId, prevEmpId]);
-      const childTables = [
-        'site_project_allocations',
-        'site_attendance_records',
-        'site_attendance_regularisations',
-        'hrms_leave_balances',
-        'hrms_leave_requests',
-        'hrms_comp_off_requests',
-        'hrms_shift_requests',
-        'hrms_documents',
-        'hrms_onboarding_tasks',
-        'hrms_salary_structures',
-        'hrms_payslips',
-        'hrms_payroll_adjustments',
-        'hrms_tax_declarations',
-        'hrms_fnf_settlements',
-        'hrms_goals',
-        'hrms_appraisals',
-        'hrms_expense_claims',
-        'hrms_loans_advances',
-        'hrms_assets',
-        'hrms_helpdesk_tickets',
-        'hrms_generated_letters',
-        'users'
-      ];
-      for (const tbl of childTables) {
+      await withWriteTransaction(async () => {
+        await queryRun(`UPDATE site_employees SET employee_id = ? WHERE employee_id = ?`, [empId, prevEmpId]);
+        const childTables = [
+          'site_project_allocations',
+          'site_attendance_records',
+          'site_attendance_regularisations',
+          'hrms_leave_balances',
+          'hrms_leave_requests',
+          'hrms_comp_off_requests',
+          'hrms_shift_requests',
+          'hrms_documents',
+          'hrms_onboarding_tasks',
+          'hrms_salary_structures',
+          'hrms_payslips',
+          'hrms_payroll_adjustments',
+          'hrms_tax_declarations',
+          'hrms_fnf_settlements',
+          'hrms_goals',
+          'hrms_appraisals',
+          'hrms_expense_claims',
+          'hrms_loans_advances',
+          'hrms_assets',
+          'hrms_helpdesk_tickets',
+          'hrms_generated_letters',
+          'users'
+        ];
+        for (const tbl of childTables) {
+          try {
+            await queryRun(`UPDATE ${tbl} SET employee_id = ? WHERE employee_id = ?`, [empId, prevEmpId]);
+          } catch {}
+        }
         try {
-          await queryRun(`UPDATE ${tbl} SET employee_id = ? WHERE employee_id = ?`, [empId, prevEmpId]);
+          await queryRun(
+            `UPDATE attachments SET entity_id = ? WHERE entity_id = ? AND entity_type IN ('hrms_document', 'hrms_expense')`,
+            [empId, prevEmpId]
+          );
         } catch {}
-      }
-      try {
-        await queryRun(
-          `UPDATE attachments SET entity_id = ? WHERE entity_id = ? AND entity_type IN ('hrms_document', 'hrms_expense')`,
-          [empId, prevEmpId]
-        );
-      } catch {}
+      });
     }
 
     // Update existing employee
@@ -2876,7 +2888,7 @@ export async function getMonthlyPayrollAttendance(params, session) {
 
 async function calculatePayroll(params, session, captureLegacy = false) {
   const user = requireAuth(session);
-  if (!isHRAuthorized(user) && !user.roles?.some(role => ['finance', 'accountant'].includes(role))) throw new Error('AUTH: Payroll access required');
+  if (!isPayrollAuthorized(user)) throw new Error('AUTH: Payroll access required');
   await initHrmsTables();
 
   const filter = unwrap(params);
@@ -3079,12 +3091,15 @@ async function calculatePayroll(params, session, captureLegacy = false) {
         }
 
         if (emp.shift_start && emp.shift_end && !isWeeklyOff && !holiday && att.status !== 'on_leave' && !lv?.is_half_day) {
-          const shiftStart = Date.parse(`${dt}T${emp.shift_start}+05:30`);
-          let shiftEnd = Date.parse(`${dt}T${emp.shift_end}+05:30`);
-          if (shiftEnd <= shiftStart) shiftEnd += 86400000;
-          const grace = Number(emp.shift_grace ?? settings.late_grace_minutes ?? 0) * 60000;
-          if (Date.parse(att.punch_in_time) > shiftStart + grace) lateArrivals++;
-          if (Date.parse(att.punch_out_time) < shiftEnd) earlyDepartures++;
+          const padTime = (t) => String(t).trim().replace(/^(\d):/, '0$1:');
+          const shiftStart = Date.parse(`${dt}T${padTime(emp.shift_start)}+05:30`);
+          let shiftEnd = Date.parse(`${dt}T${padTime(emp.shift_end)}+05:30`);
+          if (Number.isFinite(shiftStart) && Number.isFinite(shiftEnd)) {
+            if (shiftEnd <= shiftStart) shiftEnd += 86400000;
+            const grace = Number(emp.shift_grace ?? settings.late_grace_minutes ?? 0) * 60000;
+            if (Date.parse(att.punch_in_time) > shiftStart + grace) lateArrivals++;
+            if (Date.parse(att.punch_out_time) < shiftEnd) earlyDepartures++;
+          }
         }
 
         // Flag missing punches
@@ -3099,7 +3114,6 @@ async function calculatePayroll(params, session, captureLegacy = false) {
       } else if (lv) {
         // Approved leave
         if (lv.is_half_day) {
-          halfDays += 1;
           if (lv.is_paid) paidLeaveDays += 0.5;
           else unpaidLeaveDays += 0.5;
           dailyMatrix[emp.employee_id][dt] = { code: 'HL', status: `Half Leave (${lv.leave_type_code})` };
@@ -3181,7 +3195,8 @@ async function calculatePayroll(params, session, captureLegacy = false) {
 
 export async function lockMonthlyAttendance(params, session) {
   const user = requireAuth(session);
-  if (!isHRAuthorized(user) && !hasUserPermission(user, 'payroll_manage')) {
+  const perms = parseUserPermissions(user.permissions);
+  if (perms.payroll_manage === false || (!isHRAuthorized(user) && !hasUserPermission(user, 'payroll_manage'))) {
     throw new Error('AUTH: Payroll lock permission required');
   }
   await initHrmsTables();
@@ -4426,30 +4441,39 @@ export async function updatePayslip(params, session) {
       ? payslip_ids
       : ((await queryAll(`SELECT id FROM hrms_payslips WHERE month = ? AND year = ? AND status = 'draft'`, [Number(data.month), Number(data.year)])) || []).map(r => r.id);
 
-    for (const pid of ids) {
-      await queryRun(
-        `UPDATE hrms_payslips SET status = 'published', published_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
-        [pid]
-      );
-      const slip = await queryGet(
-        `SELECT p.employee_id, p.month, p.year, p.net_salary, p.reimbursements, p.loan_emi_deduction, e.email, e.user_email FROM hrms_payslips p JOIN site_employees e ON e.employee_id = p.employee_id WHERE p.id = ?`,
-        [pid]
-      );
-      await settlePayslipFinancialsOnPublish(pid, slip);
-      if (slip?.email || slip?.user_email) {
-        await createNotification({
-          recipientEmail: slip.user_email || slip.email,
-          type: 'remitted',
-          title: `Payslip Published (${slip.month}/${slip.year})`,
-          body: `Your payslip for ${slip.month}/${slip.year} (Net: ₹${Number(slip.net_salary || 0).toLocaleString('en-IN')}) is available to download.`,
-          recordType: 'Payslip',
-          recordId: String(pid),
-          actorEmail: user.email
-        });
+    let publishedCount = 0;
+    const notifyQueue = [];
+    await withWriteTransaction(async () => {
+      for (const pid of ids) {
+        const pubUpd = await queryRun(
+          `UPDATE hrms_payslips SET status = 'published', published_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'draft'`,
+          [pid]
+        );
+        if ((pubUpd?.rowsAffected ?? pubUpd?.changes ?? 0) === 0) continue;
+        publishedCount++;
+        const slip = await queryGet(
+          `SELECT p.employee_id, p.month, p.year, p.net_salary, p.reimbursements, p.loan_emi_deduction, e.email, e.user_email FROM hrms_payslips p JOIN site_employees e ON e.employee_id = p.employee_id WHERE p.id = ?`,
+          [pid]
+        );
+        await settlePayslipFinancialsOnPublish(pid, slip);
+        if (slip?.email || slip?.user_email) {
+          notifyQueue.push({ pid, slip });
+        }
       }
+    });
+    for (const { pid, slip } of notifyQueue) {
+      await createNotification({
+        recipientEmail: slip.user_email || slip.email,
+        type: 'remitted',
+        title: `Payslip Published (${slip.month}/${slip.year})`,
+        body: `Your payslip for ${slip.month}/${slip.year} (Net: ₹${Number(slip.net_salary || 0).toLocaleString('en-IN')}) is available to download.`,
+        recordType: 'Payslip',
+        recordId: String(pid),
+        actorEmail: user.email
+      });
     }
-    await recordAuditLog(user, 'PUBLISH_PAYSLIPS', `Published ${ids.length} payslip(s)`);
-    return { success: true, published: ids.length };
+    await recordAuditLog(user, 'PUBLISH_PAYSLIPS', `Published ${publishedCount} payslip(s)`);
+    return { success: true, published: publishedCount };
   }
 
   if (!payslip_id) throw new Error('payslip_id is required');
@@ -4485,6 +4509,9 @@ export async function updatePayslip(params, session) {
   }
   const bonus = data.bonus_or_overtime != null ? Number(data.bonus_or_overtime) : Number(existing.bonus_or_overtime || 0);
   const otherDed = data.other_deductions != null ? Number(data.other_deductions) : Number(existing.other_deductions || 0);
+  if (!Number.isFinite(bonus) || bonus < 0 || !Number.isFinite(otherDed) || otherDed < 0) {
+    throw new Error('Bonus/overtime and deductions must be non-negative finite numbers');
+  }
   const baseEarnings = Number(existing.basic_earned || 0) + Number(existing.hra_earned || 0) + Number(existing.conveyance_earned || 0)
     + Number(existing.special_allowance_earned || 0) + Number(existing.medical_earned || 0) + Number(existing.other_allowances_earned || 0)
     + Number(existing.reimbursements || 0);
@@ -4698,7 +4725,7 @@ export async function getAbsentEmployeesReport(params = {}, session) {
 
   let empSql = `
     SELECT e.employee_id, e.name, e.department, e.designation, e.status, e.exit_status,
-      e.weekly_off, e.joining_date, e.reporting_manager, e.email, e.user_email,
+      e.weekly_off, e.joining_date, e.exit_date, e.reporting_manager, e.email, e.user_email,
       COALESCE(
         (SELECT a.project FROM site_project_allocations a WHERE a.employee_id = e.employee_id AND a.is_primary = 1 AND a.status = 'active' LIMIT 1),
         ''
@@ -4759,9 +4786,13 @@ export async function getAbsentEmployeesReport(params = {}, session) {
   });
 
   const attSet = new Set();
+  const attLeaveSet = new Set();
   attendanceRows.forEach(r => {
     if (!r.employee_id || !r.date) return;
-    if (r.punch_in_time || ['present', 'half_day', 'on_leave'].includes(String(r.status || '').toLowerCase())) {
+    const st = String(r.status || '').toLowerCase();
+    if (st === 'on_leave' && !r.punch_in_time) {
+      attLeaveSet.add(`${r.employee_id}|${r.date}`);
+    } else if (r.punch_in_time || ['present', 'half_day'].includes(st)) {
       attSet.add(`${r.employee_id}|${r.date}`);
     }
   });
@@ -4805,6 +4836,8 @@ export async function getAbsentEmployeesReport(params = {}, session) {
     for (const emp of employees) {
       const joinDate = dateRe.test(String(emp.joining_date || '')) ? String(emp.joining_date) : '';
       if (joinDate && dateStr < joinDate) continue;
+      const exitDate = dateRe.test(String(emp.exit_date || '')) ? String(emp.exit_date) : '';
+      if (exitDate && dateStr > exitDate) continue;
 
       const empWeekOff = String(emp.weekly_off || 'Sunday').toLowerCase().trim();
       if (!includeWeekOffs && empWeekOff === weekdayName) continue;
@@ -4813,6 +4846,10 @@ export async function getAbsentEmployeesReport(params = {}, session) {
       const key = `${emp.employee_id}|${dateStr}`;
       if (attSet.has(key)) {
         sum.present_days++;
+        continue;
+      }
+      if (attLeaveSet.has(key)) {
+        sum.leave_days++;
         continue;
       }
 
