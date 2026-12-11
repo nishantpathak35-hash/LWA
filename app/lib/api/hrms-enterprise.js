@@ -1073,6 +1073,36 @@ export async function reviewExpenseClaim(params, session) {
   return { success: true, status: newStatus };
 }
 
+export async function deleteExpenseClaim(params, session) {
+  const user = requireAuth(session);
+  await initHrmsTables();
+  const { claim_id } = unwrap(params);
+  if (!claim_id) throw new Error('claim_id is required');
+  const claim = await queryGet(`SELECT * FROM hrms_expense_claims WHERE id = ?`, [claim_id]);
+  if (!claim) throw new Error('Expense claim not found');
+
+  const isHR = isHRAuthorized(user);
+  const emp = await queryGet(
+    `SELECT employee_id FROM site_employees WHERE LOWER(user_email) = LOWER(?) OR LOWER(email) = LOWER(?) LIMIT 1`,
+    [user.email, user.email]
+  );
+  const isOwner = emp && emp.employee_id === claim.employee_id;
+
+  if (!isHR && !isOwner) {
+    throw new Error('AUTH: Only HR/Admin or the submitting employee can delete this expense claim');
+  }
+  if (!isHR && claim.status !== 'pending') {
+    throw new Error('Only pending expense claims can be deleted by the employee');
+  }
+  if (claim.status === 'reimbursed') {
+    throw new Error('Reimbursed expense claims cannot be deleted');
+  }
+
+  await queryRun(`DELETE FROM hrms_expense_claims WHERE id = ?`, [claim_id]);
+  await recordAuditLog(user, 'DELETE_EXPENSE_CLAIM', `Deleted expense claim #${claim_id} (₹${claim.amount}) for ${claim.employee_id}`);
+  return { success: true };
+}
+
 export async function listLoansAdvances(params, session) {
   const user = requireAuth(session);
   requireHrmsTabNotDenied(user, 'expenses_loans');

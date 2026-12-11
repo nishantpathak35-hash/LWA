@@ -296,6 +296,7 @@ export const RPC_CONTRACT = Object.freeze({
   listExpenseClaims: {"args":1,"sessionIndex":1,"access":"internal"},
   submitExpenseClaim: {"args":1,"sessionIndex":1,"access":"internal"},
   reviewExpenseClaim: {"args":1,"sessionIndex":1,"access":"internal"},
+  deleteExpenseClaim: {"args":1,"sessionIndex":1,"access":"internal"},
   listLoansAdvances: {"args":1,"sessionIndex":1,"access":"internal"},
   applyLoanAdvance: {"args":1,"sessionIndex":1,"access":"internal"},
   reviewLoanAdvance: {"args":1,"sessionIndex":1,"access":"internal"},

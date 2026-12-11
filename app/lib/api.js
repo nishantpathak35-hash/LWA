@@ -125,6 +125,7 @@ export {
   listExpenseClaims,
   submitExpenseClaim,
   reviewExpenseClaim,
+  deleteExpenseClaim,
   listLoansAdvances,
   applyLoanAdvance,
   reviewLoanAdvance,

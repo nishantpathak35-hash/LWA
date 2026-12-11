@@ -570,6 +570,9 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
     }
     if (canDir) loadEmployees();
     if (canApp) loadApprovals();
+    if (canViewHrmsSubmodule(user, 'settings', activeRole)) {
+      callRpc('getHrmsSettings').then(s => { if (s && active) setHrmsSettings(s); }).catch(() => {});
+    }
     return () => { active = false; };
   }, [user, activeRole, loadDashboard, loadEmployees, loadApprovals]);
 
@@ -594,10 +597,29 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
   // -------------------------------------------------------------
   // Employee Actions
   // -------------------------------------------------------------
+  const getNextEmployeeIdSuggestion = useCallback(() => {
+    const prefix = String(hrmsSettings?.employee_id_prefix ?? 'EMP-');
+    const padLen = Math.max(1, Math.min(6, Number(hrmsSettings?.employee_id_padding || 3)));
+    const configuredNext = Number(hrmsSettings?.employee_id_next_seq || 0);
+    let maxExisting = 0;
+    employees.forEach(emp => {
+      const eid = String(emp.employee_id || '');
+      if (prefix && !eid.startsWith(prefix)) return;
+      const tail = prefix ? eid.slice(prefix.length) : eid;
+      if (/^\d+$/.test(tail)) {
+        const n = Number(tail);
+        if (n > maxExisting) maxExisting = n;
+      }
+    });
+    const nextNum = Math.max(1, configuredNext, maxExisting + 1);
+    return `${prefix}${String(nextNum).padStart(padLen, '0')}`;
+  }, [hrmsSettings?.employee_id_prefix, hrmsSettings?.employee_id_next_seq, hrmsSettings?.employee_id_padding, employees]);
+
   const handleOpenAddEmployee = () => {
     setEditingEmployee(null);
     setEmployeeFormData({
-      employee_id: `EMP-${Math.floor(1000 + Math.random() * 9000)}`,
+      employee_id: getNextEmployeeIdSuggestion(),
+      previous_employee_id: '',
       name: '',
       designation: 'Site Engineer',
       department: 'Site Operations',
@@ -644,6 +666,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
     }
     setEmployeeFormData({
       employee_id: emp.employee_id,
+      previous_employee_id: emp.employee_id,
       name: emp.name,
       designation: emp.designation || '',
       department: emp.department || 'Operations',
@@ -3405,9 +3428,35 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                       {ann.is_pinned ? <Bell className="w-4 h-4 text-primary" /> : null}
                       <span className="text-xs font-bold text-foreground">{ann.title}</span>
                     </div>
-                    <Badge variant="outline" className="text-[10px] font-semibold uppercase">
-                      {ann.category}
-                    </Badge>
+                    <div className="flex items-center gap-2">
+                      <Badge variant="outline" className="text-[10px] font-semibold uppercase">
+                        {ann.category}
+                      </Badge>
+                      {isHR && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setConfirmDialog({
+                            title: 'Delete Notice / Announcement',
+                            message: `Permanently delete "${ann.title}"? This notice will be removed from HR Policies and Dashboard.`,
+                            confirmLabel: 'Delete Notice',
+                            onConfirm: async () => {
+                              try {
+                                await callRpc('deleteHrmsAnnouncement', { id: ann.id });
+                                showToast('Notice deleted.');
+                                await Promise.all([loadAnnouncementsAndSettings(), loadDashboard()]);
+                              } catch (err) {
+                                showToast(err?.message || 'Failed to delete notice', 'error');
+                              }
+                            }
+                          })}
+                          className="h-7 w-7 p-0 text-rose-500 hover:text-rose-600 hover:bg-rose-500/10"
+                          title="Delete Notice"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </Button>
+                      )}
+                    </div>
                   </CardHeader>
                   <CardContent className="p-4 space-y-2 text-xs">
                     <p className="text-foreground whitespace-pre-wrap">{ann.content}</p>
@@ -4039,6 +4088,50 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                   </div>
                 </div>
 
+                {/* Custom Employee ID Series */}
+                <div className="pt-4 border-t border-border space-y-3">
+                  <div className="text-xs font-bold uppercase tracking-wider text-primary flex items-center gap-2">
+                    <Users className="w-3.5 h-3.5" />
+                    Employee ID Series
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+                    <div>
+                      <label className="font-semibold text-foreground">Employee ID Prefix</label>
+                      <Input
+                        value={hrmsSettings.employee_id_prefix ?? 'EMP-'}
+                        onChange={(e) => setHrmsSettings({ ...hrmsSettings, employee_id_prefix: e.target.value })}
+                        placeholder="e.g. LAIPL- or EMP-"
+                        className="mt-1 h-9 text-xs font-mono"
+                      />
+                      <p className="text-[11px] text-muted-foreground mt-0.5">Default prefix when adding new employees (still editable per employee).</p>
+                    </div>
+                    <div>
+                      <label className="font-semibold text-foreground">Next Sequence Number</label>
+                      <Input
+                        type="number"
+                        min="1"
+                        value={hrmsSettings.employee_id_next_seq || ''}
+                        onChange={(e) => setHrmsSettings({ ...hrmsSettings, employee_id_next_seq: e.target.value })}
+                        placeholder="Auto (max + 1)"
+                        className="mt-1 h-9 text-xs font-mono"
+                      />
+                      <p className="text-[11px] text-muted-foreground mt-0.5">Minimum starting number for next employee ID.</p>
+                    </div>
+                    <div>
+                      <label className="font-semibold text-foreground">Zero-Pad Digits</label>
+                      <Input
+                        type="number"
+                        min="1"
+                        max="6"
+                        value={hrmsSettings.employee_id_padding || '3'}
+                        onChange={(e) => setHrmsSettings({ ...hrmsSettings, employee_id_padding: e.target.value })}
+                        className="mt-1 h-9 text-xs font-mono"
+                      />
+                      <p className="text-[11px] text-muted-foreground mt-0.5">e.g. 3 → {`${hrmsSettings.employee_id_prefix ?? 'EMP-'}001`}</p>
+                    </div>
+                  </div>
+                </div>
+
                 {/* Automated Reminders & Comp-Off Rules */}
                 <div className="pt-4 border-t border-border space-y-4">
                   <div className="text-xs font-bold uppercase tracking-wider text-primary flex items-center gap-2">
@@ -4344,9 +4437,12 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                       <Input
                         value={employeeFormData.employee_id}
                         onChange={(e) => setEmployeeFormData({ ...employeeFormData, employee_id: e.target.value })}
-                        disabled={!!editingEmployee}
+                        placeholder="e.g. LAIPL-035 or EMP-001"
                         className="mt-1 h-8 text-xs font-mono"
                       />
+                      <p className="text-[10px] text-muted-foreground mt-0.5">
+                        Enter any custom Employee ID/series. Default prefix can be set in HRMS Settings.
+                      </p>
                     </div>
                     <div>
                       <label className="font-medium text-foreground">Full Name *</label>

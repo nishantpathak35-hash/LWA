@@ -1256,21 +1256,31 @@ export async function saveHrmsEmployee(params, session) {
   const data = unwrap(params);
 
   const empId = String(data.employee_id || '').trim();
+  const prevEmpId = String(data.previous_employee_id || '').trim();
   const empName = String(data.name || '').trim();
   if (!empName || !empId) {
     throw new Error('Employee ID and Name are required');
   }
 
+  const isRenamingId = Boolean(prevEmpId && prevEmpId !== empId);
+  if (isRenamingId) {
+    const conflict = await queryGet(`SELECT id FROM site_employees WHERE employee_id = ? LIMIT 1`, [empId]);
+    if (conflict) {
+      throw new Error(`Duplicate employee prevented: Employee ID "${empId}" is already assigned.`);
+    }
+  }
+
+  const lookupId = isRenamingId ? prevEmpId : empId;
   const cleanEmail = data.email ? String(data.email).trim().toLowerCase() : '';
   const existing = await queryGet(
     `SELECT id, employee_id, email, user_email, photo_url FROM site_employees
      WHERE employee_id = ? OR (? <> '' AND (LOWER(email) = LOWER(?) OR LOWER(user_email) = LOWER(?)))
      ORDER BY CASE WHEN employee_id <> ? THEN 0 ELSE 1 END
      LIMIT 1`,
-    [empId, cleanEmail, cleanEmail, cleanEmail, empId]
+    [lookupId, cleanEmail, cleanEmail, cleanEmail, lookupId]
   );
 
-  if (existing && existing.employee_id !== empId) {
+  if (existing && existing.employee_id !== lookupId) {
     throw new Error(`Duplicate employee prevented: Email "${cleanEmail}" is already assigned to ${existing.employee_id}.`);
   }
 
@@ -1290,6 +1300,46 @@ export async function saveHrmsEmployee(params, session) {
   const normalizedExitStatus = normalizedStatus === 'terminated' ? 'terminated' : (normalizedStatus === 'inactive' ? 'relieved' : (normalizedStatus === 'on_notice' ? 'on_notice' : 'active'));
 
   if (existing) {
+    // If Employee ID was customized/renamed, cascade the new ID across child tables first
+    if (isRenamingId) {
+      await queryRun(`UPDATE site_employees SET employee_id = ? WHERE employee_id = ?`, [empId, prevEmpId]);
+      const childTables = [
+        'site_project_allocations',
+        'site_attendance_records',
+        'site_attendance_regularisations',
+        'hrms_leave_balances',
+        'hrms_leave_requests',
+        'hrms_comp_off_requests',
+        'hrms_shift_requests',
+        'hrms_documents',
+        'hrms_onboarding_tasks',
+        'hrms_salary_structures',
+        'hrms_payslips',
+        'hrms_payroll_adjustments',
+        'hrms_tax_declarations',
+        'hrms_fnf_settlements',
+        'hrms_goals',
+        'hrms_appraisals',
+        'hrms_expense_claims',
+        'hrms_loans_advances',
+        'hrms_assets',
+        'hrms_helpdesk_tickets',
+        'hrms_generated_letters',
+        'users'
+      ];
+      for (const tbl of childTables) {
+        try {
+          await queryRun(`UPDATE ${tbl} SET employee_id = ? WHERE employee_id = ?`, [empId, prevEmpId]);
+        } catch {}
+      }
+      try {
+        await queryRun(
+          `UPDATE attachments SET entity_id = ? WHERE entity_id = ? AND entity_type IN ('hrms_document', 'hrms_expense')`,
+          [empId, prevEmpId]
+        );
+      } catch {}
+    }
+
     // Update existing employee
     await queryRun(`
       UPDATE site_employees SET

@@ -6,7 +6,7 @@ import {
   Button, Input, Select, Badge, Dialog, Textarea,
   Table, TableHeader, TableBody, TableRow, TableHead, TableCell
 } from '../../ui/core';
-import { Receipt, CreditCard, Plus, Download, CheckCircle2, XCircle, RefreshCw, Eye } from 'lucide-react';
+import { Receipt, CreditCard, Plus, Download, CheckCircle2, XCircle, RefreshCw, Eye, Trash2 } from 'lucide-react';
 import { cn } from '../../../app/lib/utils';
 import { downloadProtectedFile, previewProtectedFile } from './HrmsDocumentsOnboarding';
 
@@ -380,6 +380,26 @@ export function HrmsExpensesLoansSection({ employees = [], callRpc, isHR, canAcc
                         )}
                         {!selfEmployeeId && allowMarkPaidExp && c.status === 'approved' && (
                           <Button size="sm" onClick={() => openExpenseReviewModal(c, 'mark_paid')} className="h-7 px-3 text-[11px]">Mark Paid</Button>
+                        )}
+                        {c.status !== 'reimbursed' && ((isHR && !selfEmployeeId) || c.status === 'pending') && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={async () => {
+                              if (typeof window !== 'undefined' && !window.confirm(`Delete expense claim of ₹${Number(c.amount || 0).toLocaleString('en-IN')} (${c.category})?`)) return;
+                              try {
+                                await callRpc('deleteExpenseClaim', { claim_id: c.id });
+                                showToast('Expense claim deleted.');
+                                loadData();
+                              } catch (err) {
+                                showToast(err?.message || 'Failed to delete expense claim', 'error');
+                              }
+                            }}
+                            className="h-7 px-2 text-rose-500 hover:text-rose-600 hover:bg-rose-500/10"
+                            title="Delete Expense Claim"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </Button>
                         )}
                       </TableCell>
                     </TableRow>
