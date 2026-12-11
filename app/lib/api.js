@@ -98,7 +98,8 @@ export {
   generateMonthlyPayslips,
   listPayslips,
   updatePayslip,
-  getEmployeeSelfDashboard
+  getEmployeeSelfDashboard,
+  getAbsentEmployeesReport
 } from './api/hrms.js';
 
 export {

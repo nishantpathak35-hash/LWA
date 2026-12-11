@@ -273,6 +273,7 @@ export const RPC_CONTRACT = Object.freeze({
   listPayslips: {"args":1,"sessionIndex":1,"access":"internal"},
   updatePayslip: {"args":1,"sessionIndex":1,"access":"internal"},
   getEmployeeSelfDashboard: {"args":1,"sessionIndex":1,"access":"internal"},
+  getAbsentEmployeesReport: {"args":1,"sessionIndex":1,"access":"internal"},
   getTaxDeclaration: {"args":1,"sessionIndex":1,"access":"internal"},
   listTaxDeclarations: {"args":1,"sessionIndex":1,"access":"internal"},
   saveTaxDeclaration: {"args":1,"sessionIndex":1,"access":"internal"},

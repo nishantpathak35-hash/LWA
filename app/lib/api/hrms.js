@@ -1142,8 +1142,16 @@ export async function listHrmsEmployees(params, session) {
   }
 
   if (filter.status && filter.status !== 'all') {
-    query += ` AND e.status = ?`;
-    args.push(filter.status);
+    if (filter.status === 'on_notice') {
+      query += ` AND (e.status = 'on_notice' OR e.exit_status = 'on_notice')`;
+    } else if (filter.status === 'inactive') {
+      query += ` AND (e.status = 'inactive' OR e.exit_status = 'relieved')`;
+    } else if (filter.status === 'terminated') {
+      query += ` AND (e.status = 'terminated' OR e.exit_status = 'terminated')`;
+    } else {
+      query += ` AND e.status = ?`;
+      args.push(filter.status);
+    }
   }
 
   if (filter.project && filter.project !== 'all') {
@@ -4592,5 +4600,208 @@ export async function getEmployeeSelfDashboard(params, session) {
     latestPayslip: latestPayslip || null,
     leaveBalances,
     compOffAvailable: Number(compRow?.available || 0)
+  };
+}
+
+/**
+ * Absent Employee Report across a date range with defense-in-depth validation:
+ * - Layer 1: Auth + HRMS access / manager / self scoping
+ * - Layer 2: Strict YYYY-MM-DD date validation, startDate <= endDate, <= 90-day cap
+ * - Layer 3: Cross-checks active staff against site_attendance_records, approved leaves,
+ *            company holidays, employee weekly_off, and joining_date.
+ */
+export async function getAbsentEmployeesReport(params = {}, session) {
+  requireAuth(session);
+  requireHrmsTabNotDenied(session.user, 'absent_report');
+  const roles = (session.user?.roles || []).map(r => String(r).toLowerCase().trim());
+  const isHR = isHRAuthorized(session.user);
+  const isMgrRole = isHR
+    || hasUserPermission(session.user, 'hrms')
+    || roles.some(r => ['pm', 'manager', 'site_supervisor', 'finance', 'accountant'].includes(r));
+  await initHrmsTables();
+
+  const raw = unwrap(params);
+  const today = getISTToday();
+  const dateRe = /^\d{4}-\d{2}-\d{2}$/;
+  const startDate = dateRe.test(String(raw.startDate || '')) ? String(raw.startDate) : today;
+  const endDate = dateRe.test(String(raw.endDate || '')) ? String(raw.endDate) : today;
+
+  if (startDate > endDate) {
+    throw new Error('VALIDATION: Start date cannot be after end date.');
+  }
+
+  const startMs = Date.parse(`${startDate}T00:00:00Z`);
+  const endMs = Date.parse(`${endDate}T00:00:00Z`);
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) {
+    throw new Error('VALIDATION: Invalid date format.');
+  }
+  const daySpan = Math.floor((endMs - startMs) / 86400000) + 1;
+  if (daySpan > 90) {
+    throw new Error('VALIDATION: Absent report range cannot exceed 90 days.');
+  }
+
+  const departmentFilter = raw.department && raw.department !== 'all' ? String(raw.department).trim() : '';
+  const projectFilter = raw.project && raw.project !== 'all' ? String(raw.project).trim() : '';
+  const employeeIdFilter = raw.employeeId && raw.employeeId !== 'all' ? String(raw.employeeId).trim() : '';
+  const includeWeekOffs = Boolean(raw.includeWeekOffs);
+  const includeHolidays = Boolean(raw.includeHolidays);
+
+  let empSql = `
+    SELECT e.employee_id, e.name, e.department, e.designation, e.status, e.exit_status,
+      e.weekly_off, e.joining_date, e.reporting_manager, e.email, e.user_email,
+      COALESCE(
+        (SELECT a.project FROM site_project_allocations a WHERE a.employee_id = e.employee_id AND a.is_primary = 1 AND a.status = 'active' LIMIT 1),
+        ''
+      ) as primary_project
+    FROM site_employees e
+    WHERE e.status IN ('active', 'on_leave', 'on_notice')
+      AND COALESCE(e.exit_status, 'active') NOT IN ('terminated', 'relieved')
+  `;
+  const empArgs = [];
+
+  if (!isHR) {
+    if (isMgrRole) {
+      empSql += ` AND (LOWER(e.reporting_manager) = LOWER(?) OR LOWER(e.email) = LOWER(?) OR LOWER(e.user_email) = LOWER(?))`;
+      empArgs.push(session.user.email, session.user.email, session.user.email);
+    } else {
+      empSql += ` AND (LOWER(e.email) = LOWER(?) OR LOWER(e.user_email) = LOWER(?))`;
+      empArgs.push(session.user.email, session.user.email);
+    }
+  }
+
+  if (departmentFilter) {
+    empSql += ` AND e.department = ?`;
+    empArgs.push(departmentFilter);
+  }
+  if (employeeIdFilter) {
+    empSql += ` AND e.employee_id = ?`;
+    empArgs.push(employeeIdFilter);
+  }
+  if (projectFilter) {
+    empSql += ` AND e.employee_id IN (SELECT employee_id FROM site_project_allocations WHERE project = ? AND status = 'active')`;
+    empArgs.push(projectFilter);
+  }
+  empSql += ` ORDER BY e.name ASC`;
+
+  const [employees, attendanceRows, approvedLeaves, holidays] = await Promise.all([
+    queryAll(empSql, empArgs),
+    queryAll(
+      `SELECT employee_id, date, status, punch_in_time
+       FROM site_attendance_records
+       WHERE date BETWEEN ? AND ?`,
+      [startDate, endDate]
+    ),
+    queryAll(
+      `SELECT employee_id, start_date, end_date, leave_type_code
+       FROM hrms_leave_requests
+       WHERE status = 'approved' AND start_date <= ? AND end_date >= ?`,
+      [endDate, startDate]
+    ),
+    queryAll(
+      `SELECT date, title FROM hrms_holidays WHERE date BETWEEN ? AND ?`,
+      [startDate, endDate]
+    )
+  ]);
+
+  const holidayMap = new Map();
+  holidays.forEach(h => {
+    if (h.date) holidayMap.set(h.date, h.title || 'Company Holiday');
+  });
+
+  const attSet = new Set();
+  attendanceRows.forEach(r => {
+    if (!r.employee_id || !r.date) return;
+    if (r.punch_in_time || ['present', 'half_day', 'on_leave'].includes(String(r.status || '').toLowerCase())) {
+      attSet.add(`${r.employee_id}|${r.date}`);
+    }
+  });
+
+  const leaveMap = new Map();
+  approvedLeaves.forEach(l => {
+    if (!l.employee_id || !l.start_date || !l.end_date) return;
+    const list = leaveMap.get(l.employee_id) || [];
+    list.push({ start: l.start_date, end: l.end_date, code: l.leave_type_code || 'Leave' });
+    leaveMap.set(l.employee_id, list);
+  });
+
+  const dayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+  const summaryMap = new Map();
+  employees.forEach(e => {
+    summaryMap.set(e.employee_id, {
+      employee_id: e.employee_id,
+      name: e.name,
+      department: e.department || 'Operations',
+      designation: e.designation || 'Staff',
+      primary_project: e.primary_project || 'Unassigned',
+      weekly_off: e.weekly_off || 'Sunday',
+      absent_days: 0,
+      present_days: 0,
+      leave_days: 0,
+      absent_dates: []
+    });
+  });
+
+  const absentRecords = [];
+  let totalWorkingDays = 0;
+
+  for (let offset = 0; offset < daySpan; offset++) {
+    const dt = new Date(startMs + offset * 86400000);
+    const dateStr = dt.toISOString().slice(0, 10);
+    const weekdayName = dayNames[dt.getUTCDay()];
+    const isHoliday = holidayMap.has(dateStr);
+    if (isHoliday && !includeHolidays) continue;
+    totalWorkingDays++;
+
+    for (const emp of employees) {
+      const joinDate = dateRe.test(String(emp.joining_date || '')) ? String(emp.joining_date) : '';
+      if (joinDate && dateStr < joinDate) continue;
+
+      const empWeekOff = String(emp.weekly_off || 'Sunday').toLowerCase().trim();
+      if (!includeWeekOffs && empWeekOff === weekdayName) continue;
+
+      const sum = summaryMap.get(emp.employee_id);
+      const key = `${emp.employee_id}|${dateStr}`;
+      if (attSet.has(key)) {
+        sum.present_days++;
+        continue;
+      }
+
+      const empLeaves = leaveMap.get(emp.employee_id) || [];
+      const onLeave = empLeaves.some(lv => dateStr >= lv.start && dateStr <= lv.end);
+      if (onLeave) {
+        sum.leave_days++;
+        continue;
+      }
+
+      sum.absent_days++;
+      sum.absent_dates.push(dateStr);
+      absentRecords.push({
+        date: dateStr,
+        employee_id: emp.employee_id,
+        name: emp.name,
+        department: emp.department || 'Operations',
+        designation: emp.designation || 'Staff',
+        primary_project: emp.primary_project || 'Unassigned',
+        weekly_off: emp.weekly_off || 'Sunday',
+        reason: isHoliday ? `Holiday (${holidayMap.get(dateStr)}) - No Punch` : 'Unexcused / No Punch & No Approved Leave'
+      });
+    }
+  }
+
+  const employeesSummary = Array.from(summaryMap.values())
+    .filter(s => s.absent_days > 0)
+    .sort((a, b) => b.absent_days - a.absent_days || a.name.localeCompare(b.name));
+
+  absentRecords.sort((a, b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name));
+
+  return {
+    startDate,
+    endDate,
+    totalWorkingDays,
+    totalEvaluatedEmployees: employees.length,
+    totalAbsentEmployees: employeesSummary.length,
+    totalAbsentInstances: absentRecords.length,
+    employeesSummary,
+    absentRecords
   };
 }

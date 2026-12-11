@@ -11,7 +11,7 @@ import {
   Users, HardHat, Calendar, Clock, CheckCircle2, XCircle, AlertTriangle,
   FileSpreadsheet, ShieldCheck, Download, Plus, Search, Filter, Lock, Unlock,
   RefreshCw, Briefcase, ChevronRight, Eye, Edit3, Trash2, Check, Send,
-  FileText, Bell, Award, UserPlus, UserMinus, Settings, TrendingUp, MapPin,
+  FileText, Bell, Award, UserPlus, UserMinus, UserX, Settings, TrendingUp, MapPin,
   Camera, AlertCircle, Sparkles, Building2, ExternalLink, IndianRupee, Cake, Mail, ClipboardCheck,
   Receipt, Laptop, LifeBuoy, Network
 } from 'lucide-react';
@@ -36,7 +36,7 @@ import HrmsUsersAccessSection from './hrms/HrmsUsersAccessSection';
 
 const SUBMODULE_GROUPS = [
   { id: 'people', label: 'Overview & Staff', tabs: ['dashboard', 'directory', 'allocation', 'documents', 'onboarding_exit', 'hr_letters', 'org_chart'] },
-  { id: 'time', label: 'Time & Leave', tabs: ['attendance', 'live_tracking', 'leave', 'leave_automation', 'comp_off', 'shifts', 'holidays', 'approvals'] },
+  { id: 'time', label: 'Time & Leave', tabs: ['attendance', 'absent_report', 'live_tracking', 'leave', 'leave_automation', 'comp_off', 'shifts', 'holidays', 'approvals'] },
   { id: 'payroll', label: 'Payroll & Tax', tabs: ['salary_payslips', 'tax_compliance', 'expenses_loans', 'payroll_export'] },
   { id: 'growth', label: 'Operations & Growth', tabs: ['pms', 'assets', 'helpdesk', 'policies', 'analytics'] },
   { id: 'config', label: 'Settings', tabs: ['settings', 'users_access'] }
@@ -48,6 +48,7 @@ const SUBMODULES = [
   { id: 'directory', label: 'Employee Directory', icon: Users },
   { id: 'allocation', label: 'Site & Project Allocation', icon: HardHat },
   { id: 'attendance', label: 'Attendance Management', icon: Clock },
+  { id: 'absent_report', label: 'Absent Employee Report', icon: UserX },
   { id: 'live_tracking', label: 'Live Attendance & Tracking', icon: MapPin },
   { id: 'leave', label: 'Leave Management', icon: Calendar },
   { id: 'leave_automation', label: 'Accrual & Workflows', icon: ShieldCheck },
@@ -183,6 +184,14 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
   const [attendanceStartDate, setAttendanceStartDate] = useState(getISTDateStr);
   const [attendanceEndDate, setAttendanceEndDate] = useState(getISTDateStr);
   const [attendanceEmployeeFilter, setAttendanceEmployeeFilter] = useState('all');
+  const [attendanceStatusFilter, setAttendanceStatusFilter] = useState('all');
+  const [absentReportData, setAbsentReportData] = useState(null);
+  const [absentReportLoading, setAbsentReportLoading] = useState(false);
+  const [absentStartDate, setAbsentStartDate] = useState(getISTDateStr);
+  const [absentEndDate, setAbsentEndDate] = useState(getISTDateStr);
+  const [absentIncludeWeekOffs, setAbsentIncludeWeekOffs] = useState(false);
+  const [absentIncludeHolidays, setAbsentIncludeHolidays] = useState(false);
+  const [absentViewMode, setAbsentViewMode] = useState('summary');
   const [hrSelfieModal, setHrSelfieModal] = useState(null);
   const [hrMapModal, setHrMapModal] = useState(null);
   const [payrollMonth, setPayrollMonth] = useState(new Date().getMonth() + 1);
@@ -395,6 +404,27 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
     }
   }, [callRpc, attendanceStartDate, attendanceEndDate, projectFilter, attendanceEmployeeFilter]);
 
+  const loadAbsentReport = useCallback(async () => {
+    setAbsentReportLoading(true);
+    try {
+      const res = await callRpc('getAbsentEmployeesReport', {
+        startDate: absentStartDate,
+        endDate: absentEndDate,
+        department: deptFilter,
+        project: projectFilter,
+        employeeId: attendanceEmployeeFilter,
+        includeWeekOffs: absentIncludeWeekOffs,
+        includeHolidays: absentIncludeHolidays
+      });
+      if (res) setAbsentReportData(res);
+    } catch (err) {
+      console.error('Failed to load absent report:', err);
+      showToast(err?.message || 'Failed to load absent employee report.', 'error');
+    } finally {
+      setAbsentReportLoading(false);
+    }
+  }, [callRpc, absentStartDate, absentEndDate, deptFilter, projectFilter, attendanceEmployeeFilter, absentIncludeWeekOffs, absentIncludeHolidays]);
+
   const loadLeaveData = useCallback(async () => {
     try {
       const [types, reqs] = await Promise.all([
@@ -462,6 +492,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
 
   const loadTabSpecificData = useCallback(async (tabId) => {
     if (tabId === 'attendance' || tabId === 'live_tracking') await loadAttendance();
+    else if (tabId === 'absent_report') await loadAbsentReport();
     else if (tabId === 'leave') await loadLeaveData();
     else if (tabId === 'analytics') {
       await Promise.all([
@@ -479,7 +510,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
     else if (tabId === 'shifts' || tabId === 'holidays') await loadShiftsAndHolidays();
     else if (tabId === 'policies' || tabId === 'settings') await loadAnnouncementsAndSettings();
     else if (tabId === 'payroll_export') await loadPayrollExport();
-  }, [canAccessPayroll, callRpc, loadAttendance, loadLeaveData, loadShiftsAndHolidays, loadAnnouncementsAndSettings, loadPayrollExport]);
+  }, [canAccessPayroll, callRpc, loadAttendance, loadAbsentReport, loadLeaveData, loadShiftsAndHolidays, loadAnnouncementsAndSettings, loadPayrollExport]);
 
   // Manual full refresh handler
   const refreshCurrentTab = useCallback(async () => {
@@ -1032,11 +1063,26 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
         (e.email && e.email.toLowerCase().includes(searchQuery.toLowerCase())) ||
         (e.designation && e.designation.toLowerCase().includes(searchQuery.toLowerCase()));
       const matchDept = deptFilter === 'all' || e.department === deptFilter;
-      const matchStatus = statusFilter === 'all' || e.status === statusFilter;
+      const empSt = String(e.status || 'active').toLowerCase();
+      const empExit = String(e.exit_status || 'active').toLowerCase();
+      const matchStatus = statusFilter === 'all'
+        || (statusFilter === 'on_notice' ? (empSt === 'on_notice' || empExit === 'on_notice')
+          : statusFilter === 'inactive' ? (empSt === 'inactive' || empExit === 'relieved')
+          : statusFilter === 'terminated' ? (empSt === 'terminated' || empExit === 'terminated')
+          : e.status === statusFilter);
       const matchProj = projectFilter === 'all' || e.primary_project === projectFilter;
       return matchSearch && matchDept && matchStatus && matchProj;
     });
   }, [employees, searchQuery, deptFilter, statusFilter, projectFilter]);
+
+  const filteredAttendanceRecords = useMemo(() => {
+    return attendanceRecords.filter(rec => {
+      if (attendanceStatusFilter === 'all') return true;
+      if (attendanceStatusFilter === 'missing_punch_out') return Boolean(rec.punch_in_time && !rec.punch_out_time);
+      if (attendanceStatusFilter === 'flagged') return Boolean(rec.is_flagged);
+      return rec.status === attendanceStatusFilter;
+    });
+  }, [attendanceRecords, attendanceStatusFilter]);
 
   // -------------------------------------------------------------
   // Render
@@ -1189,7 +1235,10 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
           <div className="space-y-6">
             {/* KPI Cards */}
             <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3.5">
-              <Card className="bg-card border-border shadow-xs">
+              <Card
+                className="bg-card border-border shadow-xs cursor-pointer hover:border-primary/50 transition-colors"
+                onClick={() => { setStatusFilter('all'); setDeptFilter('all'); setProjectFilter('all'); setActiveTab('directory'); }}
+              >
                 <CardContent className="p-4">
                   <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Total Workforce</span>
                   <div className="text-2xl font-bold mt-1 text-foreground">{dashboardData?.workforce?.total ?? 0}</div>
@@ -1199,7 +1248,18 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                 </CardContent>
               </Card>
 
-              <Card className="bg-card border-border shadow-xs">
+              <Card
+                className="bg-card border-border shadow-xs cursor-pointer hover:border-emerald-500/50 transition-colors"
+                onClick={() => {
+                  const todayStr = getISTDateStr();
+                  setAttendanceStartDate(todayStr);
+                  setAttendanceEndDate(todayStr);
+                  setAttendanceEmployeeFilter('all');
+                  setProjectFilter('all');
+                  setAttendanceStatusFilter('present');
+                  setActiveTab('attendance');
+                }}
+              >
                 <CardContent className="p-4">
                   <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Present Today</span>
                   <div className="text-2xl font-bold mt-1 text-emerald-500">{dashboardData?.workforce?.presentToday ?? 0}</div>
@@ -1209,7 +1269,18 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                 </CardContent>
               </Card>
 
-              <Card className="bg-card border-border shadow-xs">
+              <Card
+                className="bg-card border-border shadow-xs cursor-pointer hover:border-rose-500/50 transition-colors"
+                onClick={() => {
+                  const todayStr = getISTDateStr();
+                  setAbsentStartDate(todayStr);
+                  setAbsentEndDate(todayStr);
+                  setDeptFilter('all');
+                  setProjectFilter('all');
+                  setAttendanceEmployeeFilter('all');
+                  setActiveTab('absent_report');
+                }}
+              >
                 <CardContent className="p-4">
                   <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Absent Today</span>
                   <div className="text-2xl font-bold mt-1 text-rose-500">{dashboardData?.workforce?.absentToday ?? 0}</div>
@@ -1219,7 +1290,10 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                 </CardContent>
               </Card>
 
-              <Card className="bg-card border-border shadow-xs">
+              <Card
+                className="bg-card border-border shadow-xs cursor-pointer hover:border-amber-500/50 transition-colors"
+                onClick={() => { setLeaveStatusFilter('approved'); setActiveTab('leave'); }}
+              >
                 <CardContent className="p-4">
                   <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">On Leave Today</span>
                   <div className="text-2xl font-bold mt-1 text-amber-500">{dashboardData?.workforce?.onLeaveToday ?? 0}</div>
@@ -1229,7 +1303,18 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                 </CardContent>
               </Card>
 
-              <Card className="bg-card border-border shadow-xs">
+              <Card
+                className="bg-card border-border shadow-xs cursor-pointer hover:border-primary/50 transition-colors"
+                onClick={() => {
+                  const todayStr = getISTDateStr();
+                  setAttendanceStartDate(todayStr);
+                  setAttendanceEndDate(todayStr);
+                  setAttendanceEmployeeFilter('all');
+                  setProjectFilter('all');
+                  setAttendanceStatusFilter('all');
+                  setActiveTab('attendance');
+                }}
+              >
                 <CardContent className="p-4">
                   <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Attendance Rate</span>
                   <div className="text-2xl font-bold mt-1 text-primary">{dashboardData?.workforce?.attendancePercentage ?? 0}%</div>
@@ -1237,7 +1322,18 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                 </CardContent>
               </Card>
 
-              <Card className="bg-card border-border shadow-xs">
+              <Card
+                className="bg-card border-border shadow-xs cursor-pointer hover:border-amber-500/50 transition-colors"
+                onClick={() => {
+                  const todayStr = getISTDateStr();
+                  setAttendanceStartDate(todayStr);
+                  setAttendanceEndDate(todayStr);
+                  setAttendanceEmployeeFilter('all');
+                  setProjectFilter('all');
+                  setAttendanceStatusFilter('missing_punch_out');
+                  setActiveTab('attendance');
+                }}
+              >
                 <CardContent className="p-4">
                   <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Missing Punch-out</span>
                   <div className="text-2xl font-bold mt-1 text-amber-400">{dashboardData?.workforce?.missingPunchOutToday ?? 0}</div>
@@ -1245,7 +1341,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                 </CardContent>
               </Card>
 
-              <Card className="bg-card border-border shadow-xs cursor-pointer hover:border-primary/40" onClick={() => setActiveTab('approvals')}>
+              <Card className="bg-card border-border shadow-xs cursor-pointer hover:border-primary/40 transition-colors" onClick={() => setActiveTab('approvals')}>
                 <CardContent className="p-4">
                   <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Pending Approvals</span>
                   <div className="text-2xl font-bold mt-1 text-purple-400">{dashboardData?.pendingApprovals?.total ?? 0}</div>
@@ -1258,23 +1354,38 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
 
             {/* Workforce Classification & Leave Stats Summary */}
             <div className="grid grid-cols-2 md:grid-cols-5 gap-3 text-xs">
-              <div className="p-3 rounded-lg border border-border bg-card flex items-center justify-between">
+              <div
+                className="p-3 rounded-lg border border-border bg-card flex items-center justify-between cursor-pointer hover:border-emerald-500/50 transition-colors"
+                onClick={() => { setStatusFilter('active'); setDeptFilter('all'); setProjectFilter('all'); setActiveTab('directory'); }}
+              >
                 <span className="text-muted-foreground">Strictly Active</span>
                 <span className="font-bold text-emerald-500">{dashboardData?.workforce?.strictlyActive ?? 0}</span>
               </div>
-              <div className="p-3 rounded-lg border border-border bg-card flex items-center justify-between">
+              <div
+                className="p-3 rounded-lg border border-border bg-card flex items-center justify-between cursor-pointer hover:border-purple-500/50 transition-colors"
+                onClick={() => { setStatusFilter('on_notice'); setDeptFilter('all'); setProjectFilter('all'); setActiveTab('directory'); }}
+              >
                 <span className="text-muted-foreground">On Notice</span>
                 <span className="font-bold text-purple-500">{dashboardData?.workforce?.onNotice ?? 0}</span>
               </div>
-              <div className="p-3 rounded-lg border border-border bg-card flex items-center justify-between">
+              <div
+                className="p-3 rounded-lg border border-border bg-card flex items-center justify-between cursor-pointer hover:border-slate-500/50 transition-colors"
+                onClick={() => { setStatusFilter('inactive'); setDeptFilter('all'); setProjectFilter('all'); setActiveTab('directory'); }}
+              >
                 <span className="text-muted-foreground">Inactive / Relieved</span>
                 <span className="font-bold text-slate-500">{dashboardData?.workforce?.inactive ?? 0}</span>
               </div>
-              <div className="p-3 rounded-lg border border-border bg-card flex items-center justify-between">
+              <div
+                className="p-3 rounded-lg border border-border bg-card flex items-center justify-between cursor-pointer hover:border-rose-500/50 transition-colors"
+                onClick={() => { setStatusFilter('terminated'); setDeptFilter('all'); setProjectFilter('all'); setActiveTab('directory'); }}
+              >
                 <span className="text-muted-foreground">Terminated</span>
                 <span className="font-bold text-rose-500">{dashboardData?.workforce?.terminated ?? 0}</span>
               </div>
-              <div className="p-3 rounded-lg border border-border bg-card flex items-center justify-between cursor-pointer" onClick={() => setActiveTab('onboarding_exit')}>
+              <div
+                className="p-3 rounded-lg border border-border bg-card flex items-center justify-between cursor-pointer hover:border-amber-500/50 transition-colors"
+                onClick={() => setActiveTab('onboarding_exit')}
+              >
                 <span className="text-muted-foreground">Onboarding Pending</span>
                 <span className="font-bold text-amber-500">{dashboardData?.workforce?.onboardingPending ?? 0}</span>
               </div>
@@ -1405,7 +1516,18 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                         dashboardData.siteBreakdown.map((s, idx) => {
                           const pct = s.allocated > 0 ? Math.round((s.present / s.allocated) * 100) : 0;
                           return (
-                            <TableRow key={idx}>
+                            <TableRow
+                              key={idx}
+                              className="cursor-pointer hover:bg-muted/40"
+                              onClick={() => {
+                                const todayStr = getISTDateStr();
+                                setProjectFilter(s.project);
+                                setAttendanceStartDate(todayStr);
+                                setAttendanceEndDate(todayStr);
+                                setAttendanceStatusFilter('all');
+                                setActiveTab('attendance');
+                              }}
+                            >
                               <TableCell className="text-xs font-medium text-foreground">{s.project}</TableCell>
                               <TableCell className="text-xs text-right">{s.allocated}</TableCell>
                               <TableCell className="text-xs text-right text-emerald-500 font-semibold">{s.present}</TableCell>
@@ -1458,7 +1580,16 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                           const total = dashboardData.workforce?.active || 1;
                           const pct = Math.round((d.total_count / total) * 100);
                           return (
-                            <TableRow key={idx}>
+                            <TableRow
+                              key={idx}
+                              className="cursor-pointer hover:bg-muted/40"
+                              onClick={() => {
+                                setDeptFilter(d.department);
+                                setStatusFilter('all');
+                                setProjectFilter('all');
+                                setActiveTab('directory');
+                              }}
+                            >
                               <TableCell className="text-xs font-medium text-foreground">{d.department}</TableCell>
                               <TableCell className="text-xs text-right font-semibold">{d.total_count}</TableCell>
                               <TableCell className="text-xs text-right text-muted-foreground">{pct}%</TableCell>
@@ -1776,6 +1907,14 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                   <option value="all">All Projects</option>
                   {projectList.map(p => <option key={p} value={p}>{p}</option>)}
                 </Select>
+
+                <Select value={attendanceStatusFilter} onChange={(e) => setAttendanceStatusFilter(e.target.value)} className="h-9 text-xs w-full sm:w-44">
+                  <option value="all">All Statuses</option>
+                  <option value="present">Present</option>
+                  <option value="half_day">Half Day</option>
+                  <option value="missing_punch_out">Missing Punch-out</option>
+                  <option value="flagged">Flagged</option>
+                </Select>
               </div>
 
               <Button
@@ -1793,7 +1932,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                     { label: 'Status', key: 'status' },
                     { label: 'Location', key: 'punch_in_address' }
                   ];
-                  exportToCSV(`PTS_Attendance_${attendanceStartDate}_to_${attendanceEndDate}.csv`, cols, attendanceRecords);
+                  exportToCSV(`PTS_Attendance_${attendanceStartDate}_to_${attendanceEndDate}.csv`, cols, filteredAttendanceRecords);
                 }}
                 className="gap-1.5 text-xs h-9"
               >
@@ -1820,14 +1959,14 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {attendanceRecords.length === 0 ? (
+                    {filteredAttendanceRecords.length === 0 ? (
                       <TableRow>
                         <TableCell colSpan={9} className="text-center py-10 text-xs text-muted-foreground">
                           No attendance records found for {attendanceStartDate} to {attendanceEndDate}.
                         </TableCell>
                       </TableRow>
                     ) : (
-                      attendanceRecords.map(rec => (
+                      filteredAttendanceRecords.map(rec => (
                         <TableRow key={rec.id}>
                           <TableCell className="text-xs font-mono whitespace-nowrap">{rec.date}</TableCell>
                           <TableCell>
@@ -1992,6 +2131,330 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                 </CardContent>
               </Card>
             </div>
+          </div>
+        )}
+
+        {/* ───────────────────────────────────────────────────────── */}
+        {/* TAB: ABSENT EMPLOYEE REPORT */}
+        {/* ───────────────────────────────────────────────────────── */}
+        {activeTab === 'absent_report' && (
+          <div className="space-y-4">
+            <div className="p-4 rounded-xl border border-border bg-card flex flex-wrap items-center justify-between gap-3 shadow-xs">
+              <div className="flex flex-wrap items-center gap-2 flex-1">
+                <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                  <UserX className="w-4 h-4 text-rose-500" />
+                  From:
+                </span>
+                <Input
+                  type="date"
+                  value={absentStartDate}
+                  max={absentEndDate}
+                  onChange={(e) => setAbsentStartDate(e.target.value)}
+                  className="h-9 text-xs w-[135px] sm:w-36"
+                />
+                <span className="text-xs font-semibold text-foreground">To:</span>
+                <Input
+                  type="date"
+                  value={absentEndDate}
+                  min={absentStartDate}
+                  onChange={(e) => setAbsentEndDate(e.target.value)}
+                  className="h-9 text-xs w-[135px] sm:w-36"
+                />
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-9 text-xs"
+                  onClick={() => {
+                    const t = getISTDateStr();
+                    setAbsentStartDate(t);
+                    setAbsentEndDate(t);
+                  }}
+                >
+                  Today
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-9 text-xs"
+                  onClick={() => {
+                    const end = getISTDateStr();
+                    const d = new Date(`${end}T00:00:00Z`);
+                    d.setUTCDate(d.getUTCDate() - 6);
+                    setAbsentStartDate(d.toISOString().slice(0, 10));
+                    setAbsentEndDate(end);
+                  }}
+                >
+                  Last 7d
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-9 text-xs"
+                  onClick={() => {
+                    const end = getISTDateStr();
+                    setAbsentStartDate(`${end.slice(0, 8)}01`);
+                    setAbsentEndDate(end);
+                  }}
+                >
+                  This Month
+                </Button>
+
+                <Select value={deptFilter} onChange={(e) => setDeptFilter(e.target.value)} className="h-9 text-xs w-40">
+                  <option value="all">All Departments</option>
+                  {departmentsList.map(d => <option key={d} value={d}>{d}</option>)}
+                </Select>
+
+                <Select value={projectFilter} onChange={(e) => setProjectFilter(e.target.value)} className="h-9 text-xs w-40">
+                  <option value="all">All Projects</option>
+                  {projectList.map(p => <option key={p} value={p}>{p}</option>)}
+                </Select>
+
+                <Select value={attendanceEmployeeFilter} onChange={(e) => setAttendanceEmployeeFilter(e.target.value)} className="h-9 text-xs w-44">
+                  <option value="all">All Employees</option>
+                  {employees.map(emp => (
+                    <option key={emp.employee_id} value={emp.employee_id}>{emp.name} ({emp.employee_id})</option>
+                  ))}
+                </Select>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer px-2">
+                  <input
+                    type="checkbox"
+                    checked={absentIncludeWeekOffs}
+                    onChange={(e) => setAbsentIncludeWeekOffs(e.target.checked)}
+                    className="rounded border-border"
+                  />
+                  Include Week-offs
+                </label>
+                <label className="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer px-2">
+                  <input
+                    type="checkbox"
+                    checked={absentIncludeHolidays}
+                    onChange={(e) => setAbsentIncludeHolidays(e.target.checked)}
+                    className="rounded border-border"
+                  />
+                  Include Holidays
+                </label>
+                <Button size="sm" onClick={loadAbsentReport} disabled={absentReportLoading} className="gap-1.5 text-xs h-9">
+                  <RefreshCw className={cn('w-3.5 h-3.5', absentReportLoading && 'animate-spin')} />
+                  Generate
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    if (absentViewMode === 'summary') {
+                      exportToCSV(
+                        `PTS_Absent_Summary_${absentStartDate}_to_${absentEndDate}.csv`,
+                        [
+                          { label: 'Employee ID', key: 'employee_id' },
+                          { label: 'Name', key: 'name' },
+                          { label: 'Department', key: 'department' },
+                          { label: 'Designation', key: 'designation' },
+                          { label: 'Primary Project', key: 'primary_project' },
+                          { label: 'Absent Days', key: 'absent_days' },
+                          { label: 'Present Days', key: 'present_days' },
+                          { label: 'Approved Leave Days', key: 'leave_days' },
+                          { label: 'Absent Dates', key: 'absent_dates_text' }
+                        ],
+                        (absentReportData?.employeesSummary || []).map(r => ({
+                          ...r,
+                          absent_dates_text: (r.absent_dates || []).join(', ')
+                        }))
+                      );
+                    } else {
+                      exportToCSV(
+                        `PTS_Absent_Daily_Log_${absentStartDate}_to_${absentEndDate}.csv`,
+                        [
+                          { label: 'Date', key: 'date' },
+                          { label: 'Employee ID', key: 'employee_id' },
+                          { label: 'Name', key: 'name' },
+                          { label: 'Department', key: 'department' },
+                          { label: 'Designation', key: 'designation' },
+                          { label: 'Primary Project', key: 'primary_project' },
+                          { label: 'Reason', key: 'reason' }
+                        ],
+                        absentReportData?.absentRecords || []
+                      );
+                    }
+                  }}
+                  className="gap-1.5 text-xs h-9"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Export CSV
+                </Button>
+              </div>
+            </div>
+
+            {/* Absent Report KPIs */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
+              <Card className="bg-card border-border shadow-xs">
+                <CardContent className="p-4">
+                  <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Working Days Evaluated</span>
+                  <div className="text-2xl font-bold mt-1 text-foreground">{absentReportData?.totalWorkingDays ?? 0}</div>
+                  <p className="text-[11px] text-muted-foreground mt-1">{absentStartDate} to {absentEndDate}</p>
+                </CardContent>
+              </Card>
+              <Card className="bg-card border-border shadow-xs">
+                <CardContent className="p-4">
+                  <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Absent Employees</span>
+                  <div className="text-2xl font-bold mt-1 text-rose-500">{absentReportData?.totalAbsentEmployees ?? 0}</div>
+                  <p className="text-[11px] text-muted-foreground mt-1">Out of {absentReportData?.totalEvaluatedEmployees ?? 0} active staff</p>
+                </CardContent>
+              </Card>
+              <Card className="bg-card border-border shadow-xs">
+                <CardContent className="p-4">
+                  <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Total Absent Days</span>
+                  <div className="text-2xl font-bold mt-1 text-amber-500">{absentReportData?.totalAbsentInstances ?? 0}</div>
+                  <p className="text-[11px] text-muted-foreground mt-1">Unexcused man-days lost</p>
+                </CardContent>
+              </Card>
+              <Card className="bg-card border-border shadow-xs">
+                <CardContent className="p-4">
+                  <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">View Mode</span>
+                  <div className="flex items-center gap-1.5 mt-2">
+                    <Button
+                      size="sm"
+                      variant={absentViewMode === 'summary' ? 'default' : 'outline'}
+                      className="h-7 text-xs flex-1"
+                      onClick={() => setAbsentViewMode('summary')}
+                    >
+                      By Employee
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant={absentViewMode === 'daily' ? 'default' : 'outline'}
+                      className="h-7 text-xs flex-1"
+                      onClick={() => setAbsentViewMode('daily')}
+                    >
+                      Daily Log
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Absent Report Table */}
+            <Card className="bg-card border-border shadow-xs">
+              <CardContent className="p-0 overflow-x-auto">
+                {absentViewMode === 'summary' ? (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="text-xs">Employee</TableHead>
+                        <TableHead className="text-xs">Department &amp; Role</TableHead>
+                        <TableHead className="text-xs">Primary Project</TableHead>
+                        <TableHead className="text-xs text-right">Absent Days</TableHead>
+                        <TableHead className="text-xs text-right">Present Days</TableHead>
+                        <TableHead className="text-xs text-right">Approved Leave</TableHead>
+                        <TableHead className="text-xs">Absent Dates</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {absentReportLoading ? (
+                        <TableRow>
+                          <TableCell colSpan={7} className="text-center py-10 text-xs text-muted-foreground">
+                            Calculating absent employees...
+                          </TableCell>
+                        </TableRow>
+                      ) : (!absentReportData?.employeesSummary || absentReportData.employeesSummary.length === 0) ? (
+                        <TableRow>
+                          <TableCell colSpan={7} className="text-center py-10 text-xs text-muted-foreground">
+                            No absent employees found for {absentStartDate} to {absentEndDate}.
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        absentReportData.employeesSummary.map(row => (
+                          <TableRow key={row.employee_id}>
+                            <TableCell>
+                              <div className="text-xs font-bold text-foreground">{row.name}</div>
+                              <div className="text-[11px] text-muted-foreground font-mono">{row.employee_id}</div>
+                            </TableCell>
+                            <TableCell>
+                              <div className="text-xs text-foreground">{row.department}</div>
+                              <div className="text-[11px] text-muted-foreground">{row.designation}</div>
+                            </TableCell>
+                            <TableCell>
+                              <Badge variant="outline" className="text-[10px] font-semibold border-border">
+                                {row.primary_project}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <Badge variant="outline" className="text-xs font-bold text-rose-500 border-rose-500/30 bg-rose-500/10">
+                                {row.absent_days}d
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="text-xs text-right text-emerald-500 font-semibold">{row.present_days}d</TableCell>
+                            <TableCell className="text-xs text-right text-amber-500 font-semibold">{row.leave_days}d</TableCell>
+                            <TableCell>
+                              <div className="flex flex-wrap gap-1 max-w-xs">
+                                {(row.absent_dates || []).slice(0, 6).map(d => (
+                                  <span key={d} className="px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-600 dark:text-rose-400 font-mono text-[10px]">
+                                    {d}
+                                  </span>
+                                ))}
+                                {(row.absent_dates || []).length > 6 && (
+                                  <span className="text-[10px] text-muted-foreground">+{row.absent_dates.length - 6} more</span>
+                                )}
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="text-xs">Date</TableHead>
+                        <TableHead className="text-xs">Employee</TableHead>
+                        <TableHead className="text-xs">Department</TableHead>
+                        <TableHead className="text-xs">Primary Project</TableHead>
+                        <TableHead className="text-xs">Reason / Status</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {absentReportLoading ? (
+                        <TableRow>
+                          <TableCell colSpan={5} className="text-center py-10 text-xs text-muted-foreground">
+                            Loading daily absent log...
+                          </TableCell>
+                        </TableRow>
+                      ) : (!absentReportData?.absentRecords || absentReportData.absentRecords.length === 0) ? (
+                        <TableRow>
+                          <TableCell colSpan={5} className="text-center py-10 text-xs text-muted-foreground">
+                            No absent records found for {absentStartDate} to {absentEndDate}.
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        absentReportData.absentRecords.map((rec, idx) => (
+                          <TableRow key={`${rec.employee_id}-${rec.date}-${idx}`}>
+                            <TableCell className="text-xs font-mono whitespace-nowrap">{rec.date}</TableCell>
+                            <TableCell>
+                              <div className="text-xs font-bold text-foreground">{rec.name}</div>
+                              <div className="text-[11px] text-muted-foreground font-mono">{rec.employee_id}</div>
+                            </TableCell>
+                            <TableCell className="text-xs text-foreground">{rec.department}</TableCell>
+                            <TableCell>
+                              <Badge variant="outline" className="text-[10px] font-semibold border-border">
+                                {rec.primary_project}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="text-xs text-rose-500">{rec.reason}</TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
+                )}
+              </CardContent>
+            </Card>
           </div>
         )}
 
