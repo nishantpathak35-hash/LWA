@@ -24,6 +24,7 @@ export async function submitPOForApproval(poNo, session) {
     throw new Error(`PO is already in status "${po.approval_status || po.status}" and cannot be submitted again.`);
   }
 
+  const isSuper = AuthService.isSuperAdmin(session?.email);
   const hasExplicitPoPerm = session?.permissions?.pts_po_approve === true || hasUserPermission(session, 'pts_po_approve');
   const userRoles = isSuper
     ? Array.from(new Set([...(session?.roles || []), 'admin', 'director', 'finance', 'procurement', 'proc', 'maker', 'accountant']))
