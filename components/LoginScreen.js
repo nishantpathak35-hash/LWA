@@ -25,12 +25,13 @@ export default function LoginScreen({ inviteToken, clearInvite }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!email || !password) return;
+    if (!email || !password || loading) return;
     setLoading(true);
     setError(null);
     try {
-      await login(email, password);
-    } catch (err) {
+      const ok = await login(email, password);
+      if (!ok) setLoading(false);
+    } catch {
       setLoading(false);
     }
   };

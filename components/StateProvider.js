@@ -418,6 +418,7 @@ export function StateProvider({ children, lightweight = false }) {
               if (!u.roles.includes('admin')) u.roles = [...u.roles, 'admin'];
             }
             setUser(u);
+            setError(null);
             if (Array.isArray(boot.projects)) setProjects(boot.projects);
             if (boot.companySettings) setCompanySettings(boot.companySettings);
           } else {
@@ -434,6 +435,7 @@ export function StateProvider({ children, lightweight = false }) {
             if (!u.roles.includes('admin')) u.roles = [...u.roles, 'admin'];
           }
           setUser(u);
+          setError(null);
           if (bundle.kpis) setKpis(bundle.kpis);
           if (bundle.master) {
             const loadedVendors = bundle.master.vendors || [];
@@ -497,9 +499,12 @@ export function StateProvider({ children, lightweight = false }) {
         localStorage.setItem('lx_auth_token', res.token);
         // Store login timestamp so session-expiry warning can compute time remaining
         localStorage.setItem('lx_login_time', Date.now().toString());
+        setError(null);
+        setLoading(true);
         setToken(res.token);
         return true;
       }
+      setError('Login failed. Please try again.');
       return false;
     } catch (e) {
       setError(e.message || 'Login failed');

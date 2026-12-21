@@ -1009,7 +1009,10 @@ export default function InvoicesView() {
       const st = String(inv.status || '').toLowerCase();
       let matchesTab = true;
       if (statusFilter === 'PENDING') matchesTab = st === 'submitted' || st === 'under review';
+      else if (statusFilter === 'NOT_APPROVED') matchesTab = st !== 'approved' && st !== 'paid';
       else if (statusFilter === 'APPROVED') matchesTab = st === 'approved';
+      else if (statusFilter === 'UNPOSTED_APPROVED') matchesTab = st === 'approved' && !Boolean(inv.is_posted);
+      else if (statusFilter === 'POSTED') matchesTab = Boolean(inv.is_posted);
       else if (statusFilter === 'PAID') matchesTab = st === 'paid';
       else if (statusFilter === 'REJECTED') matchesTab = st === 'rejected';
 
@@ -1161,6 +1164,39 @@ export default function InvoicesView() {
       dueWithin30,
       overdueCount,
       overdueTotal
+    };
+  }, [invoices]);
+
+  const accountantCounts = useMemo(() => {
+    let pending = 0;
+    let notApproved = 0;
+    let approved = 0;
+    let unpostedApproved = 0;
+    let posted = 0;
+    let paid = 0;
+    let rejected = 0;
+    for (const inv of invoices) {
+      const st = String(inv.status || '').toLowerCase();
+      const isPosted = Boolean(inv.is_posted);
+      if (st === 'submitted' || st === 'under review') pending += 1;
+      if (st !== 'approved' && st !== 'paid') notApproved += 1;
+      if (st === 'approved') {
+        approved += 1;
+        if (!isPosted) unpostedApproved += 1;
+      }
+      if (isPosted) posted += 1;
+      if (st === 'paid') paid += 1;
+      if (st === 'rejected') rejected += 1;
+    }
+    return {
+      all: invoices.length,
+      pending,
+      notApproved,
+      approved,
+      unpostedApproved,
+      posted,
+      paid,
+      rejected
     };
   }, [invoices]);
 
@@ -1514,11 +1550,55 @@ export default function InvoicesView() {
         <label className="flex items-center gap-3">
           <span className="sr-only">Invoice status</span>
           <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="bg-card text-foreground text-lg font-semibold border border-border rounded-lg px-3 py-2">
-            <option value="ALL">All invoices</option><option value="PENDING">Awaiting review</option><option value="APPROVED">Approved</option><option value="PAID">Paid</option><option value="REJECTED">Rejected</option>
+            <option value="ALL">All invoices</option>
+            <option value="PENDING">Awaiting review</option>
+            <option value="NOT_APPROVED">Not approved</option>
+            <option value="APPROVED">Approved</option>
+            <option value="UNPOSTED_APPROVED">Unposted (Approved)</option>
+            <option value="POSTED">Posted</option>
+            <option value="PAID">Paid</option>
+            <option value="REJECTED">Rejected</option>
           </select>
           <span className="text-xs text-muted-foreground">{filteredInvoices.length} records</span>
         </label>
         <button type="button" onClick={() => setShowSummary(value => !value)} className="text-xs text-muted-foreground hover:text-foreground">{showSummary ? 'Hide summary' : 'Show summary'}</button>
+      </div>
+
+      {/* Accountant Quick Filter Tabs */}
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 -mx-1 px-1" role="tablist" aria-label="Accountant invoice filters">
+        {[
+          { key: 'ALL', label: 'All', count: accountantCounts.all },
+          { key: 'NOT_APPROVED', label: 'Not Approved', count: accountantCounts.notApproved },
+          { key: 'PENDING', label: 'Awaiting Review', count: accountantCounts.pending },
+          { key: 'APPROVED', label: 'Approved', count: accountantCounts.approved },
+          { key: 'UNPOSTED_APPROVED', label: 'Approved (Unposted)', count: accountantCounts.unpostedApproved },
+          { key: 'POSTED', label: 'Posted', count: accountantCounts.posted },
+          { key: 'PAID', label: 'Paid', count: accountantCounts.paid },
+          { key: 'REJECTED', label: 'Rejected', count: accountantCounts.rejected },
+        ].map(tab => {
+          const active = statusFilter === tab.key;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setStatusFilter(tab.key)}
+              className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                active
+                  ? 'bg-primary text-primary-foreground border-primary shadow-xs'
+                  : 'bg-card text-muted-foreground border-border hover:text-foreground hover:bg-muted/50'
+              }`}
+            >
+              <span>{tab.label}</span>
+              <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${
+                active ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-muted text-foreground'
+              }`}>
+                {tab.count}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       {showSummary && !error && <div className="grid grid-cols-2 lg:grid-cols-4 rounded-xl bg-muted/30 border border-border overflow-hidden">

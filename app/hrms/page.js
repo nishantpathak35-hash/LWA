@@ -13,7 +13,7 @@ function readInviteToken() {
 }
 
 function HrmsAppContent() {
-  const { token, loading } = useAppState();
+  const { token, user, loading } = useAppState();
   const [inviteToken, setInviteToken] = useState(readInviteToken);
 
   const handleClearInvite = () => {
@@ -25,7 +25,7 @@ function HrmsAppContent() {
     }
   };
 
-  if (loading) {
+  if (loading || (token && !user)) {
     return (
       <div className="flex h-screen w-screen flex-col items-center justify-center bg-background text-foreground select-none">
         <div className="flex flex-col items-center gap-4 animate-logo-beat">
