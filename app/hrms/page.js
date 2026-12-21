@@ -13,7 +13,7 @@ function readInviteToken() {
 }
 
 function HrmsAppContent() {
-  const { token, user, loading } = useAppState();
+  const { token, user, loading, error, logout } = useAppState();
   const [inviteToken, setInviteToken] = useState(readInviteToken);
 
   const handleClearInvite = () => {
@@ -24,6 +24,25 @@ function HrmsAppContent() {
       window.history.replaceState({}, '', url);
     }
   };
+
+  if (token && !user && !loading && error) {
+    return (
+      <div className="flex h-screen w-screen flex-col items-center justify-center bg-background text-foreground p-6 text-center gap-4">
+        <div className="max-w-sm space-y-2">
+          <h2 className="text-base font-bold">Could not load HRMS session</h2>
+          <p className="text-xs text-muted-foreground">{String(error).replace(/^Error:\s*/i, '')}</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={() => window.location.reload()} className="px-4 py-2 rounded-md bg-primary text-primary-foreground text-xs font-semibold cursor-pointer">
+            Retry
+          </button>
+          <button type="button" onClick={logout} className="px-4 py-2 rounded-md border border-border bg-card text-foreground text-xs font-semibold cursor-pointer">
+            Sign out
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (loading || (token && !user)) {
     return (

@@ -63,7 +63,7 @@ export class InvoiceRepository {
     const cleanVendor = (vendorCode || '').trim().toLowerCase();
     const cleanNum = (invoiceNumber || '').trim().toLowerCase();
 
-    let sql = `SELECT * FROM invoices WHERE LOWER(TRIM(vendor_code)) = ? AND LOWER(TRIM(invoice_number)) = ?`;
+    let sql = `SELECT * FROM invoices WHERE LOWER(TRIM(vendor_code)) = ? AND LOWER(TRIM(invoice_number)) = ? AND LOWER(COALESCE(status, '')) != 'rejected'`;
     const params: any[] = [cleanVendor, cleanNum];
 
     if (excludeInvoiceId) {
@@ -79,10 +79,11 @@ export class InvoiceRepository {
     const sql = `
       INSERT INTO invoices (
         invoice_id, invoice_number, invoice_date, vendor_id, vendor_code, vendor_name,
-        po_no, project, subtotal, tax_amount, invoice_total, status, source,
+        po_no, project, subtotal, tax_amount, cgst_amount, sgst_amount, igst_amount, place_of_supply,
+        invoice_total, status, source,
         uploaded_by, uploaded_by_type, remarks, rejection_reason, submitted_at,
         created_at, version
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
     `;
     const params = [
       invoice.invoice_id,
@@ -95,6 +96,10 @@ export class InvoiceRepository {
       invoice.project || '',
       invoice.subtotal || 0,
       invoice.tax_amount || 0,
+      invoice.cgst_amount || 0,
+      invoice.sgst_amount || 0,
+      invoice.igst_amount || 0,
+      invoice.place_of_supply || '',
       invoice.invoice_total,
       invoice.status || 'Submitted',
       invoice.source || 'vendor_portal',

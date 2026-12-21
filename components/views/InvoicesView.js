@@ -560,6 +560,10 @@ export default function InvoicesView() {
           setUploading(false);
         }
       };
+      reader.onerror = () => {
+        toast.error('Failed to read the selected file.');
+        setUploading(false);
+      };
       reader.readAsDataURL(selectedFile);
     } catch (err) {
       toast.error("Error reading file: " + err.message);
@@ -1937,6 +1941,11 @@ export default function InvoicesView() {
               </span>
             </div>
           </div>
+          <div className="flex justify-end">
+            <Button size="sm" onClick={() => setCnModalOpen(true)} className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold">
+              <Receipt size={14} className="mr-1.5" /> + Record Credit Note
+            </Button>
+          </div>
 
           {cnLoading ? (
             <div className="py-20 text-center text-xs text-muted-foreground flex flex-col items-center justify-center gap-3">
@@ -2350,7 +2359,7 @@ export default function InvoicesView() {
                       size="sm"
                       onClick={() => {
                         setInspectInvoice(null);
-                        setActiveView('purchase_orders');
+                        setActiveView('pos');
                         setTimeout(() => {
                           window.dispatchEvent(new CustomEvent('lx:open-po', { detail: { poNo: inspectInvoice.po_no } }));
                         }, 100);

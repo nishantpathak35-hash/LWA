@@ -102,7 +102,10 @@ export async function approvePO(poNo, action, remarks, session) {
     newStatus = rejObj.newStage;
   } else {
     const nextObj = await ApprovalWorkflowService.getNextStage('purchase_order', currentStage, userRoles);
-    newStatus = nextObj.newStage !== currentStage ? nextObj.newStage : 'Approved'; // Fallback to 'Approved' if no next stage
+    if (nextObj.newStage === currentStage) {
+      throw new Error(`AUTH:You do not have permission to approve a PO at stage "${currentStage}".`);
+    }
+    newStatus = nextObj.newStage;
   }
 
   const now = new Date().toISOString();

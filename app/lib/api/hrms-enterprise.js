@@ -918,7 +918,7 @@ export async function applyAppraisalIncrement(params, session) {
   return withWriteTransaction(async () => {
     const existingFnf = await queryGet(
       `SELECT status FROM hrms_fnf_settlements WHERE employee_id = ?`,
-      [d.employee_id]
+      [apr.employee_id]
     );
     if (existingFnf?.status === 'paid') {
       throw new Error('Paid F&F settlements cannot be modified.');

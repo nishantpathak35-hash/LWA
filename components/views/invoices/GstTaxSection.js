@@ -43,9 +43,16 @@ export default function GstTaxSection({ form, onChange, disabled = false }) {
     const currentTax = Number(form.taxAmount || 0);
     const updates = { gstMode: newMode };
     if (newMode === 'intra') {
-      const half = currentTax > 0 ? (currentTax / 2).toFixed(2) : '';
-      updates.cgstAmount = half;
-      updates.sgstAmount = half;
+      if (currentTax > 0) {
+        const totalPaise = Math.round(currentTax * 100);
+        const cgstPaise = Math.floor(totalPaise / 2);
+        const sgstPaise = totalPaise - cgstPaise;
+        updates.cgstAmount = (cgstPaise / 100).toFixed(2);
+        updates.sgstAmount = (sgstPaise / 100).toFixed(2);
+      } else {
+        updates.cgstAmount = '';
+        updates.sgstAmount = '';
+      }
       updates.igstAmount = '';
     } else {
       updates.igstAmount = currentTax > 0 ? currentTax.toFixed(2) : '';

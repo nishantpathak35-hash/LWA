@@ -390,6 +390,7 @@ export async function transitionPaymentWorkflow(payload, session) {
 
 export async function setPaymentHold(payload, session) {
   requireAuth(session);
+  PaymentService.requireFinance(session);
   const rowNumber = payload.rowNumber || payload.paymentId;
   await queryRun(
     `UPDATE payment_requests SET 

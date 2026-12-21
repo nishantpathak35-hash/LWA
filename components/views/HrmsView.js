@@ -234,7 +234,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
     create_login: true,
     send_invite: true,
     login_roles: ['employee'],
-    login_password: 'ChangeMe123!'
+    login_password: ''
   });
 
   const departmentsList = useMemo(() => {
@@ -639,7 +639,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
       create_login: true,
       send_invite: true,
       login_roles: ['employee'],
-      login_password: 'ChangeMe123!'
+      login_password: ''
     });
     setEmployeeModalTab('profile');
     setEmployeeModalOpen(true);
@@ -4643,12 +4643,6 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                 {employeeFormData.name ? `${employeeFormData.name} (${employeeFormData.employee_id || 'New'})` : 'New Employee'}
               </span>
               <div className="flex items-center gap-2">
-                {isHR && hideTabsBar && (
-                  <Button type="button" size="sm" onClick={handleOpenAddEmployee} className="gap-1.5 text-xs h-9 shadow-xs">
-                    <UserPlus className="w-3.5 h-3.5" />
-                    Add Employee
-                  </Button>
-                )}
                 <Button type="button" variant="outline" size="sm" onClick={() => setEmployeeModalOpen(false)}>
                   Cancel
                 </Button>

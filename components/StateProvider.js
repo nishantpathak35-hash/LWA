@@ -109,6 +109,15 @@ export function StateProvider({ children, lightweight = false }) {
       setPos([]);
       setProjects([]);
       setPayments([]);
+      setTdsSections([]);
+      setCompanySettings(null);
+      setFeaturePermissions({});
+      setActiveRole(null);
+      setTargetPo(null);
+      setViewTarget(null);
+      setActiveLocks({});
+      setActivePresence({});
+      setError(null);
       setActiveView('dashboard');
       setLoading(false);
       setBooting(false);
@@ -477,6 +486,7 @@ export function StateProvider({ children, lightweight = false }) {
           } else {
             // Non-auth error (network blip, DB error, etc.) — don't kick the user out
             console.error('Boot bundle failed (non-auth):', e);
+            setError(msg || 'Could not connect to workspace. Please retry.');
             setLoading(false);
             setBooting(false);
           }
@@ -520,7 +530,7 @@ export function StateProvider({ children, lightweight = false }) {
 
     const handleUserActivity = () => {
       const now = Date.now();
-      const wasIdle = now - lastActiveTimestampRef.current > 120000;
+      const wasIdle = now - lastActiveTimestampRef.current > 600000;
       lastActiveTimestampRef.current = now;
 
       // If user returned after being idle, do one quick refresh
@@ -622,8 +632,8 @@ export function StateProvider({ children, lightweight = false }) {
     // Initial check on mount
     checkForEvents();
 
-    // Poll every 120 seconds ONLY if tab is visible and user is actively interacting
-    intervalId = setInterval(checkForEvents, 120000);
+    // Poll every 10 minutes ONLY if tab is visible and user is actively interacting (free-tier compliant)
+    intervalId = setInterval(checkForEvents, 600000);
 
     return () => {
       active = false;

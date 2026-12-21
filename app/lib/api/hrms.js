@@ -1478,9 +1478,15 @@ export async function saveHrmsEmployee(params, session) {
   let inviteError = null;
   if ((data.create_login || data.send_invite) && cleanEmail) {
     const inviteToken = crypto.randomBytes(32).toString('hex');
-    const explicitRoles = Array.isArray(data.login_roles) && data.login_roles.length
-      ? data.login_roles
+    const callerRoles = (session?.roles || []).map(r => String(r).toLowerCase().trim());
+    const callerIsPrivileged = isSuperAdmin(session?.email) || callerRoles.includes('admin') || callerRoles.includes('director');
+    const requestedRoles = Array.isArray(data.login_roles) && data.login_roles.length
+      ? data.login_roles.map(r => String(r).toLowerCase().trim())
       : null;
+    if (requestedRoles && requestedRoles.some(r => r === 'admin' || r === 'director' || r === 'super_admin') && !callerIsPrivileged) {
+      throw new Error('AUTH:Only Admin or Director may assign admin or director roles.');
+    }
+    const explicitRoles = requestedRoles;
     let effectiveRoles = explicitRoles || ['employee'];
     try {
       const tempPass = data.login_password && String(data.login_password).length >= 8
@@ -1497,11 +1503,18 @@ export async function saveHrmsEmployee(params, session) {
       }
       const existingUser = await queryGet(`SELECT email, roles FROM users WHERE LOWER(email) = ?`, [cleanEmail]);
       if (existingUser) {
-        if (!explicitRoles && existingUser.roles) {
+        let existingParsedRoles = [];
+        if (existingUser.roles) {
           try {
             const parsed = JSON.parse(existingUser.roles);
-            if (Array.isArray(parsed) && parsed.length) effectiveRoles = parsed;
+            if (Array.isArray(parsed) && parsed.length) existingParsedRoles = parsed.map(r => String(r).toLowerCase().trim());
           } catch {}
+        }
+        if (existingParsedRoles.some(r => r === 'admin' || r === 'director' || r === 'super_admin') && !callerIsPrivileged) {
+          throw new Error('AUTH:Only Admin or Director may modify an admin or director account.');
+        }
+        if (!explicitRoles && existingParsedRoles.length) {
+          effectiveRoles = existingParsedRoles;
         }
         const setClauses = [
           'name = ?',
