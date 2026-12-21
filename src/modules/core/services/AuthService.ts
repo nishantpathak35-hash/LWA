@@ -84,7 +84,8 @@ export class AuthService {
     for (const r of rows) {
       const hash = String(r.password_hash || '');
       if (!hash.startsWith('$2a$') && !hash.startsWith('$2b$')) {
-        const resetToken = `RESET-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+        const { randomBytes } = await import('node:crypto');
+        const resetToken = randomBytes(32).toString('hex');
         await queryRun(`UPDATE users SET password_hash = NULL, invite_token = ? WHERE LOWER(email) = ?`, [resetToken, r.email.toLowerCase()]);
         count++;
       }

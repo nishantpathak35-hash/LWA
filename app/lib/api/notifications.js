@@ -132,9 +132,11 @@ export async function getUnreadCount(userEmail, userRoles = [], session) {
  */
 export async function markNotificationRead(notificationId, session) {
   await ensureNotificationsTable();
+  if (!session?.email) throw new Error('AUTH:Not signed in.');
+  const { where, params } = buildRecipientFilter(session.email, session.roles || []);
   await queryRun(
-    `UPDATE notifications SET is_read = 1 WHERE id = ?`,
-    [notificationId]
+    `UPDATE notifications SET is_read = 1 WHERE id = ? AND (${where})`,
+    [notificationId, ...params]
   );
   return { ok: true };
 }

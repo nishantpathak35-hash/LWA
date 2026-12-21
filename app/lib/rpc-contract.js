@@ -153,7 +153,7 @@ export const RPC_CONTRACT = Object.freeze({
   createTask: {"args":6,"sessionIndex":0,"access":"internal","replaceUser":true},
   allocateTask: {"args":1,"sessionIndex":0,"access":"internal"},
   getUserTasks: {"args":1,"sessionIndex":0,"access":"internal","replaceUser":true},
-  updateTaskStatus: {"args":2,"sessionIndex":-1,"access":"internal"},
+  updateTaskStatus: {"args":2,"sessionIndex":2,"access":"internal"},
   createWPRReport: {"args":1,"sessionIndex":1,"access":"internal"},
   listWPRReports: {"args":1,"sessionIndex":1,"access":"internal"},
   getWPRReport: {"args":1,"sessionIndex":1,"access":"internal"},

@@ -138,8 +138,13 @@ export default function POInvoicesTab({ poNo, poValue = 0, vendorName = '' }) {
     try {
       setLoading(true);
       setError(null);
-      const res = await call('getPOInvoices', poNo);
+      const [res, cnRes] = await Promise.all([
+        call('getPOInvoices', poNo),
+        call('listCreditNotes', { poNo }).catch(() => [])
+      ]);
       if (res) setData(res);
+      const cnList = Array.isArray(cnRes) ? cnRes : (cnRes?.data || []);
+      setCreditNotes(cnList.filter(c => String(c.po_no || '').trim() === String(poNo).trim()));
     } catch (err) {
       console.error('Failed to fetch PO invoices:', err);
       setError(err.message || 'Could not load invoices');

@@ -129,13 +129,19 @@ export async function calculatePOPaymentSummary({ requestId = null, poNo = null,
 
   if (!po) throw new Error(`Purchase order not found: ${poNo}`);
 
-  const poValue = money(po.revised_po_value || po.po_value);
+  const poValue = money(po.revised_po_value ?? po.po_value);
   const projectInflow = money(projectFinancials?.inflow);
   const systemPaid = await getSystemPaymentTotal(poNo);
   const requestSummary = summarizeRequests(requests, requestId);
   const paymentAmount = currentAmount == null ? 0 : money(currentAmount);
   const currentPOOutflow = systemPaid;
-  const currentCountsTowardApproval = currentRequest ? shouldCountPayment(currentRequest) : paymentAmount > 0;
+  const currentStageLower = String(currentRequest?.stage || '').trim().toLowerCase();
+  const alreadyInSystemPaid = currentStageLower === 'remitted' || currentStageLower === 'paid';
+  const currentCountsTowardApproval = alreadyInSystemPaid
+    ? false
+    : currentRequest
+      ? shouldCountPayment(currentRequest)
+      : paymentAmount > 0;
   const outflowAfterApproval = currentPOOutflow + (currentCountsTowardApproval ? paymentAmount : 0);
   const remainingPOBalance = poValue - outflowAfterApproval;
   const inflowPct = projectInflow > 0 ? (poValue / projectInflow) * 100 : 0;

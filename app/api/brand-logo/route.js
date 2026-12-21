@@ -49,14 +49,20 @@ export async function GET(request) {
     }
 
     if (logoUri.startsWith('/')) {
-      const publicFilePath = path.join(process.cwd(), 'public', logoUri);
-      if (fs.existsSync(publicFilePath)) {
+      const publicRoot = path.resolve(process.cwd(), 'public');
+      const publicFilePath = path.resolve(publicRoot, logoUri.replace(/^\/+/, ''));
+      if (publicFilePath.startsWith(publicRoot + path.sep) && fs.existsSync(publicFilePath)) {
         const fileBuffer = fs.readFileSync(publicFilePath);
-        const ext = path.extname(logoUri).toLowerCase().replace('.', '') || 'png';
+        const ext = path.extname(publicFilePath).toLowerCase().replace('.', '') || 'png';
         const mime = ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg' : ext === 'svg' ? 'image/svg+xml' : 'image/png';
         return new Response(fileBuffer, {
           status: 200,
-          headers: { 'Content-Type': mime, 'Cache-Control': 'no-cache, no-store, must-revalidate' }
+          headers: {
+            'Content-Type': mime,
+            'X-Content-Type-Options': 'nosniff',
+            'Content-Security-Policy': "sandbox; default-src 'none'",
+            'Cache-Control': 'no-cache, no-store, must-revalidate'
+          }
         });
       }
       return NextResponse.redirect(new URL(logoUri, request.url));
@@ -76,6 +82,8 @@ export async function GET(request) {
       status: 200,
       headers: {
         'Content-Type': mimeType,
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "sandbox; default-src 'none'",
         'Cache-Control': 'no-cache, no-store, must-revalidate'
       }
     });

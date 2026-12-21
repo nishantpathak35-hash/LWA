@@ -525,13 +525,21 @@ export async function getUserTasks(user) {
   return combined;
 }
 
-export async function updateTaskStatus(taskId, status) {
+export async function updateTaskStatus(taskId, status, session) {
   await ensureCollaborationTables();
+  if (!session?.email) throw new Error('AUTH:Not signed in.');
   if (typeof taskId === 'number' || /^\d+$/.test(String(taskId))) {
-    await queryRun(
-      `UPDATE user_tasks SET status = ? WHERE id = ?`,
-      [status, Number(taskId)]
-    );
+    const email = String(session.email).trim().toLowerCase();
+    const roles = (session.roles || []).map(r => String(r).toLowerCase().trim());
+    const isPriv = roles.includes('admin') || roles.includes('director');
+    if (isPriv) {
+      await queryRun(`UPDATE user_tasks SET status = ? WHERE id = ?`, [status, Number(taskId)]);
+    } else {
+      await queryRun(
+        `UPDATE user_tasks SET status = ? WHERE id = ? AND (LOWER(COALESCE(assigned_to, '')) = ? OR LOWER(COALESCE(assigned_by, '')) = ?)`,
+        [status, Number(taskId), email, email]
+      );
+    }
     return { ok: true };
   }
   return { ok: true, is_workflow: true };
