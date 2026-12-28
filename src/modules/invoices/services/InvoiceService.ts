@@ -414,25 +414,38 @@ export class InvoiceService {
   static async listInvoices(filters: any = {}, userSession: any): Promise<any[]> {
     AuthService.requireAuth(userSession);
     const invoices = await InvoiceRepository.findAll(filters);
+    const emptySummary = { totalInvoiced: 0, totalApproved: 0, invoiceCount: 0 };
 
-    // Attach PO details for context safely
-    const enriched = [];
-    for (const inv of invoices) {
-      try {
-        const summary = inv.po_no ? await InvoiceRepository.getPOInvoiceSummary(inv.po_no) : { totalInvoiced: 0, totalApproved: 0, count: 0 };
-        enriched.push({
-          ...inv,
-          po_summary: summary
-        });
-      } catch (err) {
-        enriched.push({
-          ...inv,
-          po_summary: { totalInvoiced: 0, totalApproved: 0, count: 0 }
-        });
+    const isUnfiltered = !filters?.status && !filters?.vendorCode && !filters?.poNo && !filters?.source && !filters?.limit;
+    let summaryMap = new Map<string, { totalInvoiced: number; totalApproved: number; invoiceCount: number }>();
+
+    if (isUnfiltered) {
+      // Compute summaries in memory from the already-fetched list (1 DB query total, 0 extra Turso reads)
+      for (const inv of invoices) {
+        const key = String(inv.po_no || '').trim().toLowerCase();
+        if (!key) continue;
+        const st = String(inv.status || '').trim().toLowerCase();
+        if (st === 'rejected') continue;
+        const existing = summaryMap.get(key) || { totalInvoiced: 0, totalApproved: 0, invoiceCount: 0 };
+        const amt = Number(inv.invoice_total || 0);
+        existing.totalInvoiced += amt;
+        if (st === 'approved' || st === 'paid') {
+          existing.totalApproved += amt;
+        }
+        existing.invoiceCount += 1;
+        summaryMap.set(key, existing);
       }
+    } else if (invoices.length > 0) {
+      summaryMap = await InvoiceRepository.getAllPOInvoiceSummaries();
     }
 
-    return enriched;
+    return invoices.map(inv => {
+      const key = String(inv.po_no || '').trim().toLowerCase();
+      return {
+        ...inv,
+        po_summary: key ? (summaryMap.get(key) || emptySummary) : emptySummary
+      };
+    });
   }
 
   /**

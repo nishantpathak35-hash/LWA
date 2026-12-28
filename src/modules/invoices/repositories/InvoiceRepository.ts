@@ -188,6 +188,28 @@ export class InvoiceRepository {
     };
   }
 
+  static async getAllPOInvoiceSummaries(): Promise<Map<string, { totalInvoiced: number; totalApproved: number; invoiceCount: number }>> {
+    const rows = await queryAll(`
+      SELECT
+        LOWER(TRIM(po_no)) as po_key,
+        COALESCE(SUM(invoice_total), 0) as total_invoiced,
+        COALESCE(SUM(CASE WHEN LOWER(status) = 'approved' OR LOWER(status) = 'paid' THEN invoice_total ELSE 0 END), 0) as total_approved,
+        COUNT(*) as cnt
+      FROM invoices
+      WHERE LOWER(COALESCE(status, '')) != 'rejected' AND po_no IS NOT NULL AND TRIM(po_no) != ''
+      GROUP BY LOWER(TRIM(po_no))
+    `);
+    const map = new Map<string, { totalInvoiced: number; totalApproved: number; invoiceCount: number }>();
+    for (const row of rows || []) {
+      map.set(String(row.po_key || ''), {
+        totalInvoiced: Number(row.total_invoiced || 0),
+        totalApproved: Number(row.total_approved || 0),
+        invoiceCount: Number(row.cnt || 0)
+      });
+    }
+    return map;
+  }
+
   static async delete(invoiceId: string): Promise<void> {
     await queryRun(`DELETE FROM invoices WHERE invoice_id = ? OR id = ?`, [invoiceId, Number(invoiceId) || -1]);
   }
