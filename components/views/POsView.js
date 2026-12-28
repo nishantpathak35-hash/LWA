@@ -251,17 +251,17 @@ export default function POsView() {
       });
 
       const headers = [
-        'PO No',
-        'Project',
+        'PO Number',
+        'PO Date',
         'Vendor',
+        'Project',
         'Status',
         'Payment Status',
         'PO Value',
         'Invoice Received',
         'Invoice Count',
-        'Paid',
+        'Paid Amount',
         'Balance',
-        'PO Date',
         'Expected Delivery',
         'Category'
       ];
@@ -270,12 +270,14 @@ export default function POsView() {
         const paid = Number(po.paid || 0);
         const totalInvoiced = Number(po.total_invoiced || 0);
         const invoiceCount = Number(po.invoice_count || 0);
-        const rawStatus = String(po.status || po.approval_status || '').toLowerCase();
-        const isShortClosed = rawStatus.includes('short closed') || rawStatus.includes('short_closed') || rawStatus.includes('closed');
+        const s = String(po.status || '').toLowerCase();
+        const as = String(po.approval_status || '').toLowerCase();
+        const isShortClosed = s === 'short closed' || s === 'short_closed' || s === 'closed' || as === 'short closed' || as === 'short_closed' || as === 'closed';
         return [
           po.po_no || '',
-          po.project || '',
+          po.po_date ? formatDate(po.po_date) : '',
           po.vendor_name || po.vendor_key || '',
+          po.project || '',
           po.status || po.approval_status || 'Draft',
           po.payment_status || 'Unpaid',
           poValue,
@@ -283,8 +285,7 @@ export default function POsView() {
           invoiceCount,
           paid,
           isShortClosed ? 0 : (poValue - paid),
-          po.po_date || '',
-          po.expected_delivery_date || '',
+          po.expected_delivery_date ? formatDate(po.expected_delivery_date) : '',
           po.category || ''
         ];
       });
@@ -434,38 +435,38 @@ export default function POsView() {
     setTdsPct(tdsSections?.find(s => s.section_code === code)?.rate || 0);
   };
 
-  // Helper to render exact HTML PO sheet to PDF using iframe + html2pdf.js
+  // Helper to render exact HTML PO sheet (/po/[poNo]) to PDF using hidden iframe + html2pdf.js
   const generatePOPdfFromHtml = async (poNumber) => {
+    if (typeof window === 'undefined') {
+      throw new Error('PDF generation is only available in the browser.');
+    }
+    const html2pdf = (await import('html2pdf.js')).default;
+    const encodedPoNo = encodeURIComponent(poNumber);
+
+    const iframe = document.createElement('iframe');
+    iframe.style.position = 'fixed';
+    iframe.style.left = '-9999px';
+    iframe.style.top = '-9999px';
+    iframe.style.width = '1024px';
+    iframe.style.height = '1500px';
+    iframe.style.border = 'none';
+    document.body.appendChild(iframe);
+
     try {
-      if (typeof window === 'undefined') return null;
-      const html2pdf = (await import('html2pdf.js')).default;
-
-      // Use same URL encoding as system-view links so both hit the identical [poNo] route
-      const encodedPoNo = encodeURIComponent(poNumber);
-
-      // Create a hidden iframe and load via src so the browser resolves /_next/static/css correctly
-      // (document.write creates an about:blank null-origin context that blocks CSS loading)
-      const iframe = document.createElement('iframe');
-      iframe.style.position = 'fixed';
-      iframe.style.left = '-9999px';
-      iframe.style.top = '-9999px';
-      iframe.style.width = '1024px';
-      iframe.style.height = '1500px';
-      iframe.style.border = 'none';
-      document.body.appendChild(iframe);
-
-      // Wait for the page to fully load via src (not document.write)
       await new Promise((resolve, reject) => {
-        const timeout = setTimeout(() => reject(new Error('Iframe PO page load timeout')), 20000);
+        const timeout = setTimeout(() => reject(new Error('PO print page load timeout')), 20000);
         iframe.onload = () => { clearTimeout(timeout); resolve(); };
-        iframe.onerror = () => { clearTimeout(timeout); reject(new Error('Iframe PO page load error')); };
+        iframe.onerror = () => { clearTimeout(timeout); reject(new Error('PO print page load error')); };
         iframe.src = `/po/${encodedPoNo}`;
       });
 
       const iframeDoc = iframe.contentDocument || iframe.contentWindow.document;
 
-      // Extra settle time for fonts and images
-      await new Promise(r => setTimeout(r, 1200));
+      // Wait for fonts & images to finish loading
+      if (iframeDoc.fonts?.ready) {
+        await iframeDoc.fonts.ready.catch(() => {});
+      }
+      await new Promise(r => setTimeout(r, 600));
       const imgs = Array.from(iframeDoc.querySelectorAll('img'));
       await Promise.all(
         imgs.map(img => {
@@ -477,29 +478,42 @@ export default function POsView() {
         })
       );
 
-      const sheetEl = iframeDoc.querySelector('.printable-sheet') || iframeDoc.body;
+      const sheetEl = iframeDoc.querySelector('.printable-sheet');
+      if (!sheetEl) {
+        throw new Error(`Could not locate printable sheet for PO ${poNumber}.`);
+      }
 
       const opt = {
         margin: [6, 8, 6, 8],
         filename: `${poNumber.replace(/\//g, '_')}.pdf`,
-        image: { type: 'jpeg', quality: 0.98 },
-        html2canvas: { scale: 2, useCORS: true, logging: false, allowTaint: true },
+        image: { type: 'jpeg', quality: 0.9 },
+        html2canvas: { scale: 1.5, useCORS: true, logging: false },
         jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
       };
 
       const pdfDataUri = await html2pdf().from(sheetEl).set(opt).outputPdf('datauristring');
-      document.body.removeChild(iframe);
-
-      if (pdfDataUri && pdfDataUri.includes('base64,')) {
-        return {
-          filename: `${poNumber.replace(/\//g, '_')}.pdf`,
-          content: pdfDataUri.split('base64,')[1]
-        };
+      if (!pdfDataUri || !pdfDataUri.includes('base64,')) {
+        throw new Error('Generated PDF data was empty.');
       }
-    } catch (err) {
-      console.error('Client html2pdf generation failed:', err);
+
+      const content = pdfDataUri.split('base64,')[1];
+      if (!content || content.length < 500) {
+        throw new Error('Generated PDF attachment is invalid or too small.');
+      }
+      // Keep JSON RPC body safely under Vercel Hobby's 4.5 MB limit
+      if (content.length > 4 * 1024 * 1024) {
+        throw new Error('Generated PO PDF exceeds 4 MB upload limit. Please reduce embedded image size.');
+      }
+
+      return {
+        filename: `${poNumber.replace(/\//g, '_')}.pdf`,
+        content
+      };
+    } finally {
+      if (iframe.parentNode) {
+        iframe.parentNode.removeChild(iframe);
+      }
     }
-    return null;
   };
 
 
@@ -517,7 +531,7 @@ export default function POsView() {
     const poNumber = emailModalPO.po_no;
     setSendingPOEmail(true);
     try {
-      toast(`Rendering PO ${poNumber} HTML to PDF & sending email...`);
+      toast(`Generating official PO ${poNumber} PDF & sending email...`);
       const clientPdfAttachment = await generatePOPdfFromHtml(poNumber);
       const res = await call('sendPOToVendor', poNumber, email, clientPdfAttachment);
       toast.success(`PO ${poNumber} emailed successfully to ${res?.email || email}.`);

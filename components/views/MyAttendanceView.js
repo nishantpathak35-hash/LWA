@@ -1586,7 +1586,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
                         )}
                       </div>
                       <span className="text-lg font-bold font-mono text-emerald-600 dark:text-emerald-400">
-                        {todayRecord?.punch_in_time ? formatTime(todayRecord.punch_in_time) : '--:--'}
+                        {todayRecord?.punch_in_time ? formatTimeIST(todayRecord.punch_in_time) : '--:--'}
                       </span>
                     </div>
 
@@ -1639,7 +1639,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
                         )}
                       </div>
                       <span className="text-lg font-bold font-mono text-indigo-600 dark:text-indigo-400">
-                        {todayRecord?.punch_out_time ? formatTime(todayRecord.punch_out_time) : '--:--'}
+                        {todayRecord?.punch_out_time ? formatTimeIST(todayRecord.punch_out_time) : '--:--'}
                       </span>
                     </div>
 
@@ -2155,10 +2155,10 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
                           {reg.project}
                         </TableCell>
                         <TableCell className="text-xs font-mono whitespace-nowrap">
-                          {reg.proposed_punch_in ? formatTime(reg.proposed_punch_in) : '—'}
+                          {reg.proposed_punch_in ? formatTimeIST(reg.proposed_punch_in) : '—'}
                         </TableCell>
                         <TableCell className="text-xs font-mono whitespace-nowrap">
-                          {reg.proposed_punch_out ? formatTime(reg.proposed_punch_out) : '—'}
+                          {reg.proposed_punch_out ? formatTimeIST(reg.proposed_punch_out) : '—'}
                         </TableCell>
                         <TableCell className="text-xs text-muted-foreground max-w-xs truncate">
                           {reg.reason}

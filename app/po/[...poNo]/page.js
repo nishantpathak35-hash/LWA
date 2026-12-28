@@ -59,8 +59,24 @@ export default async function POPdfPage({ params }) {
     }
 
     if (rawLogo) {
-      if (rawLogo.startsWith('data:') || rawLogo.startsWith('http') || rawLogo.startsWith('/')) {
+      if (rawLogo.startsWith('data:') || rawLogo.startsWith('/')) {
         logoUri = rawLogo;
+      } else if (rawLogo.startsWith('http://') || rawLogo.startsWith('https://')) {
+        try {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 5000);
+          const imgRes = await fetch(rawLogo, { signal: controller.signal });
+          clearTimeout(timer);
+          if (imgRes.ok) {
+            const contentType = imgRes.headers.get('content-type') || 'image/png';
+            const buf = Buffer.from(await imgRes.arrayBuffer());
+            logoUri = `data:${contentType};base64,${buf.toString('base64')}`;
+          } else {
+            logoUri = rawLogo;
+          }
+        } catch {
+          logoUri = rawLogo;
+        }
       } else {
         logoUri = `data:image/png;base64,${rawLogo}`;
       }

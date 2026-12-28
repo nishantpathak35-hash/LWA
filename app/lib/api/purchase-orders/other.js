@@ -2,7 +2,6 @@
 // Auto-extracted from api.js
 import { queryAll, queryGet, queryRun } from '../../db.js';
 import { sendInviteEmail, sendPaymentAdviceEmail, sendPOEmail } from '../../email.js';
-import { generatePOPdf } from '../../poPdfGenerator.js';
 import { getPOPaymentIneligibilityReason, isPOEligibleForPayment } from '../../poEligibility.js';
 import { calculateProjectOutflowSnapshots, calculateProjectPaymentSummaryForRequest } from '../../paymentCalculations.js';
 import { VendorService } from '../../../../src/modules/vendors/services/VendorService';
@@ -86,24 +85,13 @@ export async function sendPOToVendor(poNo, emailOverride, pdfAttachment, session
     }
   }
 
-  // Use client-generated HTML-to-PDF attachment if provided, otherwise generate server PDF
-  let officialPdf = null;
-  if (pdfAttachment && pdfAttachment.filename && pdfAttachment.content && typeof pdfAttachment.content === 'string' && pdfAttachment.content.length > 500) {
-    officialPdf = pdfAttachment;
-  } else {
-    try {
-      officialPdf = generatePOPdf(po, items, vendor, projectMaster);
-    } catch (e) {
-      console.error("Failed to generate server PDF:", e.message);
-    }
-  }
-
-  if (!officialPdf || !officialPdf.filename || !officialPdf.content) {
-    throw new Error('Failed to generate official Purchase Order PDF attachment.');
+  // Require the single official PO PDF rendered from /po/[poNo] — never silently send a different fallback PDF
+  if (!pdfAttachment || !pdfAttachment.filename || !pdfAttachment.content || typeof pdfAttachment.content !== 'string' || pdfAttachment.content.length < 500) {
+    throw new Error('Official Purchase Order PDF attachment is required. Please retry sending email from the Purchase Orders screen.');
   }
 
   // Vendor email MUST contain ONLY the official Purchase Order PDF document
-  const attachments = [officialPdf];
+  const attachments = [pdfAttachment];
 
   const cc = await getDefaultCCRecipients(session);
 

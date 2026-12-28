@@ -71,6 +71,8 @@ export default function PaymentsView() {
   const [vendorCode, setVendorCode] = useState('');
   const [poNo, setPoNo] = useState('');
   const [grossAmount, setGrossAmount] = useState('');
+  const [tdsSection, setTdsSection] = useState('');
+  const [tdsPct, setTdsPct] = useState(0);
   const [tdsAmount, setTdsAmount] = useState(0);
   const [invoiceRef, setInvoiceRef] = useState('');
   const [remarks, setRemarks] = useState('');
@@ -227,13 +229,27 @@ export default function PaymentsView() {
     setPoNo(selectedPONo);
     const selectedPO = pos.find(p => p.po_no === selectedPONo);
     if (selectedPO) {
-      const tdsPct = Number(selectedPO.tds_pct) || 0;
-      setTdsAmount(Math.round(grossAmount * (tdsPct / 100)));
+      const pct = Number(selectedPO.tds_pct) || 0;
+      setTdsSection(selectedPO.tds_section || '');
+      setTdsPct(pct);
+      setTdsAmount(Math.round((Number(grossAmount) || 0) * (pct / 100)));
       const poTerms = `${selectedPO.terms || ''} ${selectedPO.notes || ''}`.toLowerCase();
       if (poTerms.includes('cheque') || poTerms.includes('chq') || poTerms.includes('pdc')) {
         setPaymentMode('Cheque');
       }
+    } else {
+      setTdsSection('');
+      setTdsPct(0);
+      setTdsAmount(0);
     }
+  };
+
+  const handleTdsSectionChange = (sectionCode) => {
+    setTdsSection(sectionCode);
+    const matched = tdsSections?.find(s => s.section_code === sectionCode);
+    const pct = sectionCode ? Number(matched?.rate || 0) : 0;
+    setTdsPct(pct);
+    setTdsAmount(Math.round((Number(grossAmount) || 0) * (pct / 100)));
   };
 
   const handleEditPayment = (pr) => {
@@ -248,6 +264,11 @@ export default function PaymentsView() {
     
     setPoNo(pr.po_no || '');
     setGrossAmount(Number(pr.amount_requested || pr.gross_amount || 0));
+    const relatedPO = pos.find(p => p.po_no === pr.po_no);
+    const resolvedSec = pr.tds_section ?? relatedPO?.tds_section ?? '';
+    const matchedSec = tdsSections?.find(s => s.section_code === resolvedSec);
+    setTdsSection(resolvedSec);
+    setTdsPct(pr.tds_percentage !== undefined ? Number(pr.tds_percentage) : Number(matchedSec?.rate ?? relatedPO?.tds_pct ?? 0));
     setTdsAmount(Number(pr.tds_amount || 0));
     setRemarks(pr.remarks || '');
     const prMode = pr.payment_mode || pr.paymentMode || (
@@ -264,10 +285,8 @@ export default function PaymentsView() {
     setGrossAmount(val);
     const numVal = Number(val) || 0;
     const selectedPO = pos.find(p => p.po_no === poNo);
-    if (selectedPO) {
-      const tdsPct = Number(selectedPO.tds_pct) || 0;
-      setTdsAmount(Math.round(numVal * (tdsPct / 100)));
-    }
+    const effectivePct = tdsSection ? Number(tdsPct || 0) : (selectedPO && !tdsSection ? 0 : Number(selectedPO?.tds_pct || 0));
+    setTdsAmount(Math.round(numVal * (effectivePct / 100)));
   };
 
   const netAmount = Math.max((Number(grossAmount) || 0) - (Number(tdsAmount) || 0), 0);
@@ -466,9 +485,13 @@ export default function PaymentsView() {
     const initGross = initialData?.gross_amount ?? initialData?.amountRequested ?? '';
     setGrossAmount(initGross !== '' ? Number(initGross) : '');
     const poObj = pos.find(p => p.po_no === targetPoNo);
-    const tdsPct = Number(poObj?.tds_pct) || 0;
+    const initSec = initialData?.tds_section ?? poObj?.tds_section ?? '';
+    const matchedInitSec = tdsSections?.find(s => s.section_code === initSec);
+    const initPct = Number(initialData?.tds_percentage ?? matchedInitSec?.rate ?? poObj?.tds_pct ?? 0);
     const numGross = Number(initGross) || 0;
-    setTdsAmount(Number(initialData?.tds_amount || (numGross > 0 ? Math.round(numGross * (tdsPct / 100)) : 0)));
+    setTdsSection(initSec);
+    setTdsPct(initSec ? initPct : 0);
+    setTdsAmount(Number(initialData?.tds_amount || (numGross > 0 && initSec ? Math.round(numGross * (initPct / 100)) : 0)));
     setInvoiceRef(initialData?.invoice_number || initialData?.invoiceRef || '');
     setRemarks(initialData?.remarks || '');
     const initMode = initialData?.payment_mode || initialData?.paymentMode || (
@@ -532,8 +555,8 @@ export default function PaymentsView() {
         approvedAmount: numGross,
         tds_deducted: tdsAmount,
         tds_amount: tdsAmount,
-        tds_percentage: Number(selectedPO?.tds_pct || 0),
-        tds_section: selectedPO?.tds_section || '',
+        tds_percentage: Number(tdsPct || 0),
+        tds_section: tdsSection || '',
         net_amount: netAmount,
         invoice_no: invoiceRef.trim(),
         invoiceRef,
@@ -558,6 +581,8 @@ export default function PaymentsView() {
         setVendorCode('');
         setPoNo('');
         setGrossAmount('');
+        setTdsSection('');
+        setTdsPct(0);
         setTdsAmount(0);
         setInvoiceRef('');
         setRemarks('');
@@ -616,11 +641,13 @@ export default function PaymentsView() {
         };
         setPayments(prev => prev.map(p => p.id === selectedRequest.id ? { ...p, status: 'approved', approval_stage: 'Approved', stage: 'Approved' } : p));
         if (canEditApprovalTds) {
+          const matchedApprovalSec = tdsSections?.find(s => s.section_code === approvalTdsSec);
           payload.tds_configs = {
             [selectedRequest.id]: {
               approved_amount: displayedApprovedAmount,
               amount: displayedTdsHold,
-              section: approvalTdsSec
+              section: approvalTdsSec,
+              percentage: approvalTdsSec ? Number(matchedApprovalSec?.rate || 0) : 0
             }
           };
         }
@@ -847,13 +874,47 @@ export default function PaymentsView() {
     setBulkApproveModalOpen(true);
   };
 
+  const handleApprovalTdsSectionChange = (sectionCode) => {
+    setApprovalTdsSec(sectionCode);
+    if (!sectionCode) {
+      setApprovalTdsAmt(0);
+      return;
+    }
+    const matched = tdsSections?.find(s => s.section_code === sectionCode);
+    const rate = Number(matched?.rate || 0);
+    setApprovalTdsAmt(Math.round((Number(approvalApprovedAmount) || 0) * (rate / 100)));
+  };
+
+  const handleApprovalApprovedAmountChange = (val) => {
+    const amt = Number(val) || 0;
+    setApprovalApprovedAmount(amt);
+    if (approvalTdsSec) {
+      const matched = tdsSections?.find(s => s.section_code === approvalTdsSec);
+      const rate = Number(matched?.rate || 0);
+      setApprovalTdsAmt(Math.round(amt * (rate / 100)));
+    }
+  };
+
   const handleUpdateBulkApprovalData = (id, field, value) => {
     setBulkApprovalData(prev => prev.map(item => {
       if (item.id !== id) return item;
       const updated = { ...item, [field]: value };
-      if (field === 'approvedAmount' || field === 'tdsAmt') {
-        updated.netPayable = Math.max(Number(updated.approvedAmount || 0) - Number(updated.tdsAmt || 0), 0);
+      if (field === 'tdsSec') {
+        if (!value) {
+          updated.tdsAmt = 0;
+          updated.tdsPct = 0;
+        } else {
+          const matched = tdsSections?.find(s => s.section_code === value);
+          const rate = Number(matched?.rate || 0);
+          updated.tdsPct = rate;
+          updated.tdsAmt = Math.round(Number(updated.approvedAmount || 0) * (rate / 100));
+        }
+      } else if (field === 'approvedAmount' && updated.tdsSec) {
+        const matched = tdsSections?.find(s => s.section_code === updated.tdsSec);
+        const rate = Number(matched?.rate ?? updated.tdsPct ?? 0);
+        updated.tdsAmt = Math.round(Number(updated.approvedAmount || 0) * (rate / 100));
       }
+      updated.netPayable = Math.max(Number(updated.approvedAmount || 0) - Number(updated.tdsAmt || 0), 0);
       return updated;
     }));
   };
@@ -863,10 +924,12 @@ export default function PaymentsView() {
     try {
       const tdsConfigs = {};
       bulkApprovalData.forEach(item => {
+        const matched = tdsSections?.find(s => s.section_code === item.tdsSec);
         tdsConfigs[item.id] = {
           approved_amount: item.approvedAmount,
           amount: item.tdsAmt,
-          section: item.tdsSec
+          section: item.tdsSec,
+          percentage: item.tdsSec ? Number(matched?.rate ?? item.tdsPct ?? 0) : 0
         };
       });
       const result = await call('bulkApprovePayments', selectedPayments, { comments: 'Bulk Approved', tds_configs: tdsConfigs });
@@ -991,6 +1054,10 @@ export default function PaymentsView() {
           vendorPOs={vendorPOs}
           grossAmount={grossAmount}
           handleGrossAmountChange={handleGrossAmountChange}
+          tdsSection={tdsSection}
+          handleTdsSectionChange={handleTdsSectionChange}
+          tdsPct={tdsPct}
+          tdsSections={tdsSections}
           tdsAmount={tdsAmount}
           setTdsAmount={setTdsAmount}
           netAmount={netAmount}
@@ -1016,9 +1083,9 @@ export default function PaymentsView() {
       <PaymentApprovalModal
         workflowModalOpen={workflowModalOpen} setWorkflowModalOpen={setWorkflowModalOpen}
         selectedRequest={selectedRequest} workflowAction={workflowAction}
-        canEditApprovalTds={canEditApprovalTds} approvalTdsSec={approvalTdsSec} setApprovalTdsSec={setApprovalTdsSec}
+        canEditApprovalTds={canEditApprovalTds} approvalTdsSec={approvalTdsSec} setApprovalTdsSec={handleApprovalTdsSectionChange}
         approvalTdsAmt={approvalTdsAmt} setApprovalTdsAmt={setApprovalTdsAmt}
-        approvalApprovedAmount={approvalApprovedAmount} setApprovalApprovedAmount={setApprovalApprovedAmount}
+        approvalApprovedAmount={approvalApprovedAmount} setApprovalApprovedAmount={handleApprovalApprovedAmountChange}
         displayedTdsHold={displayedTdsHold} displayedApprovedAmount={displayedApprovedAmount}
         displayedNetAfterTds={displayedNetAfterTds} utr={utr} setUtr={setUtr}
         comment={comment} setComment={setComment} submitting={submitting} handleWorkflowAction={handleWorkflowActionSubmit}

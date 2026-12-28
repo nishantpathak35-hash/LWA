@@ -8,6 +8,7 @@ import { useAppState } from '../../StateProvider';
 export default function PaymentFormModal({
   requestModalOpen, setRequestModalOpen, vendorCode, setVendorCode, vendors,
   poNo, handlePOChange, vendorPOs, grossAmount, handleGrossAmountChange,
+  tdsSection, handleTdsSectionChange, tdsPct, tdsSections,
   tdsAmount, setTdsAmount, netAmount, invoiceRef, setInvoiceRef, remarks, setRemarks,
   formError, submitting, handleSubmitRequest, projectSummary, progressWidths, getHealthTheme,
   getVendorPOs, setPoNo, isEditMode, editingPrId, paymentMode, setPaymentMode
@@ -119,7 +120,7 @@ export default function PaymentFormModal({
                   onChange={(newVendorCode) => {
                     setVendorCode(newVendorCode);
                     const validPOs = getVendorPOs(newVendorCode);
-                    setPoNo(validPOs[0]?.po_no || '');
+                    handlePOChange(validPOs[0]?.po_no || '');
                   }} 
                   disabled={isEditMode}
                   placeholder="Type to search vendor..."
@@ -262,10 +263,44 @@ export default function PaymentFormModal({
               </div>
             </div>
 
+            {/* TDS Selection & Calculation */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2 border-t border-border/60">
+              <div>
+                <label className="text-xs font-bold text-foreground block mb-1.5">
+                  TDS SECTION
+                </label>
+                <Select
+                  value={tdsSection || ''}
+                  onChange={(e) => handleTdsSectionChange && handleTdsSectionChange(e.target.value)}
+                  className="text-xs font-medium"
+                >
+                  <option value="">None (No TDS - 0%)</option>
+                  {tdsSections?.map(sec => (
+                    <option key={sec.section_code} value={sec.section_code}>
+                      {sec.section_code} ({sec.description} - {sec.rate}%)
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <div>
+                <label className="text-xs font-bold text-foreground block mb-1.5">
+                  TDS AMOUNT (INR)
+                </label>
+                <Input
+                  type="number"
+                  min="0"
+                  max={reqAmountNum || undefined}
+                  value={tdsAmount ?? 0}
+                  onChange={(e) => setTdsAmount(Math.max(0, Number(e.target.value) || 0))}
+                  className="font-mono text-xs font-semibold"
+                />
+              </div>
+            </div>
+
             {/* Calculated Breakdown Card */}
             <div className="flex items-center justify-between p-3.5 rounded-lg bg-primary/5 border border-primary/20 text-xs">
               <div>
-                <span className="text-muted-foreground font-medium">TDS Withheld ({selectedPO?.tds_pct || 0}%):</span>
+                <span className="text-muted-foreground font-medium">TDS Withheld ({tdsPct ?? selectedPO?.tds_pct ?? 0}%):</span>
                 <span className="ml-2 font-mono font-bold text-foreground">{formatCurrency(tdsAmount || 0)}</span>
               </div>
               <div className="text-right">

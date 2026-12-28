@@ -133,7 +133,19 @@ export default function POListTable({
         });
       }
 
-      const sortedList = sortData(list, sortField, sortDir);
+      const withDerived = list.map(po => {
+        const s = String(po.status || '').toLowerCase();
+        const as = String(po.approval_status || '').toLowerCase();
+        const isShortClosed = s === 'short closed' || s === 'short_closed' || s === 'closed' || as === 'short closed' || as === 'short_closed' || as === 'closed';
+        return {
+          ...po,
+          total_invoiced: Number(po.total_invoiced || 0),
+          invoice_count: Number(po.invoice_count || 0),
+          balance: isShortClosed ? 0 : (Number(po.po_value || 0) - Number(po.paid || 0))
+        };
+      });
+
+      const sortedList = sortData(withDerived, sortField, sortDir);
 
       const columns = [
         { label: 'PO Number', key: 'po_no' },
@@ -144,8 +156,9 @@ export default function POListTable({
         { label: 'Payment Status', key: 'payment_status' },
         { label: 'PO Value', key: 'po_value', formatter: (v) => Number(v || 0) },
         { label: 'Invoice Received', key: 'total_invoiced', formatter: (v) => Number(v || 0) },
+        { label: 'Invoice Count', key: 'invoice_count', formatter: (v) => Number(v || 0) },
         { label: 'Paid Amount', key: 'paid', formatter: (v) => Number(v || 0) },
-        { label: 'Balance', key: 'balance', formatter: (v, r) => Number(r.po_value || 0) - Number(r.paid || 0) }
+        { label: 'Balance', key: 'balance', formatter: (v) => Number(v || 0) }
       ];
       exportToCSV('Purchase_Orders_Database.csv', columns, sortedList);
     } catch (err) {
