@@ -11,6 +11,57 @@ import { cn } from '../../../app/lib/utils';
 import { downloadProtectedFile, previewProtectedFile } from './HrmsDocumentsOnboarding';
 
 const EXPENSE_CATEGORIES = ['Site Travel & Fuel', 'Lodging & Boarding', 'Client / Site Meals', 'Petty Site Material', 'Courier & Admin', 'Other'];
+const MAX_RECEIPT_BYTES = 3 * 1024 * 1024; // Keep base64 payload comfortably under Vercel's 4.5 MB limit
+
+function getISTDateString(d = new Date()) {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).format(d);
+  } catch {
+    return new Date(d.getTime() + 5.5 * 60 * 60 * 1000).toISOString().split('T')[0];
+  }
+}
+
+async function compressReceiptImageIfNeeded(file) {
+  if (!file || !String(file.type || '').startsWith('image/') || file.size <= 1.2 * 1024 * 1024) {
+    return file;
+  }
+  return new Promise((resolve) => {
+    const img = new Image();
+    const objectUrl = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      const maxDim = 1600;
+      let { width, height } = img;
+      if (width > maxDim || height > maxDim) {
+        const scale = Math.min(maxDim / width, maxDim / height);
+        width = Math.round(width * scale);
+        height = Math.round(height * scale);
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, width, height);
+      canvas.toBlob((blob) => {
+        if (blob && blob.size < file.size) {
+          resolve(new File([blob], file.name.replace(/\.[^.]+$/, '.jpg'), { type: 'image/jpeg' }));
+        } else {
+          resolve(file);
+        }
+      }, 'image/jpeg', 0.78);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(file);
+    };
+    img.src = objectUrl;
+  });
+}
 
 export function HrmsExpensesLoansSection({ employees = [], callRpc, isHR, canAccessPayroll, canApproveExpense, canMarkExpensePaid, showToast, selfEmployeeId = '' }) {
   const allowApproveExp = canApproveExpense ?? isHR;
@@ -22,6 +73,8 @@ export function HrmsExpensesLoansSection({ employees = [], callRpc, isHR, canAcc
   const [receiptPreview, setReceiptPreview] = useState(null);
   const [expReviewModal, setExpReviewModal] = useState(null);
   const [loanReviewModal, setLoanReviewModal] = useState(null);
+  const [submittingExp, setSubmittingExp] = useState(false);
+  const [submittingLoan, setSubmittingLoan] = useState(false);
 
   const handleOpenReceipt = async (claim) => {
     if (!claim?.receipt_url) return;
@@ -35,14 +88,14 @@ export function HrmsExpensesLoansSection({ employees = [], callRpc, isHR, canAcc
         fileUrl: claim.receipt_url
       });
     } catch (err) {
-      alert(err?.message || 'Unable to load supporting document');
+      showToast(err?.message || 'Unable to load supporting document', 'error');
     }
   };
 
   const [expModalOpen, setExpModalOpen] = useState(false);
   const [expForm, setExpForm] = useState({
     employee_id: selfEmployeeId || '',
-    expense_date: new Date().toISOString().split('T')[0],
+    expense_date: getISTDateString(),
     category: 'Site Travel & Fuel',
     amount: '',
     description: '',
@@ -64,16 +117,24 @@ export function HrmsExpensesLoansSection({ employees = [], callRpc, isHR, canAcc
     setLoading(true);
     try {
       const f = selfEmployeeId ? { employee_id: selfEmployeeId } : {};
-      const [cList, lList] = await Promise.all([
-        callRpc('listExpenseClaims', f).catch(() => []),
-        callRpc('listLoansAdvances', f).catch(() => [])
+      const [cRes, lRes] = await Promise.allSettled([
+        callRpc('listExpenseClaims', f),
+        callRpc('listLoansAdvances', f)
       ]);
-      if (Array.isArray(cList)) setClaims(cList);
-      if (Array.isArray(lList)) setLoans(lList);
+      if (cRes.status === 'fulfilled' && Array.isArray(cRes.value)) {
+        setClaims(cRes.value);
+      } else if (cRes.status === 'rejected') {
+        showToast(cRes.reason?.message || 'Failed to load expense claims', 'error');
+      }
+      if (lRes.status === 'fulfilled' && Array.isArray(lRes.value)) {
+        setLoans(lRes.value);
+      } else if (lRes.status === 'rejected') {
+        showToast(lRes.reason?.message || 'Failed to load salary advances / loans', 'error');
+      }
     } finally {
       setLoading(false);
     }
-  }, [callRpc, selfEmployeeId]);
+  }, [callRpc, selfEmployeeId, showToast]);
 
   useEffect(() => {
     loadData();
@@ -81,36 +142,49 @@ export function HrmsExpensesLoansSection({ employees = [], callRpc, isHR, canAcc
 
   const handleSubmitExpense = async (e) => {
     e.preventDefault();
+    if (submittingExp) return;
+    const numericAmount = Number(expForm.amount);
+    if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+      showToast('Please enter a valid positive amount.', 'error');
+      return;
+    }
+    setSubmittingExp(true);
     try {
       let payload = {
         employee_id: selfEmployeeId || expForm.employee_id,
         expense_date: expForm.expense_date,
         category: expForm.category,
-        amount: Number(expForm.amount),
-        description: expForm.description
+        amount: numericAmount,
+        description: expForm.description.trim()
       };
       if (expForm.file) {
+        const preparedFile = await compressReceiptImageIfNeeded(expForm.file);
+        if (preparedFile.size > MAX_RECEIPT_BYTES) {
+          throw new Error('Receipt file exceeds 3 MB limit. Please upload a smaller PDF or photo.');
+        }
         const fileData = await new Promise((resolve, reject) => {
           const reader = new FileReader();
           reader.onload = () => resolve(reader.result);
           reader.onerror = () => reject(new Error('Failed to read receipt file'));
-          reader.readAsDataURL(expForm.file);
+          reader.readAsDataURL(preparedFile);
         });
         payload = {
           ...payload,
-          fileName: expForm.file.name,
-          fileType: expForm.file.type,
-          fileSize: expForm.file.size,
+          fileName: preparedFile.name,
+          fileType: preparedFile.type,
+          fileSize: preparedFile.size,
           fileData
         };
       }
       await callRpc('submitExpenseClaim', payload);
       showToast('Expense claim submitted.');
       setExpModalOpen(false);
-      setExpForm({ ...expForm, amount: '', description: '', file: null });
+      setExpForm({ ...expForm, amount: '', description: '', file: null, expense_date: getISTDateString() });
       loadData();
     } catch (err) {
       showToast(err.message || 'Failed to submit expense claim', 'error');
+    } finally {
+      setSubmittingExp(false);
     }
   };
 
@@ -165,6 +239,8 @@ export function HrmsExpensesLoansSection({ employees = [], callRpc, isHR, canAcc
 
   const handleSubmitLoan = async (e) => {
     e.preventDefault();
+    if (submittingLoan) return;
+    setSubmittingLoan(true);
     try {
       await callRpc('applyLoanAdvance', {
         ...loanForm,
@@ -178,6 +254,8 @@ export function HrmsExpensesLoansSection({ employees = [], callRpc, isHR, canAcc
       loadData();
     } catch (err) {
       showToast(err.message || 'Failed to submit loan request', 'error');
+    } finally {
+      setSubmittingLoan(false);
     }
   };
 
@@ -208,7 +286,7 @@ export function HrmsExpensesLoansSection({ employees = [], callRpc, isHR, canAcc
     pendingCount: loans.filter(l => l.status === 'pending').length,
     pendingAmt: loans.filter(l => l.status === 'pending').reduce((s, l) => s + Number(l.principal_amount || 0), 0),
     activeCount: loans.filter(l => l.status === 'active').length,
-    outstandingAmt: loans.filter(l => l.status === 'active').reduce((s, l) => s + Number(l.remaining_balance ?? l.principal_amount ?? 0), 0),
+    outstandingAmt: loans.filter(l => l.status === 'active').reduce((s, l) => s + Number(l.remaining_amount ?? l.principal_amount ?? 0), 0),
   };
 
   return (
@@ -472,76 +550,73 @@ export function HrmsExpensesLoansSection({ employees = [], callRpc, isHR, canAcc
       )}
 
       {expModalOpen && (
-        <Dialog open={expModalOpen} onClose={() => setExpModalOpen(false)}>
-          <div className="p-6 max-w-md w-full bg-card border border-border rounded-xl space-y-4">
-            <h2 className="text-base font-bold">Submit Expense Claim</h2>
-            <form onSubmit={handleSubmitExpense} className="space-y-3 text-xs">
-              {!selfEmployeeId && (
-                <div>
-                  <label className="font-medium">Employee *</label>
-                  <Select required value={expForm.employee_id} onChange={e => setExpForm({ ...expForm, employee_id: e.target.value })} className="mt-1 h-8 text-xs">
-                    <option value="">-- Select Employee --</option>
-                    {employees.map(e => <option key={e.employee_id} value={e.employee_id}>{e.name} ({e.employee_id})</option>)}
-                  </Select>
-                </div>
-              )}
-              <div className="grid grid-cols-2 gap-2">
-                <div><label className="font-medium">Date *</label><Input type="date" required value={expForm.expense_date} onChange={e => setExpForm({ ...expForm, expense_date: e.target.value })} className="mt-1 h-8 text-xs" /></div>
-                <div><label className="font-medium">Amount (₹) *</label><Input type="number" min="1" required value={expForm.amount} onChange={e => setExpForm({ ...expForm, amount: e.target.value })} className="mt-1 h-8 text-xs" /></div>
-              </div>
+        <Dialog open={expModalOpen} onClose={() => setExpModalOpen(false)} title="Submit Expense Claim" maxWidth="max-w-md">
+          <form onSubmit={handleSubmitExpense} className="space-y-3 text-xs">
+            {!selfEmployeeId && (
               <div>
-                <label className="font-medium">Category</label>
-                <Select value={expForm.category} onChange={e => setExpForm({ ...expForm, category: e.target.value })} className="mt-1 h-8 text-xs">
-                  {EXPENSE_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
+                <label className="font-medium">Employee *</label>
+                <Select required value={expForm.employee_id} onChange={e => setExpForm({ ...expForm, employee_id: e.target.value })} className="mt-1 h-8 text-xs">
+                  <option value="">-- Select Employee --</option>
+                  {employees.map(e => <option key={e.employee_id} value={e.employee_id}>{e.name} ({e.employee_id})</option>)}
                 </Select>
               </div>
-              <div><label className="font-medium">Description *</label><Textarea required value={expForm.description} onChange={e => setExpForm({ ...expForm, description: e.target.value })} placeholder="Site visit travel / material bill details..." className="mt-1 text-xs" /></div>
-              <div><label className="font-medium">Bill / Receipt (PDF, JPG, PNG)</label><Input type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={e => setExpForm({ ...expForm, file: e.target.files?.[0] || null })} className="mt-1 text-xs" /></div>
-              <div className="flex justify-end gap-2 pt-2 border-t border-border">
-                <Button type="button" variant="outline" size="sm" onClick={() => setExpModalOpen(false)}>Cancel</Button>
-                <Button type="submit" size="sm">Submit Claim</Button>
-              </div>
-            </form>
-          </div>
+            )}
+            <div className="grid grid-cols-2 gap-2">
+              <div><label className="font-medium">Date *</label><Input type="date" required value={expForm.expense_date} onChange={e => setExpForm({ ...expForm, expense_date: e.target.value })} className="mt-1 h-8 text-xs" /></div>
+              <div><label className="font-medium">Amount (₹) *</label><Input type="number" min="0.01" step="0.01" required value={expForm.amount} onChange={e => setExpForm({ ...expForm, amount: e.target.value })} placeholder="e.g. 450.50" className="mt-1 h-8 text-xs" /></div>
+            </div>
+            <div>
+              <label className="font-medium">Category</label>
+              <Select value={expForm.category} onChange={e => setExpForm({ ...expForm, category: e.target.value })} className="mt-1 h-8 text-xs">
+                {EXPENSE_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
+              </Select>
+            </div>
+            <div><label className="font-medium">Description *</label><Textarea required value={expForm.description} onChange={e => setExpForm({ ...expForm, description: e.target.value })} placeholder="Site visit travel / material bill details..." className="mt-1 text-xs" /></div>
+            <div>
+              <label className="font-medium">Bill / Receipt (PDF, JPG, PNG — max 3 MB)</label>
+              <Input type="file" accept=".pdf,.jpg,.jpeg,.png,image/*" onChange={e => setExpForm({ ...expForm, file: e.target.files?.[0] || null })} className="mt-1 text-xs" />
+            </div>
+            <div className="flex justify-end gap-2 pt-2 border-t border-border">
+              <Button type="button" variant="outline" size="sm" onClick={() => setExpModalOpen(false)}>Cancel</Button>
+              <Button type="submit" size="sm" disabled={submittingExp}>{submittingExp ? 'Submitting...' : 'Submit Claim'}</Button>
+            </div>
+          </form>
         </Dialog>
       )}
 
       {loanModalOpen && (
-        <Dialog open={loanModalOpen} onClose={() => setLoanModalOpen(false)}>
-          <div className="p-6 max-w-md w-full bg-card border border-border rounded-xl space-y-4">
-            <h2 className="text-base font-bold">Request Salary Advance / Loan</h2>
-            <form onSubmit={handleSubmitLoan} className="space-y-3 text-xs">
-              {!selfEmployeeId && (
-                <div>
-                  <label className="font-medium">Employee *</label>
-                  <Select required value={loanForm.employee_id} onChange={e => setLoanForm({ ...loanForm, employee_id: e.target.value })} className="mt-1 h-8 text-xs">
-                    <option value="">-- Select Employee --</option>
-                    {employees.map(e => <option key={e.employee_id} value={e.employee_id}>{e.name} ({e.employee_id})</option>)}
-                  </Select>
-                </div>
-              )}
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="font-medium">Type</label>
-                  <Select value={loanForm.loan_type} onChange={e => setLoanForm({ ...loanForm, loan_type: e.target.value })} className="mt-1 h-8 text-xs">
-                    <option value="salary_advance">Salary Advance</option>
-                    <option value="personal_loan">Staff Loan (EMI)</option>
-                  </Select>
-                </div>
-                <div><label className="font-medium">Amount (₹) *</label><Input type="number" min="500" required value={loanForm.principal_amount} onChange={e => setLoanForm({ ...loanForm, principal_amount: e.target.value })} className="mt-1 h-8 text-xs" /></div>
+        <Dialog open={loanModalOpen} onClose={() => setLoanModalOpen(false)} title="Request Salary Advance / Loan" maxWidth="max-w-md">
+          <form onSubmit={handleSubmitLoan} className="space-y-3 text-xs">
+            {!selfEmployeeId && (
+              <div>
+                <label className="font-medium">Employee *</label>
+                <Select required value={loanForm.employee_id} onChange={e => setLoanForm({ ...loanForm, employee_id: e.target.value })} className="mt-1 h-8 text-xs">
+                  <option value="">-- Select Employee --</option>
+                  {employees.map(e => <option key={e.employee_id} value={e.employee_id}>{e.name} ({e.employee_id})</option>)}
+                </Select>
               </div>
-              <div className="grid grid-cols-3 gap-2">
-                <div><label className="font-medium">EMIs (Months)</label><Input type="number" min="1" max="36" value={loanForm.total_installments} onChange={e => setLoanForm({ ...loanForm, total_installments: Number(e.target.value) })} className="mt-1 h-8 text-xs" /></div>
-                <div><label className="font-medium">Start Month</label><Input type="number" min="1" max="12" value={loanForm.start_month} onChange={e => setLoanForm({ ...loanForm, start_month: Number(e.target.value) })} className="mt-1 h-8 text-xs" /></div>
-                <div><label className="font-medium">Start Year</label><Input type="number" value={loanForm.start_year} onChange={e => setLoanForm({ ...loanForm, start_year: Number(e.target.value) })} className="mt-1 h-8 text-xs" /></div>
+            )}
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="font-medium">Type</label>
+                <Select value={loanForm.loan_type} onChange={e => setLoanForm({ ...loanForm, loan_type: e.target.value })} className="mt-1 h-8 text-xs">
+                  <option value="salary_advance">Salary Advance</option>
+                  <option value="personal_loan">Staff Loan (EMI)</option>
+                </Select>
               </div>
-              <div><label className="font-medium">Reason *</label><Textarea required value={loanForm.reason} onChange={e => setLoanForm({ ...loanForm, reason: e.target.value })} className="mt-1 text-xs" /></div>
-              <div className="flex justify-end gap-2 pt-2 border-t border-border">
-                <Button type="button" variant="outline" size="sm" onClick={() => setLoanModalOpen(false)}>Cancel</Button>
-                <Button type="submit" size="sm">Submit Request</Button>
-              </div>
-            </form>
-          </div>
+              <div><label className="font-medium">Amount (₹) *</label><Input type="number" min="500" step="1" required value={loanForm.principal_amount} onChange={e => setLoanForm({ ...loanForm, principal_amount: e.target.value })} className="mt-1 h-8 text-xs" /></div>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <div><label className="font-medium">EMIs (Months)</label><Input type="number" min="1" max="36" value={loanForm.total_installments} onChange={e => setLoanForm({ ...loanForm, total_installments: Number(e.target.value) })} className="mt-1 h-8 text-xs" /></div>
+              <div><label className="font-medium">Start Month</label><Input type="number" min="1" max="12" value={loanForm.start_month} onChange={e => setLoanForm({ ...loanForm, start_month: Number(e.target.value) })} className="mt-1 h-8 text-xs" /></div>
+              <div><label className="font-medium">Start Year</label><Input type="number" value={loanForm.start_year} onChange={e => setLoanForm({ ...loanForm, start_year: Number(e.target.value) })} className="mt-1 h-8 text-xs" /></div>
+            </div>
+            <div><label className="font-medium">Reason *</label><Textarea required value={loanForm.reason} onChange={e => setLoanForm({ ...loanForm, reason: e.target.value })} className="mt-1 text-xs" /></div>
+            <div className="flex justify-end gap-2 pt-2 border-t border-border">
+              <Button type="button" variant="outline" size="sm" onClick={() => setLoanModalOpen(false)}>Cancel</Button>
+              <Button type="submit" size="sm" disabled={submittingLoan}>{submittingLoan ? 'Submitting...' : 'Submit Request'}</Button>
+            </div>
+          </form>
         </Dialog>
       )}
 

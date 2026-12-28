@@ -143,7 +143,9 @@ export async function requireOwnLeaveRecord(employeeId, user) {
   if (isHRAuthorized(user)) return;
   const owner = await queryGet(
     `SELECT employee_id FROM site_employees WHERE employee_id = ?
-     AND (LOWER(email) = LOWER(?) OR LOWER(user_email) = LOWER(?) OR LOWER(reporting_manager) = LOWER(?))`,
+     AND (LOWER(TRIM(COALESCE(email, ''))) = LOWER(TRIM(?))
+          OR LOWER(TRIM(COALESCE(user_email, ''))) = LOWER(TRIM(?))
+          OR LOWER(TRIM(COALESCE(reporting_manager, ''))) = LOWER(TRIM(?)))`,
     [employeeId, user.email, user.email, user.email]
   );
   if (!owner) throw new Error('AUTH: Leave record belongs to another employee');

@@ -41,7 +41,7 @@ async function resolveTargetEmployeeId(requestedId, user) {
     return requestedId;
   }
   const emp = await queryGet(
-    `SELECT employee_id FROM site_employees WHERE LOWER(email) = LOWER(?) OR LOWER(user_email) = LOWER(?)`,
+    `SELECT employee_id FROM site_employees WHERE LOWER(TRIM(COALESCE(email, ''))) = LOWER(TRIM(?)) OR LOWER(TRIM(COALESCE(user_email, ''))) = LOWER(TRIM(?))`,
     [user.email, user.email]
   );
   if (!emp) throw new Error('Employee profile not found for current user');
@@ -960,7 +960,7 @@ export async function listExpenseClaims(params, session) {
   const args = [];
   if (!isHR) {
     const emp = await queryGet(
-      `SELECT employee_id FROM site_employees WHERE LOWER(email) = LOWER(?) OR LOWER(user_email) = LOWER(?)`,
+      `SELECT employee_id FROM site_employees WHERE LOWER(TRIM(COALESCE(email, ''))) = LOWER(TRIM(?)) OR LOWER(TRIM(COALESCE(user_email, ''))) = LOWER(TRIM(?))`,
       [user.email, user.email]
     );
     sql += ` AND (c.employee_id = ? OR LOWER(TRIM(COALESCE(e.reporting_manager, ''))) = LOWER(TRIM(?)))`;
@@ -1030,15 +1030,17 @@ export async function submitExpenseClaim(params, session) {
   ]);
 
   if (empMeta?.reporting_manager) {
-    await createNotification({
-      recipientEmail: empMeta.reporting_manager,
-      type: 'approval_needed',
-      title: `Expense Claim Approval: ${empMeta.name || employeeId}`,
-      body: `₹${amount.toLocaleString('en-IN')} (${d.category}) claimed for ${d.expense_date}`,
-      recordType: 'Expense Claim',
-      recordId: String(res.lastInsertRowid),
-      actorEmail: user.email
-    });
+    try {
+      await createNotification({
+        recipientEmail: empMeta.reporting_manager,
+        type: 'approval_needed',
+        title: `Expense Claim Approval: ${empMeta.name || employeeId}`,
+        body: `₹${amount.toLocaleString('en-IN')} (${d.category}) claimed for ${d.expense_date}`,
+        recordType: 'Expense Claim',
+        recordId: String(res.lastInsertRowid),
+        actorEmail: user.email
+      });
+    } catch {}
   }
 
   await recordAuditLog(user, 'SUBMIT_EXPENSE_CLAIM', `Expense ₹${amount} (${d.category}) submitted for ${employeeId}`);
@@ -1123,7 +1125,7 @@ export async function deleteExpenseClaim(params, session) {
 
   const isHR = isHRAuthorized(user);
   const emp = await queryGet(
-    `SELECT employee_id FROM site_employees WHERE LOWER(user_email) = LOWER(?) OR LOWER(email) = LOWER(?) LIMIT 1`,
+    `SELECT employee_id FROM site_employees WHERE LOWER(TRIM(COALESCE(user_email, ''))) = LOWER(TRIM(?)) OR LOWER(TRIM(COALESCE(email, ''))) = LOWER(TRIM(?)) LIMIT 1`,
     [user.email, user.email]
   );
   const isOwner = emp && emp.employee_id === claim.employee_id;
@@ -1159,7 +1161,7 @@ export async function listLoansAdvances(params, session) {
   const args = [];
   if (!canAll) {
     const emp = await queryGet(
-      `SELECT employee_id FROM site_employees WHERE LOWER(email) = LOWER(?) OR LOWER(user_email) = LOWER(?)`,
+      `SELECT employee_id FROM site_employees WHERE LOWER(TRIM(COALESCE(email, ''))) = LOWER(TRIM(?)) OR LOWER(TRIM(COALESCE(user_email, ''))) = LOWER(TRIM(?))`,
       [user.email, user.email]
     );
     sql += ` AND l.employee_id = ?`;
@@ -1490,7 +1492,7 @@ export async function listGeneratedLetters(params, session) {
   const args = [];
   if (!isHR) {
     const emp = await queryGet(
-      `SELECT employee_id FROM site_employees WHERE LOWER(email) = LOWER(?) OR LOWER(user_email) = LOWER(?)`,
+      `SELECT employee_id FROM site_employees WHERE LOWER(TRIM(COALESCE(email, ''))) = LOWER(TRIM(?)) OR LOWER(TRIM(COALESCE(user_email, ''))) = LOWER(TRIM(?))`,
       [user.email, user.email]
     );
     sql += ` AND l.employee_id = ?`;

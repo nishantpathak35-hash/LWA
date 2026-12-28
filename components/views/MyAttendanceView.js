@@ -25,6 +25,20 @@ import {
 } from './hrms/HrmsOperationsExtrasSection';
 import { generatePayslipPdf } from '../../app/lib/payslipPdfGenerator';
 
+function getModuleISTDateString(d = new Date()) {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).format(d);
+  } catch {
+    const offset = 5.5 * 60 * 60 * 1000;
+    return new Date(d.getTime() + offset).toISOString().split('T')[0];
+  }
+}
+
 export default function MyAttendanceView({ initialTab = 'my_dashboard', controlledTab, onTabChange, hideTabsBar = false } = {}) {
   const { user, projects: rawProjects, companySettings, callRpc } = useAppState();
 
@@ -70,7 +84,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
   const [compOffModalOpen, setCompOffModalOpen] = useState(false);
   const [submittingCompOff, setSubmittingCompOff] = useState(false);
   const [compOffForm, setCompOffForm] = useState({
-    worked_date: new Date().toISOString().split('T')[0],
+    worked_date: getModuleISTDateString(),
     work_type: 'holiday',
     hours_worked: 8.5,
     credit_days: 1,
@@ -81,8 +95,8 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
   const [applyLeaveModalOpen, setApplyLeaveModalOpen] = useState(false);
   const [applyLeaveForm, setApplyLeaveForm] = useState({
     leave_type_code: 'CL',
-    start_date: new Date().toISOString().split('T')[0],
-    end_date: new Date().toISOString().split('T')[0],
+    start_date: getModuleISTDateString(),
+    end_date: getModuleISTDateString(),
     is_half_day: false,
     half_day_type: 'first_half',
     reason: ''
@@ -156,7 +170,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
   // Regularisation modal state
   const [regModalOpen, setRegModalOpen] = useState(false);
   const [regFormData, setRegFormData] = useState({
-    date: new Date().toISOString().split('T')[0],
+    date: getModuleISTDateString(),
     project: '',
     proposed_punch_in: '09:00',
     proposed_punch_out: '18:00',
@@ -191,7 +205,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
   useEffect(() => {
     const updateClock = () => {
       const now = new Date();
-      setCurrentTime(now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true }));
+      setCurrentTime(now.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true }));
     };
     updateClock();
     const interval = setInterval(updateClock, 1000);
@@ -1572,11 +1586,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
                         )}
                       </div>
                       <span className="text-lg font-bold font-mono text-emerald-600 dark:text-emerald-400">
-                        {todayRecord?.punch_in_time ? (
-                          new Date(todayRecord.punch_in_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-                        ) : (
-                          '--:--'
-                        )}
+                        {todayRecord?.punch_in_time ? formatTime(todayRecord.punch_in_time) : '--:--'}
                       </span>
                     </div>
 
@@ -1629,11 +1639,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
                         )}
                       </div>
                       <span className="text-lg font-bold font-mono text-indigo-600 dark:text-indigo-400">
-                        {todayRecord?.punch_out_time ? (
-                          new Date(todayRecord.punch_out_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-                        ) : (
-                          '--:--'
-                        )}
+                        {todayRecord?.punch_out_time ? formatTime(todayRecord.punch_out_time) : '--:--'}
                       </span>
                     </div>
 
@@ -2149,10 +2155,10 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
                           {reg.project}
                         </TableCell>
                         <TableCell className="text-xs font-mono whitespace-nowrap">
-                          {reg.proposed_punch_in ? new Date(reg.proposed_punch_in).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}
+                          {reg.proposed_punch_in ? formatTime(reg.proposed_punch_in) : '—'}
                         </TableCell>
                         <TableCell className="text-xs font-mono whitespace-nowrap">
-                          {reg.proposed_punch_out ? new Date(reg.proposed_punch_out).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}
+                          {reg.proposed_punch_out ? formatTime(reg.proposed_punch_out) : '—'}
                         </TableCell>
                         <TableCell className="text-xs text-muted-foreground max-w-xs truncate">
                           {reg.reason}
@@ -2779,14 +2785,25 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
       )}
 
       {/* ── TAB 8: Expenses & Salary Advances ── */}
-      {activeTab === 'expenses_loans' && employeeProfile?.employee_id && (
-        <HrmsExpensesLoansSection
-          callRpc={callRpc}
-          isHR={false}
-          canAccessPayroll={false}
-          selfEmployeeId={employeeProfile.employee_id}
-          showToast={triggerToast}
-        />
+      {activeTab === 'expenses_loans' && (
+        employeeProfile?.employee_id ? (
+          <HrmsExpensesLoansSection
+            callRpc={callRpc}
+            isHR={false}
+            canAccessPayroll={false}
+            selfEmployeeId={employeeProfile.employee_id}
+            showToast={triggerToast}
+          />
+        ) : (
+          <Card className="bg-card border-border">
+            <CardContent className="p-6 text-center space-y-2">
+              <p className="text-sm font-semibold text-foreground">Employee Profile Not Linked</p>
+              <p className="text-xs text-muted-foreground">
+                Your login (<span className="font-mono">{user?.email}</span>) is not yet linked to an employee record in HRMS. Please contact HR to link your work email so you can submit expense claims and salary advances.
+              </p>
+            </CardContent>
+          </Card>
+        )
       )}
 
       {/* ── TAB 9: Goals & Appraisals ── */}
@@ -3304,7 +3321,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
             <Input
               type="date"
               value={regFormData.date}
-              max={new Date().toISOString().split('T')[0]}
+              max={getModuleISTDateString()}
               onChange={(e) => setRegFormData({ ...regFormData, date: e.target.value })}
               required
               className="text-xs"

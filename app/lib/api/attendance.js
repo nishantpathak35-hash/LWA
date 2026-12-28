@@ -965,7 +965,7 @@ export async function punchAttendance(punchData, session) {
 
     if (type === 'in') {
       if (existingRecord && existingRecord.punch_in_time) {
-        throw new Error(`ALREADY_PUNCHED_IN: You have already punched in today at ${new Date(existingRecord.punch_in_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.`);
+        throw new Error(`ALREADY_PUNCHED_IN: You have already punched in today at ${formatISTTime(existingRecord.punch_in_time)} IST.`);
       }
 
       // Auto-close any unclosed past shifts from previous days (date < today)
@@ -1056,7 +1056,7 @@ export async function punchAttendance(punchData, session) {
         const prevOutMs = new Date(targetRecord.punch_out_time).getTime();
         const currentMs = new Date(serverTimestamp).getTime();
         if (currentMs <= prevOutMs) {
-          throw new Error(`ALREADY_PUNCHED_OUT: You have already punched out today at ${new Date(targetRecord.punch_out_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.`);
+          throw new Error(`ALREADY_PUNCHED_OUT: You have already punched out today at ${formatISTTime(targetRecord.punch_out_time)} IST.`);
         }
       }
 
