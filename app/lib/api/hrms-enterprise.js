@@ -12,6 +12,7 @@ import {
   requireAuth,
   isHRAuthorized,
   requireHRAuthorized,
+  isPayrollAuthorized,
   requirePayrollAuthorized,
   requireHrmsTabNotDenied,
   requireApproverAccess,
