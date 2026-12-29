@@ -115,7 +115,7 @@ export default function POFormModal(props) {
         <form onSubmit={handleSavePO} className="space-y-6">
 
           {isLockedByOthers && (
-            <div className="flex items-start gap-3 p-4 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/25 text-rose-700 dark:text-rose-400 text-xs font-medium">
+            <div className="flex items-start gap-3 p-4 rounded-lg bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/25 text-rose-700 dark:text-rose-400 text-xs font-medium">
               <ShieldAlert className="w-5 h-5 flex-shrink-0 mt-0.5" />
               <div>
                 <div className="font-bold">Collaborative Edit Lock</div>
@@ -131,7 +131,7 @@ export default function POFormModal(props) {
 
           {/* Status warning for approved PO edits */}
           {editingPO && String(editingPO.approval_status || editingPO.status || '').toLowerCase() === 'approved' && (
-            <div className="flex items-start gap-3 p-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/25 text-amber-800 dark:text-amber-400 text-xs">
+            <div className="flex items-start gap-3 p-3 rounded-lg bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/25 text-amber-800 dark:text-amber-400 text-xs">
               <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" />
               <span>This PO is <strong>Approved</strong>. Saving changes to an approved PO will re-submit it for approval again.</span>
             </div>
@@ -139,7 +139,7 @@ export default function POFormModal(props) {
 
           {/* Status info for pending approval PO edits */}
           {editingPO && ['pending approval', 'pending_approval'].includes(String(editingPO.approval_status || editingPO.status || '').toLowerCase()) && (
-            <div className="flex items-start gap-3 p-3 rounded-xl bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/25 text-blue-800 dark:text-blue-400 text-xs">
+            <div className="flex items-start gap-3 p-3 rounded-lg bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/25 text-blue-800 dark:text-blue-400 text-xs">
               <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" />
               <span>This PO is currently <strong>Under Approval</strong>. You can update details before approvers finalize their decision.</span>
             </div>
@@ -148,18 +148,18 @@ export default function POFormModal(props) {
           {/* Header row — all 5 fields in one line on wide screens */}
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
             <div>
-              <label className="text-[10px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider block mb-1.5">PO NUMBER *</label>
+              <label className="text-[11px] font-bold text-foreground/85 uppercase tracking-wider block mb-1.5">PO NUMBER *</label>
               <Input type="text" required value={poNo} onChange={e => setPoNo(e.target.value)} className="bg-background text-foreground text-xs font-mono" />
             </div>
             <div>
-              <label className="text-[10px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider block mb-1.5">PROJECT *</label>
+              <label className="text-[11px] font-bold text-foreground/85 uppercase tracking-wider block mb-1.5">PROJECT *</label>
               <Select value={project} onChange={e => setProject(e.target.value)} required className="bg-background text-foreground text-xs font-semibold">
                 <option value="">-- Select Project --</option>
                 {projects.map((p, i) => <option key={i} value={p?.name}>{p?.name}</option>)}
               </Select>
             </div>
             <div>
-              <label className="text-[10px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider block mb-1.5">VENDOR *</label>
+              <label className="text-[11px] font-bold text-foreground/85 uppercase tracking-wider block mb-1.5">VENDOR *</label>
               <SearchableVendorSelect
                 vendors={vendors}
                 value={vendorCode}
@@ -170,13 +170,13 @@ export default function POFormModal(props) {
               />
             </div>
             <div>
-              <label className="text-[10px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider block mb-1.5">CATEGORY</label>
+              <label className="text-[11px] font-bold text-foreground/85 uppercase tracking-wider block mb-1.5">CATEGORY</label>
               <Select value={category} onChange={e => setCategory(e.target.value)} className="bg-background text-foreground text-xs font-semibold">
                 {['Goods','Services','Consulting','IT','Marketing','Admin','Capex','Opex'].map(c => <option key={c}>{c}</option>)}
               </Select>
             </div>
             <div>
-              <label className="text-[10px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider block mb-1.5">GST TYPE</label>
+              <label className="text-[11px] font-bold text-foreground/85 uppercase tracking-wider block mb-1.5">GST TYPE</label>
               <Select value={gstMode} onChange={e => setGstMode(e.target.value)} className="bg-background text-foreground text-xs font-semibold">
                 <option value="inter">Inter-State (IGST)</option>
                 <option value="intra">Intra-State (CGST+SGST)</option>
@@ -186,30 +186,30 @@ export default function POFormModal(props) {
 
           {/* Project Details Info Box */}
           {selectedProjectData && (
-            <div className="bg-amber-50/50 dark:bg-slate-900/40 border border-amber-200/60 dark:border-slate-800 rounded-xl p-4 grid grid-cols-1 md:grid-cols-3 gap-4 shadow-xs">
+            <div className="bg-amber-50/50 /40 border border-amber-200/60  rounded-lg p-4 grid grid-cols-1 md:grid-cols-3 gap-4 shadow-xs">
               <div>
-                <span className="text-[10px] font-bold text-slate-700 dark:text-slate-400 uppercase tracking-wider block mb-1">Project Ref</span>
-                <span className="text-xs text-slate-900 dark:text-slate-200 font-mono font-bold">{selectedProjectData.project_ref || '—'}</span>
+                <span className="text-[11px] font-bold text-foreground/85  uppercase tracking-wider block mb-1">Project Ref</span>
+                <span className="text-xs text-foreground  font-mono font-bold">{selectedProjectData.project_ref || '—'}</span>
               </div>
               <div>
-                <span className="text-[10px] font-bold text-slate-700 dark:text-slate-400 uppercase tracking-wider block mb-1">Client</span>
-                <span className="text-xs text-slate-900 dark:text-slate-200 font-bold">{selectedProjectData.client || '—'}</span>
+                <span className="text-[11px] font-bold text-foreground/85  uppercase tracking-wider block mb-1">Client</span>
+                <span className="text-xs text-foreground  font-bold">{selectedProjectData.client || '—'}</span>
               </div>
               <div>
-                <span className="text-[10px] font-bold text-slate-700 dark:text-slate-400 uppercase tracking-wider block mb-1">Site Address</span>
-                <span className="text-xs text-slate-800 dark:text-slate-300 whitespace-pre-line leading-relaxed block max-h-24 overflow-y-auto font-medium">{selectedProjectData.site_address || '—'}</span>
+                <span className="text-[11px] font-bold text-foreground/85  uppercase tracking-wider block mb-1">Site Address</span>
+                <span className="text-xs text-foreground /80 whitespace-pre-line leading-relaxed block max-h-24 overflow-y-auto font-medium">{selectedProjectData.site_address || '—'}</span>
               </div>
             </div>
           )}
 
           {/* PO Terms Architecture: Box 1 (Payment & Delivery) + Internal Notes */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="border border-border rounded-xl p-3 bg-card/60 shadow-xs space-y-1.5">
+            <div className="border border-border rounded-lg p-3 bg-card/60 shadow-xs space-y-1.5">
               <div className="flex items-center justify-between">
-                <label className="text-[10px] font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider block">
+                <label className="text-[11px] font-bold text-foreground uppercase tracking-wider block">
                   1. PAYMENT &amp; DELIVERY TERMS
                 </label>
-                <span className="text-[9px] text-muted-foreground font-medium">PO-specific terms</span>
+                <span className="text-[11px] text-muted-foreground font-medium">PO-specific terms</span>
               </div>
               <Textarea
                 value={paymentDeliveryTerms}
@@ -219,12 +219,12 @@ export default function POFormModal(props) {
                 style={{ minHeight: '95px', height: '95px', resize: 'vertical' }}
               />
             </div>
-            <div className="border border-border rounded-xl p-3 bg-card/60 shadow-xs space-y-1.5">
+            <div className="border border-border rounded-lg p-3 bg-card/60 shadow-xs space-y-1.5">
               <div className="flex items-center justify-between">
-                <label className="text-[10px] font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider block">
+                <label className="text-[11px] font-bold text-foreground uppercase tracking-wider block">
                   INTERNAL NOTES / REMARKS
                 </label>
-                <span className="text-[9px] text-muted-foreground font-medium">Internal reference only</span>
+                <span className="text-[11px] text-muted-foreground font-medium">Internal reference only</span>
               </div>
               <Textarea
                 value={notes}
@@ -237,13 +237,13 @@ export default function POFormModal(props) {
           </div>
 
           {/* PO Terms Architecture: Box 2 (General Terms & Conditions - Global 1-Pager Contract) */}
-          <div className="border border-border rounded-xl p-3 bg-card/60 shadow-xs space-y-2">
+          <div className="border border-border rounded-lg p-3 bg-card/60 shadow-xs space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <label className="text-[10px] font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider block">
+                <label className="text-[11px] font-bold text-foreground uppercase tracking-wider block">
                   2. GENERAL TERMS &amp; CONDITIONS (GLOBAL / 1-PAGER CONTRACT)
                 </label>
-                <p className="text-[10px] text-muted-foreground">
+                <p className="text-[11px] text-muted-foreground">
                   Saved across all POs. Supports full 1-page detailed legal clauses, quality, warranty, and statutory compliance.
                 </p>
               </div>
@@ -254,7 +254,7 @@ export default function POFormModal(props) {
                     variant="outline"
                     size="sm"
                     onClick={handleApplyDefaultGeneralTerms}
-                    className="h-7 text-[10px] font-semibold"
+                    className="h-7 text-[11px] font-semibold"
                   >
                     Load Global Default
                   </Button>
@@ -266,7 +266,7 @@ export default function POFormModal(props) {
                     size="sm"
                     disabled={savingGlobalTerms}
                     onClick={handleSaveGlobalGeneralTerms}
-                    className="h-7 text-[10px] font-semibold text-amber-700 dark:text-primary border border-amber-300/60"
+                    className="h-7 text-[11px] font-semibold text-amber-700 dark:text-primary border border-amber-300/60"
                   >
                     {savingGlobalTerms ? 'Saving Default...' : 'Save as Global Default'}
                   </Button>
@@ -285,7 +285,7 @@ export default function POFormModal(props) {
           {/* Line Items */}
           <div className="space-y-3">
             <div className="flex justify-between items-center">
-              <span className="text-[10px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">Line Items</span>
+              <span className="text-[11px] font-bold text-foreground/85 uppercase tracking-wider">Line Items</span>
               <div className="flex items-center gap-1.5">
                 <Button
                   type="button"
@@ -305,14 +305,14 @@ export default function POFormModal(props) {
             {/* Column headers */}
             <div className="hidden md:grid grid-cols-[minmax(200px,1fr)_90px_70px_100px_100px_80px_100px_36px] gap-2 px-3">
               {['Description *','HSN/SAC','Qty','UOM','Rate (₹)','GST %','Amount',''].map((h,i) => (
-                <span key={i} className="text-[9px] font-bold text-slate-700 dark:text-slate-400 uppercase tracking-wider">{h}</span>
+                <span key={i} className="text-[11px] font-bold text-foreground/85  uppercase tracking-wider">{h}</span>
               ))}
             </div>
 
             {items.map((item, idx) => {
               const { total } = calcItem(item);
               return (
-                <div key={idx} style={{ minHeight: '56px' }} className="grid grid-cols-1 md:grid-cols-[minmax(200px,1fr)_90px_70px_100px_100px_80px_100px_36px] gap-2 items-center p-2.5 rounded-xl bg-card border border-border shadow-xs">
+                <div key={idx} style={{ minHeight: '56px' }} className="grid grid-cols-1 md:grid-cols-[minmax(200px,1fr)_90px_70px_100px_100px_80px_100px_36px] gap-2 items-center p-2.5 rounded-lg bg-card border border-border shadow-xs">
                   <Input
                     required
                     type="text"
@@ -363,7 +363,7 @@ export default function POFormModal(props) {
                       <button
                         type="button"
                         onClick={() => handleItemChange(idx, 'rate', contractRateMatches[rateKey(item)].rate)}
-                        className="text-[10px] bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-2 py-0.5 rounded cursor-pointer transition-colors"
+                        className="text-[11px] bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-2 py-0.5 rounded cursor-pointer transition-colors"
                       >
                         Apply Rate
                       </button>
@@ -375,18 +375,18 @@ export default function POFormModal(props) {
           </div>
 
           {/* TDS */}
-          <div className="p-4 bg-amber-50/50 dark:bg-slate-900/40 border border-amber-200/60 dark:border-slate-800 rounded-xl space-y-3 shadow-xs">
-            <span className="text-[10px] font-bold text-amber-800 dark:text-primary tracking-wider uppercase block">TDS Deduction</span>
+          <div className="p-4 bg-amber-50/50 /40 border border-amber-200/60  rounded-lg space-y-3 shadow-xs">
+            <span className="text-[11px] font-bold text-amber-800 dark:text-primary tracking-wider uppercase block">TDS Deduction</span>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="text-[10px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider block mb-1.5">TDS SECTION</label>
+                <label className="text-[11px] font-bold text-foreground/85 uppercase tracking-wider block mb-1.5">TDS SECTION</label>
                 <Select value={tdsSection} onChange={e => handleTdsSectionChange(e.target.value)} className="bg-background text-foreground text-xs font-semibold">
                   <option value="">None</option>
                   {tdsSections?.map(s => <option key={s.section_code} value={s.section_code}>{s.section_code} ({s.rate}%)</option>)}
                 </Select>
               </div>
               <div>
-                <label className="text-[10px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider block mb-1.5">TDS RATE (%)</label>
+                <label className="text-[11px] font-bold text-foreground/85 uppercase tracking-wider block mb-1.5">TDS RATE (%)</label>
                 <Input type="number" min="0" max="100" step="0.1" value={tdsPct}
                   onChange={e => setTdsPct(Number(e.target.value))} className="h-9 text-xs font-mono bg-background text-foreground" />
               </div>
@@ -394,16 +394,16 @@ export default function POFormModal(props) {
           </div>
 
           {/* Summary */}
-          <div className="p-4 bg-card border border-border rounded-xl shadow-xs">
-            <span className="text-[10px] font-bold text-amber-800 dark:text-primary tracking-wider uppercase block mb-3">Order Summary</span>
+          <div className="p-4 bg-card border border-border rounded-lg shadow-xs">
+            <span className="text-[11px] font-bold text-amber-800 dark:text-primary tracking-wider uppercase block mb-3">Order Summary</span>
             <div className="space-y-2 text-xs font-medium">
               <div className="flex justify-between border-b border-border pb-2">
-                <span className="text-slate-600 dark:text-slate-400">Subtotal:</span>
-                <span className="font-mono text-slate-900 dark:text-slate-100 font-bold">{formatCurrency(summaryTotals.subtotal)}</span>
+                <span className="text-muted-foreground">Subtotal:</span>
+                <span className="font-mono text-foreground font-bold">{formatCurrency(summaryTotals.subtotal)}</span>
               </div>
               <div className="flex justify-between border-b border-border pb-2">
-                <span className="text-slate-600 dark:text-slate-400">GST ({gstMode === 'intra' ? 'CGST+SGST' : 'IGST'}):</span>
-                <span className="font-mono text-slate-900 dark:text-slate-100 font-bold">+{formatCurrency(summaryTotals.gstTotal)}</span>
+                <span className="text-muted-foreground">GST ({gstMode === 'intra' ? 'CGST+SGST' : 'IGST'}):</span>
+                <span className="font-mono text-foreground font-bold">+{formatCurrency(summaryTotals.gstTotal)}</span>
               </div>
               {tdsAmount > 0 && (
                 <div className="flex justify-between border-b border-border pb-2 text-rose-600 dark:text-rose-400">
@@ -412,7 +412,7 @@ export default function POFormModal(props) {
                 </div>
               )}
               <div className="flex justify-between pt-1 text-sm font-bold">
-                <span className="text-slate-900 dark:text-slate-100">Net PO Value:</span>
+                <span className="text-foreground">Net PO Value:</span>
                 <span className="text-amber-700 dark:text-primary font-mono text-base">{formatCurrency(netPayable)}</span>
               </div>
             </div>
@@ -420,13 +420,13 @@ export default function POFormModal(props) {
 
           {/* ── Payment Summary (Edit Mode only) ──────────────────────────── */}
           {editingPoNo && paymentData && (
-            <div className="border border-border rounded-xl shadow-xs overflow-hidden">
+            <div className="border border-border rounded-lg shadow-xs overflow-hidden">
               <button type="button"
                 onClick={() => setShowPayments(p => !p)}
                 className="w-full flex items-center justify-between p-4 bg-muted/40 hover:bg-muted/60 transition-colors text-left">
                 <div className="flex items-center gap-2">
                   <Wallet className="w-4 h-4 text-amber-600 dark:text-primary" />
-                  <span className="text-xs font-bold text-slate-900 dark:text-slate-100 uppercase tracking-wider">Payment Summary</span>
+                  <span className="text-xs font-bold text-foreground uppercase tracking-wider">Payment Summary</span>
                   {paymentData.summary && (
                     <span className="ml-2">{getPaymentStatusBadge(paymentData.summary.payment_status)}</span>
                   )}
@@ -440,12 +440,12 @@ export default function POFormModal(props) {
                   {paymentData.summary && (
                     <div className="grid grid-cols-3 gap-3">
                       {[
-                        { label: 'PO Value', value: paymentData.summary.po_value, color: 'text-slate-900 dark:text-slate-100 font-bold' },
+                        { label: 'PO Value', value: paymentData.summary.po_value, color: 'text-foreground font-bold' },
                         { label: 'Total Paid', value: paymentData.summary.total_paid, color: 'text-emerald-700 dark:text-emerald-400 font-bold' },
                         { label: 'Outstanding', value: paymentData.summary.outstanding, color: 'text-amber-700 dark:text-amber-400 font-bold' },
                       ].map(kpi => (
-                        <div key={kpi.label} className="p-3 bg-card rounded-xl border border-border text-center shadow-xs">
-                          <div className="text-[10px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">{kpi.label}</div>
+                        <div key={kpi.label} className="p-3 bg-card rounded-lg border border-border text-center shadow-xs">
+                          <div className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-1">{kpi.label}</div>
                           <div className={`text-xs font-mono ${kpi.color}`}>{formatCurrency(kpi.value)}</div>
                         </div>
                       ))}
@@ -456,12 +456,12 @@ export default function POFormModal(props) {
                   {loadingPayments ? (
                     <div className="text-center text-muted-foreground text-xs py-4 font-medium">Loading payments...</div>
                   ) : paymentData.payments?.length > 0 ? (
-                    <div className="overflow-x-auto rounded-xl border border-border">
+                    <div className="overflow-x-auto rounded-lg border border-border">
                       <table className="w-full text-xs text-left">
-                        <thead className="bg-muted/40 text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                        <thead className="bg-muted/40 text-foreground/85 uppercase tracking-wider">
                           <tr>
                             {['Date','Amount','Mode','UTR / Ref','Type','By'].map(h => (
-                              <th key={h} className="px-3 py-2 font-bold text-[10px]">{h}</th>
+                              <th key={h} className="px-3 py-2 font-bold text-[11px]">{h}</th>
                             ))}
                           </tr>
                         </thead>
@@ -471,13 +471,13 @@ export default function POFormModal(props) {
                               <td className="px-3 py-2 font-mono">{p.payment_date}</td>
                               <td className="px-3 py-2 font-mono font-bold text-emerald-700 dark:text-emerald-400">{formatCurrency(p.amount)}</td>
                               <td className="px-3 py-2 font-medium">{p.payment_mode}</td>
-                              <td className="px-3 py-2 font-mono text-slate-700 dark:text-slate-300">{p.utr_ref || p.reference_no || '—'}</td>
+                              <td className="px-3 py-2 font-mono text-foreground/85">{p.utr_ref || p.reference_no || '—'}</td>
                               <td className="px-3 py-2">
                                 <Badge variant={p.payment_type === 'manual' ? 'info' : 'success'} className="font-bold">
                                   {p.payment_type === 'manual' ? 'Manual' : 'Remittance'}
                                 </Badge>
                               </td>
-                              <td className="px-3 py-2 text-slate-600 dark:text-slate-400">{p.recorded_by || '—'}</td>
+                              <td className="px-3 py-2 text-muted-foreground">{p.recorded_by || '—'}</td>
                             </tr>
                           ))}
                         </tbody>
@@ -498,7 +498,7 @@ export default function POFormModal(props) {
               <RecordDiscussionThread recordType="PO" recordId={poNo} />
             </div>
           ) : (
-            <div className="pt-4 border-t border-border mt-4 p-4 text-center border border-border border-dashed rounded-xl text-xs text-muted-foreground font-medium">
+            <div className="pt-4 border-t border-border mt-4 p-4 text-center border border-border border-dashed rounded-lg text-xs text-muted-foreground font-medium">
               Save Purchase Order first to enable attachments.
             </div>
           )}
@@ -506,7 +506,7 @@ export default function POFormModal(props) {
           </fieldset>
 
           {formError && (
-            <div className="p-3 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 rounded-xl text-xs text-rose-700 dark:text-rose-400 flex items-center gap-2 font-medium">
+            <div className="p-3 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 rounded-lg text-xs text-rose-700 dark:text-rose-400 flex items-center gap-2 font-medium">
               <ShieldAlert className="w-4 h-4 flex-shrink-0" /><span>{formError}</span>
             </div>
           )}

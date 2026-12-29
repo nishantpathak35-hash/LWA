@@ -1296,7 +1296,7 @@ export default function InvoicesView() {
       );
     }
     return (
-      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-500/10 text-slate-700 dark:text-slate-400 border border-slate-500/20 whitespace-nowrap shadow-xs">
+      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-500/10 text-foreground/85  border border-border whitespace-nowrap shadow-xs">
         <span className="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0" />
         Submitted
       </span>
@@ -1595,7 +1595,7 @@ export default function InvoicesView() {
               }`}
             >
               <span>{tab.label}</span>
-              <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${
+              <span className={`px-1.5 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${
                 active ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-muted text-foreground'
               }`}>
                 {tab.count}
@@ -1605,7 +1605,7 @@ export default function InvoicesView() {
         })}
       </div>
 
-      {showSummary && !error && <div className="grid grid-cols-2 lg:grid-cols-4 rounded-xl bg-muted/30 border border-border overflow-hidden">
+      {showSummary && !error && <div className="grid grid-cols-2 lg:grid-cols-4 rounded-lg bg-muted/30 border border-border overflow-hidden">
         {[
           { key: 'ALL', label: 'Total invoice value', count: kpis.total, value: kpis.totalVal },
           { key: 'PENDING', label: 'Awaiting review', count: kpis.pending, value: invoices.filter(inv => ['submitted', 'under review'].includes(String(inv.status).toLowerCase())).reduce((sum, inv) => sum + (Number(inv.invoice_total) || 0), 0) },
@@ -1697,7 +1697,7 @@ export default function InvoicesView() {
                   className="p-4 bg-muted/20 hover:bg-muted/40 transition-colors flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3.5 cursor-pointer select-none border-b border-border"
                 >
                   <div className="flex items-center gap-3.5">
-                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500/20 to-amber-600/10 text-amber-700 dark:text-primary border border-amber-500/30 font-bold text-sm flex items-center justify-center shrink-0 shadow-inner">
+                    <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-amber-500/20 to-amber-600/10 text-amber-700 dark:text-primary border border-amber-500/30 font-bold text-sm flex items-center justify-center shrink-0 shadow-inner">
                       {getVendorInitials(group.vendorName)}
                     </div>
                     <div>
@@ -1749,7 +1749,7 @@ export default function InvoicesView() {
                   <div className="overflow-x-auto">
                     <Table>
                       <TableHeader>
-                        <TableRow className="border-b border-border bg-slate-50/50 dark:bg-slate-900/30 text-[11px] uppercase tracking-wider">
+                        <TableRow className="border-b border-border bg-muted/40/50 /30 text-[11px] uppercase tracking-wider">
                           <TableHead className="w-10 text-center py-3 px-2 font-semibold text-muted-foreground">
                             <span className="sr-only">Select</span>
                           </TableHead>
@@ -1772,7 +1772,7 @@ export default function InvoicesView() {
                           const isSelected = selectedInvoiceIds.includes(inv.invoice_id);
 
                           return (
-                            <TableRow key={inv.invoice_id} className={`border-b border-border/50 hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors ${isSelected ? 'bg-amber-500/5' : ''}`}>
+                            <TableRow key={inv.invoice_id} className={`border-b border-border/50 hover:bg-muted/40/80 dark:hover:bg-muted/40 transition-colors ${isSelected ? 'bg-amber-500/5' : ''}`}>
                               <TableCell className="w-10 text-center py-3 px-2" onClick={(e) => e.stopPropagation()}>
                                 <input
                                   type="checkbox"
@@ -1812,7 +1812,7 @@ export default function InvoicesView() {
                                 <div className="inline-flex flex-wrap items-center justify-center gap-1">
                                   {getStatusBadge(inv.status)}
                                   {Boolean(inv.is_posted) && (
-                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary/15 text-primary border border-primary/30 whitespace-nowrap">
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-primary/15 text-primary border border-primary/30 whitespace-nowrap">
                                       <CheckCircle2 className="w-2.5 h-2.5" />
                                       Posted
                                     </span>
@@ -1923,7 +1923,7 @@ export default function InvoicesView() {
 
         /* ── CREDIT NOTES (CN) VIEW ── */
         <div className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 rounded-xl bg-muted/30 border border-border p-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 rounded-lg bg-muted/30 border border-border p-4">
             <div>
               <span className="block text-xs text-muted-foreground">Total Credit Notes</span>
               <span className="block mt-1 text-xl font-bold font-mono text-foreground">{filteredCreditNotes.length} records</span>
@@ -1953,7 +1953,7 @@ export default function InvoicesView() {
               <span>Loading Credit Notes ledger...</span>
             </div>
           ) : filteredCreditNotes.length === 0 ? (
-            <div className="p-12 border border-border border-dashed rounded-xl text-center text-xs text-muted-foreground space-y-3">
+            <div className="p-12 border border-border border-dashed rounded-lg text-center text-xs text-muted-foreground space-y-3">
               <Receipt className="w-10 h-10 mx-auto text-muted-foreground/40" />
               <p className="font-semibold text-foreground text-sm">No Credit Notes found</p>
               <p>Record a credit note against any PO or invoice to log rate adjustments, damages, or returns.</p>
@@ -1962,7 +1962,7 @@ export default function InvoicesView() {
               </Button>
             </div>
           ) : (
-            <div className="border border-border rounded-xl overflow-hidden bg-card shadow-xs">
+            <div className="border border-border rounded-lg overflow-hidden bg-card shadow-xs">
               <div className="overflow-x-auto">
                 <table className="w-full text-sm text-left">
                   <thead className="bg-muted/50 text-xs text-muted-foreground border-b border-border">
@@ -1993,7 +1993,7 @@ export default function InvoicesView() {
                         </td>
                         <td className="px-4 py-3.5">
                           <div className="font-semibold text-foreground text-xs">{cn.vendor_name}</div>
-                          {cn.vendor_code && <span className="text-[10px] text-muted-foreground font-mono">{cn.vendor_code}</span>}
+                          {cn.vendor_code && <span className="text-[11px] text-muted-foreground font-mono">{cn.vendor_code}</span>}
                         </td>
                         <td className="px-3 py-3.5 font-mono text-xs font-semibold text-foreground whitespace-nowrap">
                           {cn.po_no}
@@ -2002,7 +2002,7 @@ export default function InvoicesView() {
                           {cn.invoice_number || 'General / None'}
                         </td>
                         <td className="px-3 py-3.5 whitespace-nowrap">
-                          <Badge className="bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 text-[10px] font-semibold">
+                          <Badge className="bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 text-[11px] font-semibold">
                             {cn.reason || 'Adjustment'}
                           </Badge>
                         </td>
@@ -2051,7 +2051,7 @@ export default function InvoicesView() {
 
       ) : (
 
-        <div className="border border-border rounded-xl overflow-hidden bg-card shadow-xs">
+        <div className="border border-border rounded-lg overflow-hidden bg-card shadow-xs">
           <div className="overflow-x-auto">
             <table className="w-full text-sm text-left">
               <thead className="bg-muted/50 text-xs text-muted-foreground border-b border-border">
@@ -2104,7 +2104,7 @@ export default function InvoicesView() {
                         <div className="flex flex-wrap items-center gap-1.5">
                           {getStatusBadge(inv.status)}
                           {Boolean(inv.is_posted) && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary/15 text-primary border border-primary/30 whitespace-nowrap">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-primary/15 text-primary border border-primary/30 whitespace-nowrap">
                               <CheckCircle2 className="w-2.5 h-2.5" />
                               Posted
                             </span>
@@ -2157,14 +2157,14 @@ export default function InvoicesView() {
       {/* ── 5. Sticky Floating Multi-Select Action Ribbon ── */}
       {selectedInvoiceIds.length > 0 && (
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 w-full max-w-3xl px-4 animate-slide-up">
-          <div className="bg-slate-900/95 dark:bg-slate-900/95 border border-amber-500/50 shadow-2xl backdrop-blur-xl rounded-lg p-4 flex flex-wrap items-center justify-between gap-4 text-white">
+          <div className="bg-card/95 /95 border border-amber-500/50 shadow-2xl rounded-lg p-4 flex flex-wrap items-center justify-between gap-4 text-white">
             <div className="flex items-center gap-3">
               <span className="px-3 py-1 rounded-full bg-amber-500/20 text-amber-400 font-bold text-xs border border-amber-500/30 flex items-center gap-1.5 shadow-inner">
                 <Sparkles className="w-3.5 h-3.5" />
                 {selectedInvoiceIds.length} Selected
               </span>
               <div className="text-xs">
-                <span className="text-slate-400 block text-[10px] uppercase font-semibold">Selected Gross</span>
+                <span className="text-muted-foreground block text-[11px] uppercase font-semibold">Selected Gross</span>
                 <strong className="text-amber-400 font-mono font-bold">{formatCurrency(selectedTotalAmount)}</strong>
               </div>
             </div>
@@ -2175,7 +2175,7 @@ export default function InvoicesView() {
                   <Button
                     onClick={handleBulkApproveSelected}
                     disabled={bulkActionLoading}
-                    className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs h-9 px-3.5 rounded-xl flex items-center gap-1.5 shadow-xs cursor-pointer"
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs h-9 px-3.5 rounded-lg flex items-center gap-1.5 shadow-xs cursor-pointer"
                   >
                     {bulkActionLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
                     Approve ({pendingSelectedCount})
@@ -2184,7 +2184,7 @@ export default function InvoicesView() {
                   <Button
                     onClick={() => setBulkRejectModalOpen(true)}
                     disabled={bulkActionLoading}
-                    className="bg-amber-600/20 hover:bg-amber-600/30 text-amber-400 border border-amber-500/30 font-bold text-xs h-9 px-3.5 rounded-xl flex items-center gap-1.5 cursor-pointer"
+                    className="bg-amber-600/20 hover:bg-amber-600/30 text-amber-400 border border-amber-500/30 font-bold text-xs h-9 px-3.5 rounded-lg flex items-center gap-1.5 cursor-pointer"
                   >
                     <XCircle className="w-3.5 h-3.5" />
                     Reject ({pendingSelectedCount})
@@ -2196,7 +2196,7 @@ export default function InvoicesView() {
                 <Button
                   onClick={() => handleBulkMarkPosted(true)}
                   disabled={bulkActionLoading}
-                  className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs h-9 px-3.5 rounded-xl flex items-center gap-1.5 shadow-xs cursor-pointer"
+                  className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs h-9 px-3.5 rounded-lg flex items-center gap-1.5 shadow-xs cursor-pointer"
                 >
                   {bulkActionLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
                   Mark Posted ({unpostedSelectedCount})
@@ -2205,7 +2205,7 @@ export default function InvoicesView() {
                 <Button
                   onClick={() => handleBulkMarkPosted(false)}
                   disabled={bulkActionLoading}
-                  className="bg-slate-700 hover:bg-slate-600 text-slate-100 font-bold text-xs h-9 px-3.5 rounded-xl flex items-center gap-1.5 shadow-xs cursor-pointer"
+                  className="bg-slate-700 hover:bg-slate-600 text-foreground font-bold text-xs h-9 px-3.5 rounded-lg flex items-center gap-1.5 shadow-xs cursor-pointer"
                 >
                   {bulkActionLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <XCircle className="w-3.5 h-3.5" />}
                   Unpost ({postedSelectedCount})
@@ -2215,7 +2215,7 @@ export default function InvoicesView() {
               <Button
                 onClick={() => setBulkDeleteModalOpen(true)}
                 disabled={bulkActionLoading}
-                className="bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs h-9 px-3.5 rounded-xl flex items-center gap-1.5 shadow-xs cursor-pointer"
+                className="bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs h-9 px-3.5 rounded-lg flex items-center gap-1.5 shadow-xs cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 Delete ({selectedInvoiceIds.length})
@@ -2225,7 +2225,7 @@ export default function InvoicesView() {
                 variant="outline"
                 size="sm"
                 onClick={handleBulkExportTallyCSV}
-                className="bg-slate-800 hover:bg-slate-700 text-amber-300 font-semibold text-xs h-9 px-3.5 rounded-xl border-amber-500/40"
+                className="bg-muted hover:bg-slate-700 text-amber-300 font-semibold text-xs h-9 px-3.5 rounded-lg border-amber-500/40"
                 title="Export Tally-ready GST purchase vouchers (Taxable, CGST, SGST, IGST, Posted)"
               >
                 <Download className="w-3.5 h-3.5 mr-1.5" /> Tally GST CSV
@@ -2235,14 +2235,14 @@ export default function InvoicesView() {
                 variant="outline"
                 size="sm"
                 onClick={handleBulkExportSelected}
-                className="bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs h-9 px-3.5 rounded-xl border-slate-700"
+                className="bg-muted hover:bg-slate-700 text-foreground font-semibold text-xs h-9 px-3.5 rounded-lg border-border"
               >
                 <Download className="w-3.5 h-3.5 mr-1.5" /> Export CSV
               </Button>
 
               <button
                 onClick={() => setSelectedInvoiceIds([])}
-                className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+                className="p-2 rounded-lg text-muted-foreground hover:text-white hover:bg-muted transition-colors cursor-pointer"
                 title="Clear Selection"
               >
                 <X className="w-4 h-4" />
@@ -2254,7 +2254,7 @@ export default function InvoicesView() {
 
       {/* ── 6. Original Invoice Inspector ── */}
       {inspectInvoice && (
-        <div className="fixed inset-0 z-50 overflow-hidden flex justify-end bg-black/60 backdrop-blur-xs animate-fade-in">
+        <div className="fixed inset-0 z-50 overflow-hidden flex justify-end bg-black/60 animate-fade-in">
           <div className="w-full max-w-5xl bg-background border-l border-border h-full flex flex-col shadow-2xl animate-slide-left overflow-hidden">
             
             {/* Invoice header */}
@@ -2324,7 +2324,7 @@ export default function InvoicesView() {
             {/* Scrollable Body */}
             <div className="flex-1 overflow-y-auto custom-scrollbar p-6 space-y-4 bg-muted/20">
               
-              <section aria-label="Invoice summary" className="rounded-xl border border-border bg-card overflow-hidden">
+              <section aria-label="Invoice summary" className="rounded-lg border border-border bg-card overflow-hidden">
                 <div className="flex flex-wrap justify-between gap-x-6 gap-y-2 px-4 py-3 border-b border-border text-xs">
                   <div><span className="text-muted-foreground mr-2">Vendor</span><strong>{inspectInvoice.vendor_name || '—'}</strong></div>
                   <div><span className="text-muted-foreground mr-2">Project</span><strong>{inspectInvoice.project || '—'}</strong></div>
@@ -2340,7 +2340,7 @@ export default function InvoicesView() {
 
               {/* Purchase Orders Link Accordion */}
               {inspectInvoice.po_no && (
-                <div className="p-3 bg-card border border-border rounded-xl flex flex-wrap items-center justify-between gap-3 text-xs shadow-xs">
+                <div className="p-3 bg-card border border-border rounded-lg flex flex-wrap items-center justify-between gap-3 text-xs shadow-xs">
                   <div className="flex items-center gap-2.5">
                     <span className="font-bold text-foreground">Purchase Orders</span>
                     <span className="px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 font-bold font-mono text-[11px] border border-blue-500/20">
@@ -2441,7 +2441,7 @@ export default function InvoicesView() {
             </div>
 
             {(selectedInvoice.subtotal != null || selectedInvoice.tax_amount != null || selectedInvoice.place_of_supply) && (
-              <div className="bg-muted/30 border border-border/80 rounded-xl p-3 text-xs space-y-1.5">
+              <div className="bg-muted/30 border border-border/80 rounded-lg p-3 text-xs space-y-1.5">
                 <div className="font-semibold text-foreground flex items-center justify-between border-b border-border/60 pb-1.5 mb-2">
                   <span className="flex items-center gap-1.5">
                     <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
@@ -2453,19 +2453,19 @@ export default function InvoicesView() {
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono">
                   {selectedInvoice.subtotal != null && (
-                    <div><span className="text-muted-foreground block text-[10px]">Subtotal</span>{formatCurrency(selectedInvoice.subtotal)}</div>
+                    <div><span className="text-muted-foreground block text-[11px]">Subtotal</span>{formatCurrency(selectedInvoice.subtotal)}</div>
                   )}
                   {selectedInvoice.tax_amount != null && (
-                    <div><span className="text-muted-foreground block text-[10px]">Tax Amount</span>{formatCurrency(selectedInvoice.tax_amount)}</div>
+                    <div><span className="text-muted-foreground block text-[11px]">Tax Amount</span>{formatCurrency(selectedInvoice.tax_amount)}</div>
                   )}
                   {Number(selectedInvoice.cgst_amount || 0) > 0 && (
-                    <div><span className="text-muted-foreground block text-[10px]">CGST</span>{formatCurrency(selectedInvoice.cgst_amount)}</div>
+                    <div><span className="text-muted-foreground block text-[11px]">CGST</span>{formatCurrency(selectedInvoice.cgst_amount)}</div>
                   )}
                   {Number(selectedInvoice.sgst_amount || 0) > 0 && (
-                    <div><span className="text-muted-foreground block text-[10px]">SGST</span>{formatCurrency(selectedInvoice.sgst_amount)}</div>
+                    <div><span className="text-muted-foreground block text-[11px]">SGST</span>{formatCurrency(selectedInvoice.sgst_amount)}</div>
                   )}
                   {Number(selectedInvoice.igst_amount || 0) > 0 && (
-                    <div><span className="text-muted-foreground block text-[10px]">IGST</span>{formatCurrency(selectedInvoice.igst_amount)}</div>
+                    <div><span className="text-muted-foreground block text-[11px]">IGST</span>{formatCurrency(selectedInvoice.igst_amount)}</div>
                   )}
                 </div>
               </div>
@@ -2480,19 +2480,19 @@ export default function InvoicesView() {
                   value={rejectionReason}
                   onChange={(e) => setRejectionReason(e.target.value)}
                   placeholder="Explain why this invoice is rejected..."
-                  className="bg-background border-border text-xs rounded-xl"
+                  className="bg-background border-border text-xs rounded-lg"
                 />
               </div>
             ) : null}
 
             <div className="flex items-center justify-end gap-3 pt-2 border-t border-border">
-              <Button variant="ghost" onClick={() => { setSelectedInvoice(null); setStatusAction(null); }} className="text-xs rounded-xl">
+              <Button variant="ghost" onClick={() => { setSelectedInvoice(null); setStatusAction(null); }} className="text-xs rounded-lg">
                 Cancel
               </Button>
               <Button
                 onClick={handleStatusUpdateSubmit}
                 disabled={actionLoading}
-                className={`text-xs font-bold rounded-xl ${statusAction === 'Approved' ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-rose-600 hover:bg-rose-700 text-white'}`}
+                className={`text-xs font-bold rounded-lg ${statusAction === 'Approved' ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-rose-600 hover:bg-rose-700 text-white'}`}
               >
                 {actionLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" /> : null}
                 Confirm {statusAction}
@@ -2524,12 +2524,12 @@ export default function InvoicesView() {
                       Open in Side Window
                     </button>
                   </div>
-                  <div className="flex-1 min-h-[540px] w-full rounded-xl overflow-hidden border border-border bg-neutral-900 flex items-center justify-center">
+                  <div className="flex-1 min-h-[540px] w-full rounded-lg overflow-hidden border border-border bg-neutral-900 flex items-center justify-center">
                     {selectedFile?.type === 'application/pdf' ? (
                       <iframe
                         src={filePreviewUrl}
                         title="Invoice Document Preview"
-                        className="w-full h-full min-h-[540px] rounded-xl"
+                        className="w-full h-full min-h-[540px] rounded-lg"
                       />
                     ) : (
                       <div className="w-full h-full min-h-[540px] overflow-auto flex items-center justify-center p-2">
@@ -2541,7 +2541,7 @@ export default function InvoicesView() {
                       </div>
                     )}
                   </div>
-                  <p className="text-[10px] text-muted-foreground text-center">
+                  <p className="text-[11px] text-muted-foreground text-center">
                     Inspect document here or pop out in a side window to cross-check fields while validating.
                   </p>
                 </div>
@@ -2555,7 +2555,7 @@ export default function InvoicesView() {
                   <span>Invoice Document (Instant OCR Auto-Fill) *</span>
                 </label>
                 {ocrSuccess && (
-                  <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
+                  <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
                     ✓ Auto-filled by OCR
                   </span>
                 )}
@@ -2575,13 +2575,13 @@ export default function InvoicesView() {
                     handleAiAutoFill(dropped);
                   }
                 }}
-                className={`border-2 border-dashed rounded-xl p-4 text-center transition-all ${
+                className={`border-2 border-dashed rounded-lg p-4 text-center transition-all ${
                   dragActive ? 'border-primary bg-primary/10' : 'border-border bg-background hover:border-border/80'
                 }`}
               >
                 <UploadCloud className="w-7 h-7 text-amber-600 dark:text-amber-400 mx-auto mb-1" />
                 <p className="text-xs font-semibold text-foreground">Upload Invoice PDF or Image</p>
-                <p className="text-[10px] text-muted-foreground mt-0.5">Drag & drop or browse — OCR will auto-read numbers & amounts</p>
+                <p className="text-[11px] text-muted-foreground mt-0.5">Drag & drop or browse — OCR will auto-read numbers & amounts</p>
                 <input
                   type="file"
                   accept="application/pdf,image/*"
@@ -2603,14 +2603,14 @@ export default function InvoicesView() {
                     <div className="text-xs text-emerald-600 dark:text-emerald-400 font-mono font-bold flex items-center gap-1.5 truncate max-w-[240px]">
                       <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                       <span className="truncate">{selectedFile.name}</span>
-                      <span className="text-[10px] text-muted-foreground font-normal shrink-0">({(selectedFile.size / 1024).toFixed(1)} KB)</span>
+                      <span className="text-[11px] text-muted-foreground font-normal shrink-0">({(selectedFile.size / 1024).toFixed(1)} KB)</span>
                     </div>
 
                     <Button
                       type="button"
                       onClick={() => handleAiAutoFill(selectedFile)}
                       disabled={aiLoading}
-                      className="bg-amber-600 hover:bg-amber-500 text-slate-950 font-bold text-xs flex items-center gap-1.5 px-3 py-1 rounded-xl shadow-xs cursor-pointer ml-auto"
+                      className="bg-amber-600 hover:bg-amber-500 text-slate-950 font-bold text-xs flex items-center gap-1.5 px-3 py-1 rounded-lg shadow-xs cursor-pointer ml-auto"
                     >
                       {aiLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
                       {aiLoading ? 'Reading with OCR...' : '⚡ Re-scan with OCR'}
@@ -2667,7 +2667,7 @@ export default function InvoicesView() {
               <div className="flex items-center justify-between mb-1">
                 <label className="text-xs text-foreground font-bold">Select Purchase Order (Open / Approved) *</label>
                 {uploadVendorFilter && (
-                  <span className="text-[10px] text-muted-foreground">
+                  <span className="text-[11px] text-muted-foreground">
                     Filtered by vendor ({availableUploadPOs.length} PO{availableUploadPOs.length === 1 ? '' : 's'})
                   </span>
                 )}
@@ -2693,7 +2693,7 @@ export default function InvoicesView() {
                     }
                   }
                 }}
-                className="w-full bg-background border border-border rounded-xl px-3 py-2 text-xs text-foreground focus:outline-none focus:border-amber-500 font-medium cursor-pointer shadow-xs"
+                className="w-full bg-background border border-border rounded-lg px-3 py-2 text-xs text-foreground focus:outline-none focus:border-amber-500 font-medium cursor-pointer shadow-xs"
               >
                 <option value="">
                   {availableUploadPOs.length > 0 
@@ -2728,7 +2728,7 @@ export default function InvoicesView() {
                   value={uploadForm.invoiceNumber}
                   onChange={(e) => setUploadForm({ ...uploadForm, invoiceNumber: e.target.value })}
                   placeholder="e.g. INV-2026-0092"
-                  className="bg-background border-border text-xs font-mono rounded-xl"
+                  className="bg-background border-border text-xs font-mono rounded-lg"
                 />
               </div>
               <div>
@@ -2738,13 +2738,13 @@ export default function InvoicesView() {
                   required
                   value={uploadForm.invoiceDate}
                   onChange={(e) => setUploadForm({ ...uploadForm, invoiceDate: e.target.value })}
-                  className="bg-background border-border text-xs rounded-xl"
+                  className="bg-background border-border text-xs rounded-lg"
                 />
               </div>
             </div>
 
             {uploadDuplicateMatch && (
-              <div className="p-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300 text-xs flex items-start justify-between gap-2">
+              <div className="p-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300 text-xs flex items-start justify-between gap-2">
                 <div className="flex items-start gap-2">
                   <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
                   <div>
@@ -2773,7 +2773,7 @@ export default function InvoicesView() {
                   value={uploadForm.subtotal}
                   onChange={(e) => handleAmountChange('subtotal', e.target.value)}
                   placeholder="0.00"
-                  className="bg-background border-border text-xs font-mono rounded-xl"
+                  className="bg-background border-border text-xs font-mono rounded-lg"
                 />
               </div>
               <div>
@@ -2784,7 +2784,7 @@ export default function InvoicesView() {
                   value={uploadForm.taxAmount}
                   onChange={(e) => handleAmountChange('taxAmount', e.target.value)}
                   placeholder="0.00"
-                  className="bg-background border-border text-xs font-mono rounded-xl"
+                  className="bg-background border-border text-xs font-mono rounded-lg"
                 />
               </div>
               <div>
@@ -2796,7 +2796,7 @@ export default function InvoicesView() {
                   value={uploadForm.invoiceTotal}
                   onChange={(e) => handleAmountChange('invoiceTotal', e.target.value)}
                   placeholder="0.00"
-                  className="bg-background border-border text-xs font-bold text-amber-600 dark:text-amber-400 font-mono rounded-xl"
+                  className="bg-background border-border text-xs font-bold text-amber-600 dark:text-amber-400 font-mono rounded-lg"
                 />
               </div>
             </div>
@@ -2810,20 +2810,20 @@ export default function InvoicesView() {
                 value={uploadForm.remarks}
                 onChange={(e) => setUploadForm({ ...uploadForm, remarks: e.target.value })}
                 placeholder="Optional internal notes..."
-                className="bg-background border-border text-xs rounded-xl"
+                className="bg-background border-border text-xs rounded-lg"
               />
             </div>
               </div>
             </div>
 
             <div className="flex items-center justify-end gap-3 pt-2 border-t border-border">
-              <Button type="button" variant="ghost" onClick={() => { if (filePreviewUrl) URL.revokeObjectURL(filePreviewUrl); setFilePreviewUrl(null); setUploadModalOpen(false); setUploadVendorFilter(''); setOcrSuccess(false); }} disabled={uploading} className="text-xs rounded-xl">
+              <Button type="button" variant="ghost" onClick={() => { if (filePreviewUrl) URL.revokeObjectURL(filePreviewUrl); setFilePreviewUrl(null); setUploadModalOpen(false); setUploadVendorFilter(''); setOcrSuccess(false); }} disabled={uploading} className="text-xs rounded-lg">
                 Cancel
               </Button>
               <Button
                 type="submit"
                 disabled={uploading}
-                className="bg-amber-600 hover:bg-amber-700 dark:bg-gold dark:hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 px-4 rounded-xl shadow-xs"
+                className="bg-amber-600 hover:bg-amber-700 dark:bg-gold dark:hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 px-4 rounded-lg shadow-xs"
               >
                 {uploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
                 {uploading ? 'Uploading...' : 'Submit Internal Invoice'}
@@ -2838,7 +2838,7 @@ export default function InvoicesView() {
         <Dialog open={true} onClose={() => setInvoiceToDelete(null)} title="Delete Invoice Record" maxWidth="max-w-md">
           <div className="space-y-4">
             <div className="flex items-center gap-3 text-rose-600 dark:text-rose-400">
-              <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20">
+              <div className="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/20">
                 <AlertTriangle className="w-5 h-5" />
               </div>
               <div>
@@ -2859,14 +2859,14 @@ export default function InvoicesView() {
             </p>
 
             <div className="flex items-center justify-end gap-3 pt-2 border-t border-border">
-              <Button type="button" variant="ghost" onClick={() => setInvoiceToDelete(null)} disabled={deleting} className="text-xs rounded-xl">
+              <Button type="button" variant="ghost" onClick={() => setInvoiceToDelete(null)} disabled={deleting} className="text-xs rounded-lg">
                 Cancel
               </Button>
               <Button
                 type="button"
                 onClick={handleDeleteInvoiceConfirm}
                 disabled={deleting}
-                className="bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs flex items-center gap-1.5 rounded-xl shadow-xs"
+                className="bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs flex items-center gap-1.5 rounded-lg shadow-xs"
               >
                 {deleting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
                 {deleting ? 'Deleting...' : 'Confirm Delete'}
@@ -2881,7 +2881,7 @@ export default function InvoicesView() {
         <Dialog open={true} onClose={() => setBulkDeleteModalOpen(false)} title="Bulk Delete Invoices" maxWidth="max-w-md">
           <div className="space-y-4">
             <div className="flex items-center gap-3 text-rose-600 dark:text-rose-400">
-              <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20">
+              <div className="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/20">
                 <AlertTriangle className="w-5 h-5" />
               </div>
               <div>
@@ -2900,14 +2900,14 @@ export default function InvoicesView() {
             </p>
 
             <div className="flex items-center justify-end gap-3 pt-2 border-t border-border">
-              <Button type="button" variant="ghost" onClick={() => setBulkDeleteModalOpen(false)} disabled={bulkActionLoading} className="text-xs rounded-xl">
+              <Button type="button" variant="ghost" onClick={() => setBulkDeleteModalOpen(false)} disabled={bulkActionLoading} className="text-xs rounded-lg">
                 Cancel
               </Button>
               <Button
                 type="button"
                 onClick={handleBulkDeleteSelectedConfirm}
                 disabled={bulkActionLoading}
-                className="bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs flex items-center gap-1.5 rounded-xl shadow-xs"
+                className="bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs flex items-center gap-1.5 rounded-lg shadow-xs"
               >
                 {bulkActionLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
                 {bulkActionLoading ? 'Deleting...' : `Confirm Delete (${selectedInvoiceIds.length})`}
@@ -2922,7 +2922,7 @@ export default function InvoicesView() {
         <Dialog open={true} onClose={() => setBulkRejectModalOpen(false)} title="Bulk Reject Invoices" maxWidth="max-w-md">
           <form onSubmit={(e) => { e.preventDefault(); handleBulkRejectSelectedConfirm(); }} className="space-y-4">
             <div className="flex items-center gap-3 text-amber-600 dark:text-amber-400">
-              <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20">
+              <div className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/20">
                 <XCircle className="w-5 h-5" />
               </div>
               <div>
@@ -2944,18 +2944,18 @@ export default function InvoicesView() {
                 value={bulkRejectReason}
                 onChange={(e) => setBulkRejectReason(e.target.value)}
                 placeholder="Enter rejection remarks (e.g. Invalid PO reference, GST mismatch)..."
-                className="bg-background border-border text-xs rounded-xl"
+                className="bg-background border-border text-xs rounded-lg"
               />
             </div>
 
             <div className="flex items-center justify-end gap-3 pt-2 border-t border-border">
-              <Button type="button" variant="ghost" onClick={() => setBulkRejectModalOpen(false)} disabled={bulkActionLoading} className="text-xs rounded-xl">
+              <Button type="button" variant="ghost" onClick={() => setBulkRejectModalOpen(false)} disabled={bulkActionLoading} className="text-xs rounded-lg">
                 Cancel
               </Button>
               <Button
                 type="submit"
                 disabled={bulkActionLoading || !bulkRejectReason.trim()}
-                className="bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs flex items-center gap-1.5 rounded-xl shadow-xs"
+                className="bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs flex items-center gap-1.5 rounded-lg shadow-xs"
               >
                 {bulkActionLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <XCircle className="w-3.5 h-3.5" />}
                 {bulkActionLoading ? 'Rejecting...' : `Confirm Reject (${pendingSelectedCount})`}
@@ -2981,7 +2981,7 @@ export default function InvoicesView() {
           maxWidth={editFilePreviewUrl ? "max-w-5xl" : "max-w-lg"}
         >
           <form onSubmit={handleEditInvoiceSubmit} className="space-y-4">
-            <div className="p-3 bg-muted/30 border border-border rounded-xl text-xs space-y-2.5">
+            <div className="p-3 bg-muted/30 border border-border rounded-lg text-xs space-y-2.5">
               <div className="flex justify-between items-center">
                 <span className="text-muted-foreground font-semibold">Current Invoice Status:</span>
                 <span className="font-semibold text-foreground">{invoiceToEdit.status}</span>
@@ -2995,7 +2995,7 @@ export default function InvoicesView() {
                     <span className="text-red-500">*</span>
                   </label>
                   {editForm.poNo && editForm.poNo !== invoiceToEdit.po_no && (
-                    <span className="text-[10px] font-bold text-amber-600 dark:text-amber-400 bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 rounded-md">
+                    <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400 bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 rounded-md">
                       Remapping from {invoiceToEdit.po_no}
                     </span>
                   )}
@@ -3009,7 +3009,7 @@ export default function InvoicesView() {
                       <button
                         type="button"
                         onClick={() => setEditVendorFilter('')}
-                        className="text-[10px] text-blue-600 dark:text-blue-400 hover:underline font-medium"
+                        className="text-[11px] text-blue-600 dark:text-blue-400 hover:underline font-medium"
                       >
                         Show all POs
                       </button>
@@ -3046,7 +3046,7 @@ export default function InvoicesView() {
                         }
                       }
                     }}
-                    className="w-full bg-background border border-border rounded-xl px-3 py-2 text-xs text-foreground focus:outline-none focus:border-amber-500 font-medium cursor-pointer shadow-xs"
+                    className="w-full bg-background border border-border rounded-lg px-3 py-2 text-xs text-foreground focus:outline-none focus:border-amber-500 font-medium cursor-pointer shadow-xs"
                   >
                     <option value="">
                       {availableEditPOs.length > 0 
@@ -3106,7 +3106,7 @@ export default function InvoicesView() {
                   value={editForm.invoiceNumber}
                   onChange={(e) => setEditForm({ ...editForm, invoiceNumber: e.target.value })}
                   placeholder="e.g. INV-2026-001"
-                  className="bg-background border-border text-xs font-mono rounded-xl"
+                  className="bg-background border-border text-xs font-mono rounded-lg"
                 />
               </div>
               <div>
@@ -3116,13 +3116,13 @@ export default function InvoicesView() {
                   required
                   value={editForm.invoiceDate}
                   onChange={(e) => setEditForm({ ...editForm, invoiceDate: e.target.value })}
-                  className="bg-background border-border text-xs rounded-xl"
+                  className="bg-background border-border text-xs rounded-lg"
                 />
               </div>
             </div>
 
             {editDuplicateMatch && (
-              <div className="p-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300 text-xs flex items-start justify-between gap-2">
+              <div className="p-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300 text-xs flex items-start justify-between gap-2">
                 <div className="flex items-start gap-2">
                   <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
                   <div>
@@ -3151,7 +3151,7 @@ export default function InvoicesView() {
                   value={editForm.subtotal}
                   onChange={(e) => handleEditAmountChange('subtotal', e.target.value)}
                   placeholder="0.00"
-                  className="bg-background border-border text-xs font-mono rounded-xl"
+                  className="bg-background border-border text-xs font-mono rounded-lg"
                 />
               </div>
               <div>
@@ -3162,7 +3162,7 @@ export default function InvoicesView() {
                   value={editForm.taxAmount}
                   onChange={(e) => handleEditAmountChange('taxAmount', e.target.value)}
                   placeholder="0.00"
-                  className="bg-background border-border text-xs font-mono rounded-xl"
+                  className="bg-background border-border text-xs font-mono rounded-lg"
                 />
               </div>
               <div>
@@ -3174,7 +3174,7 @@ export default function InvoicesView() {
                   value={editForm.invoiceTotal}
                   onChange={(e) => handleEditAmountChange('invoiceTotal', e.target.value)}
                   placeholder="0.00"
-                  className="bg-background border-border text-xs font-bold text-amber-600 dark:text-amber-400 font-mono rounded-xl"
+                  className="bg-background border-border text-xs font-bold text-amber-600 dark:text-amber-400 font-mono rounded-lg"
                 />
               </div>
             </div>
@@ -3201,7 +3201,7 @@ export default function InvoicesView() {
                 value={editForm.remarks}
                 onChange={(e) => setEditForm({ ...editForm, remarks: e.target.value })}
                 placeholder="Optional notes or reason for edit..."
-                className="bg-background border-border text-xs rounded-xl"
+                className="bg-background border-border text-xs rounded-lg"
               />
             </div>
 
@@ -3217,14 +3217,14 @@ export default function InvoicesView() {
                   setInvoiceToEdit(null);
                 }}
                 disabled={editSubmitting}
-                className="text-xs rounded-xl"
+                className="text-xs rounded-lg"
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
                 disabled={editSubmitting}
-                className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center gap-1.5 rounded-xl px-4 shadow-xs"
+                className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center gap-1.5 rounded-lg px-4 shadow-xs"
               >
                 {editSubmitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
                 {editSubmitting ? 'Saving...' : 'Save Changes'}
@@ -3272,7 +3272,7 @@ export default function InvoicesView() {
                   const selPo = e.target.value;
                   setCnForm(prev => ({ ...prev, poNo: selPo, invoiceId: '' }));
                 }}
-                className="w-full h-9 rounded-xl border border-border bg-background text-foreground px-3 text-xs"
+                className="w-full h-9 rounded-lg border border-border bg-background text-foreground px-3 text-xs"
               >
                 <option value="">-- Choose PO --</option>
                 {posList
@@ -3292,7 +3292,7 @@ export default function InvoicesView() {
                 <select
                   value={cnForm.invoiceId}
                   onChange={(e) => setCnForm({ ...cnForm, invoiceId: e.target.value })}
-                  className="w-full h-9 rounded-xl border border-border bg-background text-foreground px-3 text-xs"
+                  className="w-full h-9 rounded-lg border border-border bg-background text-foreground px-3 text-xs"
                 >
                   <option value="">General Adjustment / No specific invoice</option>
                   {invoices
@@ -3315,7 +3315,7 @@ export default function InvoicesView() {
                   value={cnForm.cnNumber}
                   onChange={(e) => setCnForm({ ...cnForm, cnNumber: e.target.value })}
                   placeholder="e.g. CN-2026-001"
-                  className="bg-background border-border text-xs font-mono rounded-xl"
+                  className="bg-background border-border text-xs font-mono rounded-lg"
                 />
               </div>
               <div>
@@ -3325,7 +3325,7 @@ export default function InvoicesView() {
                   required
                   value={cnForm.cnDate}
                   onChange={(e) => setCnForm({ ...cnForm, cnDate: e.target.value })}
-                  className="bg-background border-border text-xs rounded-xl"
+                  className="bg-background border-border text-xs rounded-lg"
                 />
               </div>
             </div>
@@ -3335,7 +3335,7 @@ export default function InvoicesView() {
               <select
                 value={cnForm.reason}
                 onChange={(e) => setCnForm({ ...cnForm, reason: e.target.value })}
-                className="w-full h-9 rounded-xl border border-border bg-background text-foreground px-3 text-xs"
+                className="w-full h-9 rounded-lg border border-border bg-background text-foreground px-3 text-xs"
               >
                 <option value="Rate Difference / Price Correction">Rate Difference / Price Correction</option>
                 <option value="Damaged / Defective Goods">Damaged / Defective Goods</option>
@@ -3355,7 +3355,7 @@ export default function InvoicesView() {
                   value={cnForm.subtotal}
                   onChange={(e) => handleCnAmountChange('subtotal', e.target.value)}
                   placeholder="0.00"
-                  className="bg-background border-border text-xs font-mono rounded-xl"
+                  className="bg-background border-border text-xs font-mono rounded-lg"
                 />
               </div>
               <div>
@@ -3366,7 +3366,7 @@ export default function InvoicesView() {
                   value={cnForm.taxAmount}
                   onChange={(e) => handleCnAmountChange('taxAmount', e.target.value)}
                   placeholder="0.00"
-                  className="bg-background border-border text-xs font-mono rounded-xl"
+                  className="bg-background border-border text-xs font-mono rounded-lg"
                 />
               </div>
               <div>
@@ -3378,7 +3378,7 @@ export default function InvoicesView() {
                   value={cnForm.totalAmount}
                   onChange={(e) => handleCnAmountChange('totalAmount', e.target.value)}
                   placeholder="0.00"
-                  className="bg-background border-border text-xs font-bold text-indigo-600 dark:text-indigo-400 font-mono rounded-xl"
+                  className="bg-background border-border text-xs font-bold text-indigo-600 dark:text-indigo-400 font-mono rounded-lg"
                 />
               </div>
             </div>
@@ -3405,7 +3405,7 @@ export default function InvoicesView() {
                 value={cnForm.remarks}
                 onChange={(e) => setCnForm({ ...cnForm, remarks: e.target.value })}
                 placeholder="Optional adjustment notes..."
-                className="bg-background border-border text-xs rounded-xl"
+                className="bg-background border-border text-xs rounded-lg"
               />
             </div>
 
@@ -3419,14 +3419,14 @@ export default function InvoicesView() {
                   setCnVendorFilter('');
                 }}
                 disabled={cnSubmitting}
-                className="text-xs rounded-xl"
+                className="text-xs rounded-lg"
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
                 disabled={cnSubmitting}
-                className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs flex items-center gap-1.5 rounded-xl px-4 shadow-xs"
+                className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs flex items-center gap-1.5 rounded-lg px-4 shadow-xs"
               >
                 {cnSubmitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Receipt className="w-3.5 h-3.5" />}
                 {cnSubmitting ? 'Recording CN...' : 'Record Credit Note'}
@@ -3441,7 +3441,7 @@ export default function InvoicesView() {
         <Dialog open={true} onClose={() => setCnToDelete(null)} title="Delete Credit Note" maxWidth="max-w-md">
           <div className="space-y-4">
             <div className="flex items-center gap-3 text-rose-600 dark:text-rose-400">
-              <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20">
+              <div className="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/20">
                 <AlertTriangle className="w-5 h-5" />
               </div>
               <div>
@@ -3455,14 +3455,14 @@ export default function InvoicesView() {
               Are you sure you want to delete this credit note? This will restore the vendor balance and remove all associated attachments.
             </p>
             <div className="flex items-center justify-end gap-3 pt-2 border-t border-border">
-              <Button type="button" variant="ghost" onClick={() => setCnToDelete(null)} disabled={cnDeleting} className="text-xs rounded-xl">
+              <Button type="button" variant="ghost" onClick={() => setCnToDelete(null)} disabled={cnDeleting} className="text-xs rounded-lg">
                 Cancel
               </Button>
               <Button
                 type="button"
                 onClick={handleDeleteCnConfirm}
                 disabled={cnDeleting}
-                className="bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs flex items-center gap-1.5 rounded-xl shadow-xs"
+                className="bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs flex items-center gap-1.5 rounded-lg shadow-xs"
               >
                 {cnDeleting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
                 {cnDeleting ? 'Deleting...' : 'Confirm Delete'}

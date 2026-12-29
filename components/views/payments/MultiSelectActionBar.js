@@ -27,10 +27,10 @@ export default function MultiSelectActionBar({
 
   return (
     <div className="w-full sticky top-4 z-30 animate-in fade-in slide-in-from-top-3 duration-300 my-4">
-      <Card className="bg-slate-900/95 backdrop-blur-xl border border-amber-500/40 shadow-[0_12px_40px_rgba(0,0,0,0.4)] shadow-amber-500/10 rounded-lg overflow-hidden flex flex-col transition-all duration-300 w-full min-w-0">
+      <Card className="bg-card/95 border border-amber-500/40 shadow-[0_12px_40px_rgba(0,0,0,0.4)] shadow-amber-500/10 rounded-lg overflow-hidden flex flex-col transition-all duration-300 w-full min-w-0">
         
         {/* Top Summary Bar */}
-        <div className="bg-gradient-to-r from-slate-950/95 via-slate-900/90 to-slate-950/95 px-5 py-3 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-4">
+        <div className="bg-gradient-to-r from-slate-950/95 via-slate-900/90 to-slate-950/95 px-5 py-3 border-b border-border flex flex-wrap items-center justify-between gap-4">
           
           {/* Left: Selection Badges & Count */}
           <div className="flex items-center gap-4 flex-wrap">
@@ -39,14 +39,14 @@ export default function MultiSelectActionBar({
               <span>{overallSummary.totalRequests} Request{overallSummary.totalRequests > 1 ? 's' : ''} Selected</span>
             </div>
 
-            <div className="flex items-center gap-3 text-xs font-medium text-slate-300">
-              <span className="flex items-center gap-1.5 bg-slate-800/60 px-2.5 py-1 rounded-lg border border-slate-700/60" title="Total Projects Selected">
-                <span className="text-slate-400">Projects:</span>
-                <strong className="text-slate-100 font-semibold">{overallSummary.totalProjects}</strong>
+            <div className="flex items-center gap-3 text-xs font-medium text-foreground/80">
+              <span className="flex items-center gap-1.5 bg-muted/60 px-2.5 py-1 rounded-lg border border-border" title="Total Projects Selected">
+                <span className="text-muted-foreground">Projects:</span>
+                <strong className="text-foreground font-semibold">{overallSummary.totalProjects}</strong>
               </span>
-              <span className="flex items-center gap-1.5 bg-slate-800/60 px-2.5 py-1 rounded-lg border border-slate-700/60" title="Total Vendors Involved">
-                <span className="text-slate-400">Vendors:</span>
-                <strong className="text-slate-100 font-semibold">{overallSummary.totalVendors}</strong>
+              <span className="flex items-center gap-1.5 bg-muted/60 px-2.5 py-1 rounded-lg border border-border" title="Total Vendors Involved">
+                <span className="text-muted-foreground">Vendors:</span>
+                <strong className="text-foreground font-semibold">{overallSummary.totalVendors}</strong>
               </span>
             </div>
           </div>
@@ -55,21 +55,21 @@ export default function MultiSelectActionBar({
           <div className="flex items-center gap-4 flex-wrap">
             <div className="flex items-center gap-4 text-xs">
               <div className="text-right">
-                <span className="text-[10px] text-slate-400 uppercase tracking-wider block font-semibold">Total Requested</span>
+                <span className="text-[11px] text-muted-foreground uppercase tracking-wider block font-semibold">Total Requested</span>
                 <span className="text-amber-400 font-bold text-sm tabular-nums">{formatCurrency(overallSummary.totalRequestedAmount)}</span>
               </div>
               {overallSummary.totalPendingApproval > 0 && (
-                <div className="text-right pl-3 border-l border-slate-800">
-                  <span className="text-[10px] text-slate-400 uppercase tracking-wider block font-semibold">Pending Approval</span>
+                <div className="text-right pl-3 border-l border-border">
+                  <span className="text-[11px] text-muted-foreground uppercase tracking-wider block font-semibold">Pending Approval</span>
                   <span className="text-amber-500 font-bold text-xs tabular-nums">{formatCurrency(overallSummary.totalPendingApproval)}</span>
                 </div>
               )}
             </div>
 
-            <div className="flex items-center gap-2 pl-2 border-l border-slate-800">
+            <div className="flex items-center gap-2 pl-2 border-l border-border">
               <button 
                 onClick={() => setIsExpanded(!isExpanded)} 
-                className="px-3 py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700/90 text-slate-200 hover:text-white border border-slate-700/60 transition-all duration-200 hover:scale-[1.02] active:scale-95 text-xs font-medium flex items-center gap-1.5 shadow-xs cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-muted/80 hover:bg-slate-700/90 text-foreground hover:text-white border border-border transition-all duration-200 hover:scale-[1.02] active:scale-95 text-xs font-medium flex items-center gap-1.5 shadow-xs cursor-pointer"
                 title="Toggle Financial Summary Details"
               >
                 {isExpanded ? (
@@ -81,7 +81,7 @@ export default function MultiSelectActionBar({
 
               <button 
                 onClick={onClearSelection} 
-                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition-all duration-200 hover:scale-110 active:scale-90 cursor-pointer" 
+                className="p-1.5 rounded-lg text-muted-foreground hover:text-rose-400 hover:bg-rose-500/10 transition-all duration-200 hover:scale-110 active:scale-90 cursor-pointer" 
                 title="Clear Selection"
               >
                 <X className="w-4 h-4" />
@@ -92,29 +92,29 @@ export default function MultiSelectActionBar({
 
         {/* Project Navigation & Content Area - ONLY VISIBLE IF EXPANDED */}
         {isExpanded && (
-          <div className="p-5 max-h-[60vh] overflow-y-auto custom-scrollbar bg-slate-950/50 border-b border-slate-800/80">
+          <div className="p-5 max-h-[60vh] overflow-y-auto custom-scrollbar bg-background/50 border-b border-border">
             {projectsList.length > 1 && (
-              <div className="flex items-center justify-between mb-4 bg-slate-900/80 p-2.5 rounded-xl border border-slate-800">
+              <div className="flex items-center justify-between mb-4 bg-card/80 p-2.5 rounded-lg border border-border">
                 <Button 
                   variant="outline" 
                   size="sm" 
                   onClick={() => setActiveProjectIndex(Math.max(0, activeProjectIndex - 1))}
                   disabled={activeProjectIndex === 0}
-                  className="bg-slate-950/60 border-slate-800 text-slate-300 h-7 text-xs hover:scale-[1.02] active:scale-95 transition-all"
+                  className="bg-background/60 border-border text-foreground/80 h-7 text-xs hover:scale-[1.02] active:scale-95 transition-all"
                 >
                   <ChevronLeft className="w-3.5 h-3.5 mr-1" /> Previous Project
                 </Button>
-                <div className="text-[11px] font-semibold text-slate-400 tracking-wider uppercase flex items-center gap-2">
+                <div className="text-[11px] font-semibold text-muted-foreground tracking-wider uppercase flex items-center gap-2">
                   <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
                   <span>Project {activeProjectIndex + 1} of {projectsList.length}:</span>
-                  <span className="text-slate-200 font-bold">{activeProjectName}</span>
+                  <span className="text-foreground font-bold">{activeProjectName}</span>
                 </div>
                 <Button 
                   variant="outline" 
                   size="sm" 
                   onClick={() => setActiveProjectIndex(Math.min(projectsList.length - 1, activeProjectIndex + 1))}
                   disabled={activeProjectIndex === projectsList.length - 1}
-                  className="bg-slate-950/60 border-slate-800 text-slate-300 h-7 text-xs hover:scale-[1.02] active:scale-95 transition-all"
+                  className="bg-background/60 border-border text-foreground/80 h-7 text-xs hover:scale-[1.02] active:scale-95 transition-all"
                 >
                   Next Project <ChevronRight className="w-3.5 h-3.5 ml-1" />
                 </Button>
@@ -122,7 +122,7 @@ export default function MultiSelectActionBar({
             )}
 
             {loadingSummary ? (
-              <div className="py-8 flex flex-col items-center justify-center text-slate-400 text-xs gap-2">
+              <div className="py-8 flex flex-col items-center justify-center text-muted-foreground text-xs gap-2">
                 <div className="w-5 h-5 border-2 border-amber-400/40 border-t-amber-400 rounded-full animate-spin" />
                 <span>Fetching financial summary for {activeProjectName}...</span>
               </div>
@@ -138,8 +138,8 @@ export default function MultiSelectActionBar({
         )}
 
         {/* Action Controls Bar */}
-        <div className="bg-slate-950/90 px-5 py-3 flex items-center justify-between gap-3 flex-wrap">
-          <div className="text-[11px] text-slate-400 flex items-center gap-1.5">
+        <div className="bg-background/90 px-5 py-3 flex items-center justify-between gap-3 flex-wrap">
+          <div className="text-[11px] text-muted-foreground flex items-center gap-1.5">
             {!allSelectedActionable && (
               <span className="text-amber-400/90 flex items-center gap-1 font-medium bg-amber-500/10 px-2.5 py-1 rounded-md border border-amber-500/20">
                 <AlertCircle className="w-3.5 h-3.5" /> Some selected items require higher approval permissions
@@ -152,7 +152,7 @@ export default function MultiSelectActionBar({
               variant="ghost" 
               size="sm" 
               onClick={onClearSelection} 
-              className="text-slate-400 hover:text-slate-200 text-xs hover:scale-[1.02] active:scale-95 transition-all"
+              className="text-muted-foreground hover:text-foreground text-xs hover:scale-[1.02] active:scale-95 transition-all"
             >
               Clear Selection
             </Button>

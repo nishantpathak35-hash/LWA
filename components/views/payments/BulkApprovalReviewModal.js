@@ -25,7 +25,7 @@ export default function BulkApprovalReviewModal({
       maxWidth="max-w-7xl"
     >
       <div className="space-y-6">
-        <div className="bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 text-amber-800 dark:text-amber-400 rounded-xl p-4 flex gap-3 text-xs font-medium shadow-xs">
+        <div className="bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 text-amber-800 dark:text-amber-400 rounded-lg p-4 flex gap-3 text-xs font-medium shadow-xs">
           <AlertTriangle className="w-5 h-5 flex-shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
           <p>
             You are about to approve <strong>{selectedRequestsDetails.length}</strong> payment requests. 
@@ -33,27 +33,27 @@ export default function BulkApprovalReviewModal({
           </p>
         </div>
 
-        <div className="overflow-x-auto border border-border rounded-xl max-h-[60vh] custom-scrollbar shadow-xs">
+        <div className="overflow-x-auto border border-border rounded-lg max-h-[60vh] custom-scrollbar shadow-xs">
           <table className="min-w-full text-xs text-left">
-            <thead className="bg-slate-50 dark:bg-slate-900 sticky top-0 z-10 border-b border-border">
+            <thead className="bg-muted/40 sticky top-0 z-10 border-b border-border">
               <tr>
-                <th className="px-4 py-3 font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider text-[10px]">Request</th>
-                <th className="px-4 py-3 font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider text-[10px]">Requested</th>
-                <th className="px-4 py-3 font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider text-[10px] w-32">Approved Amt</th>
-                <th className="px-4 py-3 font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider text-[10px] w-36">TDS Sec</th>
-                <th className="px-4 py-3 font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider text-[10px] w-28">TDS Amt</th>
-                <th className="px-4 py-3 font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider text-[10px] text-right">Net Payable</th>
+                <th className="px-4 py-3 font-bold text-foreground/85 uppercase tracking-wider text-[11px]">Request</th>
+                <th className="px-4 py-3 font-bold text-foreground/85 uppercase tracking-wider text-[11px]">Requested</th>
+                <th className="px-4 py-3 font-bold text-foreground/85 uppercase tracking-wider text-[11px] w-32">Approved Amt</th>
+                <th className="px-4 py-3 font-bold text-foreground/85 uppercase tracking-wider text-[11px] w-36">TDS Sec</th>
+                <th className="px-4 py-3 font-bold text-foreground/85 uppercase tracking-wider text-[11px] w-28">TDS Amt</th>
+                <th className="px-4 py-3 font-bold text-foreground/85 uppercase tracking-wider text-[11px] text-right">Net Payable</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border bg-card">
               {selectedRequestsDetails.map((req) => (
                 <tr key={req.id} className="hover:bg-muted/40 transition-colors">
                   <td className="px-4 py-3 align-top">
-                    <div className="font-bold text-slate-900 dark:text-slate-100">#{req.id} &middot; {req.vendor_name}</div>
-                    <div className="text-[10px] text-slate-600 dark:text-slate-400 mt-1 font-mono">{req.po_no}</div>
-                    <div className="text-[10px] text-slate-600 dark:text-slate-400">{req.project}</div>
+                    <div className="font-bold text-foreground">#{req.id} &middot; {req.vendor_name}</div>
+                    <div className="text-[11px] text-muted-foreground mt-1 font-mono">{req.po_no}</div>
+                    <div className="text-[11px] text-muted-foreground">{req.project}</div>
                   </td>
-                  <td className="px-4 py-3 align-top font-bold text-slate-800 dark:text-slate-200 pt-4 font-mono">
+                  <td className="px-4 py-3 align-top font-bold text-foreground pt-4 font-mono">
                     {formatCurrency(req.grossAmount)}
                   </td>
                   <td className="px-4 py-3 align-top">
@@ -99,9 +99,9 @@ export default function BulkApprovalReviewModal({
                 </tr>
               ))}
             </tbody>
-            <tfoot className="bg-slate-50 dark:bg-slate-900 sticky bottom-0 z-10 border-t border-border font-bold text-slate-900 dark:text-slate-100">
+            <tfoot className="bg-muted/40 sticky bottom-0 z-10 border-t border-border font-bold text-foreground">
               <tr>
-                <td colSpan={2} className="px-4 py-3 text-right text-slate-600 dark:text-slate-400 uppercase text-[10px]">GRAND TOTALS:</td>
+                <td colSpan={2} className="px-4 py-3 text-right text-muted-foreground uppercase text-[11px]">GRAND TOTALS:</td>
                 <td className="px-4 py-3 font-mono">{formatCurrency(totalApproved)}</td>
                 <td className="px-4 py-3"></td>
                 <td className="px-4 py-3 font-mono text-purple-700 dark:text-purple-400">{formatCurrency(totalTds)}</td>
