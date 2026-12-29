@@ -550,7 +550,7 @@ export default function SiteEmployeesView() {
           <ShieldAlert className="w-3.5 h-3.5" />
           Regularisation Requests
           {regularisations.filter(r => r.status === 'pending').length > 0 && (
-            <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-amber-500 text-white font-bold">
+            <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-primary/15 text-primary font-semibold">
               {regularisations.filter(r => r.status === 'pending').length}
             </span>
           )}

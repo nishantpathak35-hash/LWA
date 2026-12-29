@@ -271,7 +271,7 @@ export default function ItemMasterSearchDrawer({
               onClick={() => setActiveTab('create')}
               className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-md text-xs font-medium transition-all ${
                 activeTab === 'create'
-                  ? 'bg-amber-600 text-white shadow-xs font-semibold'
+                  ? 'bg-card text-foreground border border-border shadow-[0_1px_2px_rgba(0,0,0,0.08)] font-medium'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >

@@ -188,14 +188,14 @@ export default function TDSTrackerSection({ payments = [], vendors = [] }) {
             <button
               type="button"
               onClick={() => setActiveTab('quarter_tracker')}
-              className={`px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 ${activeTab === 'quarter_tracker' ? 'bg-amber-600 text-white dark:bg-gold dark:text-slate-950 font-bold shadow-xs' : 'text-muted-foreground hover:text-foreground'}`}
+              className={`px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 ${activeTab === 'quarter_tracker' ? 'bg-card text-foreground border border-border shadow-[0_1px_2px_rgba(0,0,0,0.08)] font-medium' : 'text-muted-foreground hover:text-foreground'}`}
             >
               <FileText className="w-3.5 h-3.5" /> Form 16A Tracker
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('challan_281')}
-              className={`px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 ${activeTab === 'challan_281' ? 'bg-amber-600 text-white dark:bg-gold dark:text-slate-950 font-bold shadow-xs' : 'text-muted-foreground hover:text-foreground'}`}
+              className={`px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 ${activeTab === 'challan_281' ? 'bg-card text-foreground border border-border shadow-[0_1px_2px_rgba(0,0,0,0.08)] font-medium' : 'text-muted-foreground hover:text-foreground'}`}
             >
               <Landmark className="w-3.5 h-3.5" /> Monthly Challan 281 & TRACES
             </button>
@@ -320,7 +320,7 @@ export default function TDSTrackerSection({ payments = [], vendors = [] }) {
                     key={q}
                     type="button"
                     onClick={() => setSelectedQuarter(q)}
-                    className={`px-3 py-1 rounded-md transition-colors ${selectedQuarter === q ? 'bg-amber-600 text-white dark:bg-gold dark:text-slate-950 font-bold shadow-xs' : 'text-muted-foreground hover:text-foreground'}`}
+                    className={`px-3 py-1 rounded-md transition-colors ${selectedQuarter === q ? 'bg-card text-foreground border border-border shadow-[0_1px_2px_rgba(0,0,0,0.08)] font-medium' : 'text-muted-foreground hover:text-foreground'}`}
                   >
                     {q === 'ALL' ? 'All Quarters' : q}
                   </button>

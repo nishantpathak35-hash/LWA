@@ -575,7 +575,7 @@ export default function ProjectSchedule({ project }) {
               onClick={() => setViewMode('wbs')}
               className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
                 viewMode === 'wbs'
-                  ? 'bg-amber-500 text-slate-950 shadow-xs font-bold'
+                  ? 'bg-card text-foreground border border-border shadow-[0_1px_2px_rgba(0,0,0,0.08)] font-medium'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -585,7 +585,7 @@ export default function ProjectSchedule({ project }) {
               onClick={() => setViewMode('gantt')}
               className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
                 viewMode === 'gantt'
-                  ? 'bg-amber-500 text-slate-950 shadow-xs font-bold'
+                  ? 'bg-card text-foreground border border-border shadow-[0_1px_2px_rgba(0,0,0,0.08)] font-medium'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -595,7 +595,7 @@ export default function ProjectSchedule({ project }) {
               onClick={() => setViewMode('employees')}
               className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
                 viewMode === 'employees'
-                  ? 'bg-amber-500 text-slate-950 shadow-xs font-bold'
+                  ? 'bg-card text-foreground border border-border shadow-[0_1px_2px_rgba(0,0,0,0.08)] font-medium'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >

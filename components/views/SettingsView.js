@@ -955,7 +955,7 @@ export default function SettingsView() {
               className={cn(
                 "p-4 rounded-lg text-left transition-all duration-200 flex flex-col justify-between gap-3 group cursor-pointer border",
                 isCatActive
-                  ? "bg-amber-500/10 dark:bg-gradient-to-br dark:from-amber-950/40 dark:to-slate-900/90 border-amber-600/60 dark:border-gold/60 shadow-md ring-1 ring-amber-500/30 dark:ring-gold/40 text-slate-950 "
+                  ? "bg-primary/10 border-primary/50 ring-1 ring-primary/20 text-foreground "
                   : "bg-white /40 border-border  hover:bg-amber-50/50 dark:hover:bg-card/80 hover:border-border dark:hover:border-border"
               )}
             >
@@ -1009,7 +1009,7 @@ export default function SettingsView() {
               className={cn(
                 "px-4 py-2 rounded-lg text-xs font-bold flex items-center gap-2 transition-all duration-150 whitespace-nowrap border cursor-pointer select-none",
                 isTabActive
-                  ? "bg-amber-600 text-white dark:bg-gold dark:text-slate-950 border-amber-600 dark:border-gold shadow-sm shadow-amber-600/20 dark:shadow-gold/20"
+                  ? "bg-primary text-primary-foreground border-primary shadow-xs"
                   : isSpecialDanger
                   ? "bg-white text-rose-700 border-rose-200 dark:bg-rose-950/30 dark:text-rose-400 dark:border-rose-800/60 hover:bg-rose-50 dark:hover:bg-rose-900/40"
                   : isSpecialWarning

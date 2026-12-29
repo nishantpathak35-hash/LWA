@@ -30,7 +30,7 @@ export default function MultiSelectActionBar({
       <Card className="bg-card/95 border border-amber-500/40 shadow-[0_12px_40px_rgba(0,0,0,0.4)] shadow-amber-500/10 rounded-lg overflow-hidden flex flex-col transition-all duration-300 w-full min-w-0">
         
         {/* Top Summary Bar */}
-        <div className="bg-gradient-to-r from-slate-950/95 via-slate-900/90 to-slate-950/95 px-5 py-3 border-b border-border flex flex-wrap items-center justify-between gap-4">
+        <div className="bg-card px-5 py-3 border-b border-border flex flex-wrap items-center justify-between gap-4">
           
           {/* Left: Selection Badges & Count */}
           <div className="flex items-center gap-4 flex-wrap">

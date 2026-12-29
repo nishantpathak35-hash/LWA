@@ -544,7 +544,7 @@ export default function ProjectDetails({ selectedProject, projectPOs, onBack, on
           onClick={() => setActiveTab('pos')}
           className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
             activeTab === 'pos' 
-              ? 'bg-amber-500 text-slate-950 shadow-sm' 
+              ? 'bg-card text-foreground border border-border shadow-[0_1px_2px_rgba(0,0,0,0.08)]' 
               : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
           }`}
         >
@@ -554,7 +554,7 @@ export default function ProjectDetails({ selectedProject, projectPOs, onBack, on
           onClick={() => setActiveTab('boq')}
           className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
             activeTab === 'boq' 
-              ? 'bg-amber-500 text-slate-950 shadow-sm' 
+              ? 'bg-card text-foreground border border-border shadow-[0_1px_2px_rgba(0,0,0,0.08)]' 
               : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
           }`}
         >
@@ -564,7 +564,7 @@ export default function ProjectDetails({ selectedProject, projectPOs, onBack, on
           onClick={() => setActiveTab('schedule')}
           className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
             activeTab === 'schedule' 
-              ? 'bg-amber-500 text-slate-950 shadow-sm' 
+              ? 'bg-card text-foreground border border-border shadow-[0_1px_2px_rgba(0,0,0,0.08)]' 
               : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
           }`}
         >
@@ -574,7 +574,7 @@ export default function ProjectDetails({ selectedProject, projectPOs, onBack, on
           onClick={() => setActiveTab('payments')}
           className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
             activeTab === 'payments' 
-              ? 'bg-amber-500 text-slate-950 shadow-sm' 
+              ? 'bg-card text-foreground border border-border shadow-[0_1px_2px_rgba(0,0,0,0.08)]' 
               : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
           }`}
         >
@@ -584,7 +584,7 @@ export default function ProjectDetails({ selectedProject, projectPOs, onBack, on
           onClick={() => setActiveTab('site')}
           className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
             activeTab === 'site' 
-              ? 'bg-amber-500 text-slate-950 shadow-sm' 
+              ? 'bg-card text-foreground border border-border shadow-[0_1px_2px_rgba(0,0,0,0.08)]' 
               : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
           }`}
         >
@@ -594,7 +594,7 @@ export default function ProjectDetails({ selectedProject, projectPOs, onBack, on
           onClick={() => setActiveTab('workforce')}
           className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
             activeTab === 'workforce' 
-              ? 'bg-amber-500 text-slate-950 shadow-sm' 
+              ? 'bg-card text-foreground border border-border shadow-[0_1px_2px_rgba(0,0,0,0.08)]' 
               : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
           }`}
         >

@@ -1697,7 +1697,7 @@ export default function InvoicesView() {
                   className="p-4 bg-muted/20 hover:bg-muted/40 transition-colors flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3.5 cursor-pointer select-none border-b border-border"
                 >
                   <div className="flex items-center gap-3.5">
-                    <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-amber-500/20 to-amber-600/10 text-amber-700 dark:text-primary border border-amber-500/30 font-bold text-sm flex items-center justify-center shrink-0 shadow-inner">
+                    <div className="w-10 h-10 rounded-lg bg-muted text-foreground border border-border font-bold text-sm flex items-center justify-center shrink-0 shadow-inner">
                       {getVendorInitials(group.vendorName)}
                     </div>
                     <div>
@@ -2610,7 +2610,7 @@ export default function InvoicesView() {
                       type="button"
                       onClick={() => handleAiAutoFill(selectedFile)}
                       disabled={aiLoading}
-                      className="bg-amber-600 hover:bg-amber-500 text-slate-950 font-bold text-xs flex items-center gap-1.5 px-3 py-1 rounded-lg shadow-xs cursor-pointer ml-auto"
+                      className="bg-primary hover:bg-primary/90 text-primary-foreground font-medium text-xs flex items-center gap-1.5 px-3 py-1 rounded-lg shadow-xs cursor-pointer ml-auto"
                     >
                       {aiLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
                       {aiLoading ? 'Reading with OCR...' : '⚡ Re-scan with OCR'}

@@ -159,7 +159,7 @@ export default function BOQRevisions({ project, boqId, activeVersionId, onSelect
                           size="sm"
                           variant={isActive ? 'default' : 'outline'}
                           onClick={() => onSelectVersion?.(targetVerId)}
-                          className={`text-xs h-7 ${isActive ? 'bg-amber-600 text-white' : ''}`}
+                          className={`text-xs h-7 ${isActive ? 'bg-primary text-primary-foreground' : ''}`}
                         >
                           {isActive ? 'Active' : 'Load'}
                         </Button>

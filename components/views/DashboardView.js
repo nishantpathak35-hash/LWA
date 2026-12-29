@@ -221,32 +221,33 @@ export default function DashboardView() {
         approvalMetrics={approvalMetrics}
       />
 
-      {/* Mode Selector */}
-      <div className="flex items-center gap-2.5 bg-muted/40 p-1.5 rounded-xl border border-border w-fit flex-wrap">
+      {/* Mode Selector — calm segmented control */}
+      <div className="inline-flex items-center gap-1 bg-muted/60 p-1 rounded-lg border border-border flex-wrap">
         <button
           onClick={() => setDashboardMode('financial')}
-          className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
+          className={`px-3.5 py-1.5 rounded-md text-xs font-medium transition-all cursor-pointer flex items-center gap-2 ${
             dashboardMode === 'financial'
-              ? 'bg-amber-500 text-slate-950 shadow-xs'
-              : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
+              ? 'bg-card text-foreground border border-border shadow-[0_1px_2px_rgba(0,0,0,0.08)]'
+              : 'text-muted-foreground hover:text-foreground border border-transparent'
           }`}
         >
-          <TrendingUp className="w-4 h-4" />
-          Executive Financials & Projects
+          <TrendingUp className={`w-3.5 h-3.5 ${dashboardMode === 'financial' ? 'text-primary' : ''}`} />
+          Financials &amp; Projects
         </button>
         <button
           onClick={() => setDashboardMode('tasks')}
-          className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
+          className={`px-3.5 py-1.5 rounded-md text-xs font-medium transition-all cursor-pointer flex items-center gap-2 ${
             dashboardMode === 'tasks'
-              ? 'bg-amber-500 text-slate-950 shadow-xs'
-              : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
+              ? 'bg-card text-foreground border border-border shadow-[0_1px_2px_rgba(0,0,0,0.08)]'
+              : 'text-muted-foreground hover:text-foreground border border-transparent'
           }`}
         >
-          <Users className="w-4 h-4" />
-          Team Tasks & Employee Performance Matrix
-          <Badge className="text-[10px] bg-amber-500/20 text-amber-700 dark:text-amber-300 font-semibold ml-1 py-0 px-1.5 border-none">
+          <Users className={`w-3.5 h-3.5 ${dashboardMode === 'tasks' ? 'text-primary' : ''}`} />
+          Team Performance
+          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
             Live
-          </Badge>
+          </span>
         </button>
       </div>
 

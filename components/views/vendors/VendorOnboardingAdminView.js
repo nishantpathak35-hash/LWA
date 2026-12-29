@@ -165,7 +165,7 @@ export default function VendorOnboardingAdminView({ onVendorApproved }) {
             <button
               onClick={() => setSubTab('submissions')}
               className={`px-3 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer ${
-                subTab === 'submissions' ? 'bg-amber-500 text-slate-950 shadow-sm' : 'text-muted-foreground hover:text-foreground'
+                subTab === 'submissions' ? 'bg-card text-foreground border border-border shadow-[0_1px_2px_rgba(0,0,0,0.08)]' : 'text-muted-foreground hover:text-foreground'
               }`}
             >
               Pending Submissions ({pendingList.length})
@@ -173,7 +173,7 @@ export default function VendorOnboardingAdminView({ onVendorApproved }) {
             <button
               onClick={() => setSubTab('invitations')}
               className={`px-3 py-1 text-xs font-bold rounded-lg transition-all flex items-center gap-1 cursor-pointer ${
-                subTab === 'invitations' ? 'bg-amber-500 text-slate-950 shadow-sm' : 'text-muted-foreground hover:text-foreground'
+                subTab === 'invitations' ? 'bg-card text-foreground border border-border shadow-[0_1px_2px_rgba(0,0,0,0.08)]' : 'text-muted-foreground hover:text-foreground'
               }`}
             >
               <Mail className="w-3 h-3" /> Sent Invites ({invitationsList.length})

@@ -88,7 +88,7 @@ export default function TaskPerformanceDashboard() {
             onClick={() => setActiveTab('management')}
             className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
               activeTab === 'management'
-                ? 'bg-amber-500 text-slate-950 shadow-xs'
+                ? 'bg-card text-foreground border border-border shadow-[0_1px_2px_rgba(0,0,0,0.08)]'
                 : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
             }`}
           >
@@ -98,7 +98,7 @@ export default function TaskPerformanceDashboard() {
             onClick={() => setActiveTab('my_tasks')}
             className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
               activeTab === 'my_tasks'
-                ? 'bg-amber-500 text-slate-950 shadow-xs'
+                ? 'bg-card text-foreground border border-border shadow-[0_1px_2px_rgba(0,0,0,0.08)]'
                 : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
             }`}
           >
@@ -108,7 +108,7 @@ export default function TaskPerformanceDashboard() {
             onClick={() => setActiveTab('pm')}
             className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
               activeTab === 'pm'
-                ? 'bg-amber-500 text-slate-950 shadow-xs'
+                ? 'bg-card text-foreground border border-border shadow-[0_1px_2px_rgba(0,0,0,0.08)]'
                 : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
             }`}
           >

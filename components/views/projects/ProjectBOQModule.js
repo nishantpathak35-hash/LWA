@@ -252,7 +252,7 @@ export default function ProjectBOQModule({ selectedProject, initialBoqId }) {
               onClick={() => setActiveSubTab(tab.id)}
               className={`px-3.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-2 whitespace-nowrap transition-colors ${
                 isActive
-                  ? 'bg-amber-600 text-white font-semibold shadow-xs'
+                  ? 'bg-card text-foreground border border-border shadow-[0_1px_2px_rgba(0,0,0,0.08)] font-medium'
                   : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
               }`}
             >

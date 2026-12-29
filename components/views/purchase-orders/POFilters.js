@@ -135,7 +135,7 @@ export default function POFilters({
               variant="primary"
               size="sm"
               onClick={() => handleOpenModal()}
-              className="h-8 text-xs font-bold bg-amber-500 text-slate-950 hover:bg-amber-400 shadow-sm flex-1 sm:flex-initial"
+              className="h-8 text-xs font-bold bg-primary text-primary-foreground hover:bg-primary/90 shadow-xs font-medium flex-1 sm:flex-initial"
             >
               <Plus className="w-3.5 h-3.5 mr-1.5" /> New PO
             </Button>

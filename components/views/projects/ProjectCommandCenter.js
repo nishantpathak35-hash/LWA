@@ -434,7 +434,7 @@ export default function ProjectCommandCenter({
             variant="primary"
             size="sm"
             onClick={() => setShowNewProjectModal(true)}
-            className="h-8 text-xs font-bold bg-amber-500 text-slate-950 hover:bg-amber-400 shadow-sm"
+            className="h-8 text-xs font-bold bg-primary text-primary-foreground hover:bg-primary/90 shadow-xs font-medium"
           >
             <Plus className="w-3.5 h-3.5 mr-1.5" /> New Project
           </Button>
@@ -462,7 +462,7 @@ export default function ProjectCommandCenter({
               onClick={() => setStatusFilter(tab.id)}
               className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap
                 ${statusFilter === tab.id
-                  ? 'bg-amber-500 text-slate-950 shadow-sm'
+                  ? 'bg-card text-foreground border border-border shadow-[0_1px_2px_rgba(0,0,0,0.08)]'
                   : 'text-muted-foreground hover:text-foreground'
                 }`}
             >
@@ -503,14 +503,14 @@ export default function ProjectCommandCenter({
             <button
               onClick={() => setViewMode('grid')}
               title="Grid view"
-              className={`p-1.5 rounded-md transition-all cursor-pointer ${viewMode === 'grid' ? 'bg-amber-500 text-slate-950 shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
+              className={`p-1.5 rounded-md transition-all cursor-pointer ${viewMode === 'grid' ? 'bg-card text-foreground border border-border shadow-[0_1px_2px_rgba(0,0,0,0.08)]' : 'text-muted-foreground hover:text-foreground'}`}
             >
               <LayoutGrid className="w-3.5 h-3.5" />
             </button>
             <button
               onClick={() => setViewMode('list')}
               title="List view"
-              className={`p-1.5 rounded-md transition-all cursor-pointer ${viewMode === 'list' ? 'bg-amber-500 text-slate-950 shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
+              className={`p-1.5 rounded-md transition-all cursor-pointer ${viewMode === 'list' ? 'bg-card text-foreground border border-border shadow-[0_1px_2px_rgba(0,0,0,0.08)]' : 'text-muted-foreground hover:text-foreground'}`}
             >
               <List className="w-3.5 h-3.5" />
             </button>

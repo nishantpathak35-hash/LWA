@@ -133,7 +133,7 @@ export default function VendorsHeader({ canOnboard, handleOpenModal, filteredVen
               onClick={() => setActiveTab('directory')}
               className={`px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
                 activeTab === 'directory' 
-                  ? 'bg-amber-500 text-slate-950 shadow-md font-extrabold' 
+                  ? 'bg-card text-foreground border border-border shadow-[0_1px_2px_rgba(0,0,0,0.08)] font-medium' 
                   : 'text-muted-foreground hover:text-foreground font-semibold'
               }`}
             >
@@ -143,7 +143,7 @@ export default function VendorsHeader({ canOnboard, handleOpenModal, filteredVen
               onClick={() => setActiveTab('pending')}
               className={`px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
                 activeTab === 'pending' 
-                  ? 'bg-amber-500 text-slate-950 shadow-md font-extrabold' 
+                  ? 'bg-card text-foreground border border-border shadow-[0_1px_2px_rgba(0,0,0,0.08)] font-medium' 
                   : 'text-muted-foreground hover:text-foreground font-semibold'
               }`}
             >
@@ -159,7 +159,7 @@ export default function VendorsHeader({ canOnboard, handleOpenModal, filteredVen
             <Mail className="w-3.5 h-3.5 mr-1.5 text-amber-500" />
             + Invite Vendor
           </Button>
-          <Button variant="primary" size="sm" onClick={handleOpenModal} className="font-bold text-xs h-8 bg-amber-500 text-slate-950 hover:bg-amber-400 shadow-sm">
+          <Button variant="primary" size="sm" onClick={handleOpenModal} className="font-bold text-xs h-8 bg-primary text-primary-foreground hover:bg-primary/90 shadow-xs font-medium">
             <PlusCircle className="w-3.5 h-3.5 mr-1.5" />
             Onboard Vendor
           </Button>

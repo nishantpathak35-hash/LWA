@@ -194,7 +194,7 @@ export default function POListTable({
               onClick={() => setStatusFilter(tab.id)}
               className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap ${
                 statusFilter === tab.id
-                  ? 'bg-amber-500 text-slate-950 shadow-sm'
+                  ? 'bg-card text-foreground border border-border shadow-[0_1px_2px_rgba(0,0,0,0.08)]'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >

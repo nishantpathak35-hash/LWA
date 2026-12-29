@@ -976,7 +976,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
             onClick={() => setActiveTab('my_dashboard')}
             className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
               activeTab === 'my_dashboard'
-                ? 'bg-amber-500 text-slate-950 shadow-sm'
+                ? 'bg-card text-foreground border border-border shadow-[0_1px_2px_rgba(0,0,0,0.08)]'
                 : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
             }`}
           >
@@ -986,7 +986,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
             onClick={() => setActiveTab('punch')}
           className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
             activeTab === 'punch'
-              ? 'bg-amber-500 text-slate-950 shadow-sm'
+              ? 'bg-card text-foreground border border-border shadow-[0_1px_2px_rgba(0,0,0,0.08)]'
               : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
           }`}
         >
@@ -996,7 +996,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
           onClick={() => setActiveTab('history')}
           className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
             activeTab === 'history'
-              ? 'bg-amber-500 text-slate-950 shadow-sm'
+              ? 'bg-card text-foreground border border-border shadow-[0_1px_2px_rgba(0,0,0,0.08)]'
               : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
           }`}
         >
@@ -1006,7 +1006,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
           onClick={() => setActiveTab('regularisations')}
           className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
             activeTab === 'regularisations'
-              ? 'bg-amber-500 text-slate-950 shadow-sm'
+              ? 'bg-card text-foreground border border-border shadow-[0_1px_2px_rgba(0,0,0,0.08)]'
               : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
           }`}
         >
@@ -1016,7 +1016,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
           onClick={() => setActiveTab('leaves')}
           className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
             activeTab === 'leaves'
-              ? 'bg-amber-500 text-slate-950 shadow-sm'
+              ? 'bg-card text-foreground border border-border shadow-[0_1px_2px_rgba(0,0,0,0.08)]'
               : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
           }`}
         >
@@ -1026,7 +1026,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
           onClick={() => setActiveTab('comp_off')}
           className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
             activeTab === 'comp_off'
-              ? 'bg-amber-500 text-slate-950 shadow-sm'
+              ? 'bg-card text-foreground border border-border shadow-[0_1px_2px_rgba(0,0,0,0.08)]'
               : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
           }`}
         >
@@ -1036,7 +1036,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
           onClick={() => setActiveTab('holidays')}
           className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
             activeTab === 'holidays'
-              ? 'bg-amber-500 text-slate-950 shadow-sm'
+              ? 'bg-card text-foreground border border-border shadow-[0_1px_2px_rgba(0,0,0,0.08)]'
               : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
           }`}
         >
@@ -1046,7 +1046,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
           onClick={() => setActiveTab('documents')}
           className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
             activeTab === 'documents'
-              ? 'bg-amber-500 text-slate-950 shadow-sm'
+              ? 'bg-card text-foreground border border-border shadow-[0_1px_2px_rgba(0,0,0,0.08)]'
               : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
           }`}
         >
@@ -1056,7 +1056,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
           onClick={() => setActiveTab('payslips')}
           className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
             activeTab === 'payslips'
-              ? 'bg-amber-500 text-slate-950 shadow-sm'
+              ? 'bg-card text-foreground border border-border shadow-[0_1px_2px_rgba(0,0,0,0.08)]'
               : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
           }`}
         >
@@ -1067,7 +1067,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
             onClick={() => setActiveTab('team_approvals')}
             className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
               activeTab === 'team_approvals'
-                ? 'bg-amber-500 text-slate-950 shadow-sm'
+                ? 'bg-card text-foreground border border-border shadow-[0_1px_2px_rgba(0,0,0,0.08)]'
                 : 'text-amber-500 hover:bg-amber-500/10'
             }`}
           >
@@ -1078,7 +1078,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
           onClick={() => setActiveTab('announcements')}
           className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
             activeTab === 'announcements'
-              ? 'bg-amber-500 text-slate-950 shadow-sm'
+              ? 'bg-card text-foreground border border-border shadow-[0_1px_2px_rgba(0,0,0,0.08)]'
               : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
           }`}
         >
@@ -1088,7 +1088,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
           onClick={() => setActiveTab('tax')}
           className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
             activeTab === 'tax'
-              ? 'bg-amber-500 text-slate-950 shadow-sm'
+              ? 'bg-card text-foreground border border-border shadow-[0_1px_2px_rgba(0,0,0,0.08)]'
               : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
           }`}
         >
@@ -1098,7 +1098,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
           onClick={() => setActiveTab('expenses_loans')}
           className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
             activeTab === 'expenses_loans'
-              ? 'bg-amber-500 text-slate-950 shadow-sm'
+              ? 'bg-card text-foreground border border-border shadow-[0_1px_2px_rgba(0,0,0,0.08)]'
               : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
           }`}
         >
@@ -1108,7 +1108,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
           onClick={() => setActiveTab('pms')}
           className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
             activeTab === 'pms'
-              ? 'bg-amber-500 text-slate-950 shadow-sm'
+              ? 'bg-card text-foreground border border-border shadow-[0_1px_2px_rgba(0,0,0,0.08)]'
               : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
           }`}
         >
@@ -1118,7 +1118,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
           onClick={() => setActiveTab('assets')}
           className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
             activeTab === 'assets'
-              ? 'bg-amber-500 text-slate-950 shadow-sm'
+              ? 'bg-card text-foreground border border-border shadow-[0_1px_2px_rgba(0,0,0,0.08)]'
               : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
           }`}
         >
@@ -1128,7 +1128,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
           onClick={() => setActiveTab('letters')}
           className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
             activeTab === 'letters'
-              ? 'bg-amber-500 text-slate-950 shadow-sm'
+              ? 'bg-card text-foreground border border-border shadow-[0_1px_2px_rgba(0,0,0,0.08)]'
               : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
           }`}
         >
@@ -1138,7 +1138,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
           onClick={() => setActiveTab('helpdesk')}
           className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
             activeTab === 'helpdesk'
-              ? 'bg-amber-500 text-slate-950 shadow-sm'
+              ? 'bg-card text-foreground border border-border shadow-[0_1px_2px_rgba(0,0,0,0.08)]'
               : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
           }`}
         >
@@ -1148,7 +1148,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
           onClick={() => setActiveTab('org_chart')}
           className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
             activeTab === 'org_chart'
-              ? 'bg-amber-500 text-slate-950 shadow-sm'
+              ? 'bg-card text-foreground border border-border shadow-[0_1px_2px_rgba(0,0,0,0.08)]'
               : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
           }`}
         >

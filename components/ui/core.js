@@ -200,6 +200,20 @@ export function StatusPill({ status, className }) {
     inactive: "bg-muted text-muted-foreground",
   };
 
+  const dots = {
+    active: "bg-emerald-500",
+    completed: "bg-blue-500",
+    "on-hold": "bg-amber-500",
+    pending: "bg-amber-500",
+    approved: "bg-emerald-500",
+    rejected: "bg-red-500",
+    draft: "bg-zinc-400",
+    paid: "bg-emerald-500",
+    overdue: "bg-red-500",
+    suspended: "bg-red-500",
+    inactive: "bg-zinc-400",
+  };
+
   const labels = {
     "on-hold": "On Hold",
   };
@@ -207,7 +221,8 @@ export function StatusPill({ status, className }) {
   const formattedLabel = labels[s] || s.charAt(0).toUpperCase() + s.slice(1);
 
   return (
-    <span className={cn("inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium select-none cursor-default", styles[s] || "bg-muted text-muted-foreground", className)}>
+    <span className={cn("inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border border-border/80 bg-card text-[11px] font-medium text-foreground/90 select-none cursor-default", className)}>
+      <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", dots[s] || "bg-zinc-400")} />
       {formattedLabel}
     </span>
   );
