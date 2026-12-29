@@ -377,7 +377,7 @@ export function HrmsComplianceFnfSection({ employees = [], callRpc, isHR, showTo
                             try {
                               generateFnfPdf({ settlement: f, employee: employees.find(e => e.employee_id === f.employee_id), companyDetails });
                             } catch (err) {
-                              alert(err?.message || 'Failed to generate F&F PDF');
+                              showToast(err?.message || 'Failed to generate F&F PDF', 'error');
                             }
                           }} className="h-7 text-xs gap-1">
                             <FileText className="w-3.5 h-3.5" /> Statement

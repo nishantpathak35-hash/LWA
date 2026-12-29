@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { cn } from '../../../app/lib/utils';
 import { exportToCSV } from '../../../app/lib/exportUtils';
+import { useConfirm } from '../../ui/ConfirmDialog';
 import { ExpenseClaimModal, getISTDateString } from './ExpenseClaimModal';
 import { ExpenseDetailDrawer } from './ExpenseDetailDrawer';
 import { ExpenseCategoriesModal } from './ExpenseCategoriesModal';
@@ -38,6 +39,7 @@ export function HrmsExpensesLoansSection({
 }) {
   const allowApproveExp = canApproveExpense ?? isHR;
   const allowMarkPaidExp = canMarkExpensePaid ?? (isHR || canAccessPayroll);
+  const confirmDialog = useConfirm();
 
   const [subTab, setSubTab] = useState('expenses'); // 'expenses' | 'reports' | 'loans'
   const [claims, setClaims] = useState([]);
@@ -249,7 +251,13 @@ export function HrmsExpensesLoansSection({
   };
 
   const handleDeleteClaim = async (c) => {
-    if (typeof window !== 'undefined' && !window.confirm(`Delete expense claim ${c.claim_no || `#${c.id}`} (₹${Number(c.amount || 0).toLocaleString('en-IN')})?`)) return;
+    const ok = await confirmDialog({
+      title: 'Delete expense claim',
+      message: `Delete expense claim ${c.claim_no || `#${c.id}`} for ₹${Number(c.amount || 0).toLocaleString('en-IN')}? This action cannot be undone.`,
+      confirmLabel: 'Delete',
+      variant: 'destructive'
+    });
+    if (!ok) return;
     try {
       await callRpc('deleteExpenseClaim', { claim_id: c.id });
       showToast('Expense claim deleted.');

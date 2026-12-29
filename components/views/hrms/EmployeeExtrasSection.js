@@ -209,7 +209,7 @@ export function EmployeePmsSection({ callRpc, showToast, selfEmployeeId }) {
       setGoalForm({ id: null, title: '', metric_target: '', weightage: 25, progress_pct: 0 });
       loadData();
     } catch (err) {
-      alert(err.message);
+      showToast(err.message || 'Failed to save goal', 'error');
     }
   };
 
@@ -218,7 +218,7 @@ export function EmployeePmsSection({ callRpc, showToast, selfEmployeeId }) {
       await callRpc('saveGoal', { ...g, progress_pct: nextPct, status: nextPct >= 100 ? 'completed' : 'in_progress' });
       loadData();
     } catch (err) {
-      alert(err.message);
+      showToast(err.message || 'Failed to update goal progress', 'error');
     }
   };
 
@@ -236,7 +236,7 @@ export function EmployeePmsSection({ callRpc, showToast, selfEmployeeId }) {
       showToast('Self-appraisal submitted to your reporting manager.');
       loadData();
     } catch (err) {
-      alert(err.message);
+      showToast(err.message || 'Failed to submit self-appraisal', 'error');
     }
   };
 
