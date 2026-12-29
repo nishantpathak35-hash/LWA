@@ -4,77 +4,83 @@
 
 @layer base {
   :root {
-    /* Clean Enterprise Light Mode */
-    --background: 0 0% 98%;              /* #FAFAFA */
-    --foreground: 240 6% 10%;            /* #18181B */
+    /* Studio Architectural Light Mode — warm alabaster canvas + pure white planes */
+    --background: 60 11% 96%;            /* #F6F6F3 */
+    --foreground: 240 6% 8%;             /* #111113 */
 
-    --muted: 240 5% 96%;                 /* #F4F4F5 */
-    --muted-foreground: 240 4% 46%;      /* #71717A */
+    --muted: 60 8% 92%;                  /* #EBEBE7 */
+    --muted-foreground: 240 4% 40%;      /* #626269 */
 
     --popover: 0 0% 100%;
-    --popover-foreground: 240 6% 10%;
+    --popover-foreground: 240 6% 8%;
 
-    --card: 0 0% 100%;
-    --card-foreground: 240 6% 10%;
+    --card: 0 0% 100%;                   /* #FFFFFF */
+    --card-foreground: 240 6% 8%;
 
-    --border: 240 6% 90%;                /* #E4E4E7 */
-    --input: 240 6% 90%;
+    --border: 60 7% 87%;                 /* #E1E1DC */
+    --input: 60 7% 85%;
 
-    --primary: 38 65% 50%;               /* Warm gold */
+    --primary: 39 48% 45%;               /* Refined muted bronze-gold */
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 240 5% 96%;
-    --secondary-foreground: 240 6% 10%;
+    --secondary: 60 8% 93%;
+    --secondary-foreground: 240 6% 12%;
 
-    --accent: 240 5% 94%;
+    --accent: 60 8% 91%;
     --accent-foreground: 240 6% 10%;
 
-    --destructive: 0 72% 51%;
+    --destructive: 0 68% 48%;
     --destructive-foreground: 0 0% 100%;
 
-    --ring: 38 65% 50%;
+    --ring: 39 48% 45%;
 
     --radius: 0.5rem;
 
-    --sidebar: 240 6% 10%;
-    --sidebar-foreground: 240 5% 65%;
-    --sidebar-accent: 38 65% 50%;
+    --sidebar: 60 10% 93%;               /* Distinct #EFEFEB rail */
+    --sidebar-foreground: 240 4% 34%;
+    --sidebar-accent: 39 48% 45%;
+
+    --surface-shadow: 0 1px 2px rgba(17, 17, 19, 0.04), 0 0 0 1px rgba(17, 17, 19, 0.02);
+    --surface-elevated-shadow: 0 8px 24px -8px rgba(17, 17, 19, 0.12), 0 1px 2px rgba(17, 17, 19, 0.05);
   }
 
   .dark {
-    /* Refined Dark Mode — warm zinc, not ultra-cold navy */
-    --background: 240 6% 7%;             /* #111113 */
-    --foreground: 240 5% 90%;            /* #E4E4E7 */
+    /* Studio Architectural Dark Mode — 3 clear obsidian/carbon/graphite planes */
+    --background: 240 8% 4.5%;           /* #0B0B0D canvas */
+    --foreground: 240 5% 94%;            /* #EEEEF0 crisp ink */
 
-    --muted: 240 5% 11%;                 /* #1C1C1F */
-    --muted-foreground: 240 4% 53%;      /* #838389 */
+    --muted: 240 6% 13%;                 /* #1F1F23 */
+    --muted-foreground: 240 5% 60%;      /* #92929C readable muted */
 
-    --popover: 240 6% 9%;
-    --popover-foreground: 240 5% 90%;
+    --popover: 240 7% 9.5%;              /* #16161A */
+    --popover-foreground: 240 5% 94%;
 
-    --card: 240 5% 9.5%;                 /* #17171A */
-    --card-foreground: 240 5% 90%;
+    --card: 240 7% 8.5%;                 /* #141417 distinct elevated plane */
+    --card-foreground: 240 5% 94%;
 
-    --border: 240 4% 16%;                /* #27272A */
-    --input: 240 4% 16%;
+    --border: 240 5% 16%;                /* #27272C sharp hairline */
+    --input: 240 5% 18%;
 
-    --primary: 38 65% 55%;               /* Warm gold */
-    --primary-foreground: 240 6% 7%;
+    --primary: 40 46% 58%;               /* Refined champagne gold (never loud orange) */
+    --primary-foreground: 240 8% 5%;
 
-    --secondary: 240 5% 13%;
-    --secondary-foreground: 240 5% 90%;
+    --secondary: 240 6% 14%;
+    --secondary-foreground: 240 5% 92%;
 
-    --accent: 240 4% 16%;
-    --accent-foreground: 240 5% 90%;
+    --accent: 240 6% 15%;
+    --accent-foreground: 240 5% 94%;
 
-    --destructive: 0 63% 36%;
-    --destructive-foreground: 240 5% 90%;
+    --destructive: 0 62% 46%;
+    --destructive-foreground: 0 0% 98%;
 
-    --ring: 38 65% 55%;
+    --ring: 40 46% 58%;
 
-    --sidebar: 240 6% 6%;
-    --sidebar-foreground: 240 4% 53%;
-    --sidebar-accent: 38 65% 55%;
+    --sidebar: 240 10% 3.2%;             /* #08080A anchored rail */
+    --sidebar-foreground: 240 4% 62%;
+    --sidebar-accent: 40 46% 58%;
+
+    --surface-shadow: 0 1px 0 0 rgba(255, 255, 255, 0.035) inset, 0 1px 2px rgba(0, 0, 0, 0.35);
+    --surface-elevated-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.65), 0 1px 0 0 rgba(255, 255, 255, 0.04) inset;
   }
 }
 
@@ -84,7 +90,8 @@
   }
   body {
     @apply bg-background text-foreground antialiased;
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11", "ss01";
+    letter-spacing: -0.011em;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;

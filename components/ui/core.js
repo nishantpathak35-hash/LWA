@@ -4,13 +4,14 @@ import { cn } from '../../app/lib/utils';
 import { X } from 'lucide-react';
 
 // --- CARD ---
-export function Card({ className, ...props }) {
+export function Card({ className, style, ...props }) {
   return (
     <div
       className={cn(
         "bg-card text-card-foreground border border-border rounded-lg overflow-hidden",
         className
       )}
+      style={{ boxShadow: 'var(--surface-shadow)', ...style }}
       {...props}
     />
   );
@@ -62,14 +63,14 @@ export function Badge({ className, variant = 'default', ...props }) {
 
 // --- BUTTON ---
 export function Button({ className, variant = 'default', size = 'default', ...props }) {
-  const base = "inline-flex items-center justify-center rounded-md font-medium text-xs transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-offset-1 disabled:opacity-50 disabled:cursor-not-allowed select-none gap-2 cursor-pointer";
+  const base = "inline-flex items-center justify-center rounded-md font-medium text-xs transition-all duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-offset-1 focus-visible:ring-offset-background disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100 select-none gap-1.5 cursor-pointer";
   
   const variants = {
-    default: "bg-card hover:bg-muted border border-border text-foreground",
-    outline: "bg-transparent hover:bg-muted border border-border text-foreground",
-    primary: "bg-primary hover:bg-primary/90 text-primary-foreground font-semibold",
-    destructive: "bg-red-500/10 hover:bg-red-500/20 text-red-600 dark:text-red-400 font-medium",
-    ghost: "hover:bg-muted text-muted-foreground hover:text-foreground",
+    default: "bg-card hover:bg-muted/80 border border-border text-foreground shadow-[0_1px_1px_rgba(0,0,0,0.04)]",
+    outline: "bg-transparent hover:bg-muted/70 border border-border text-foreground",
+    primary: "bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-[0_1px_2px_rgba(0,0,0,0.18),inset_0_1px_0_rgba(255,255,255,0.16)]",
+    destructive: "bg-red-500/10 hover:bg-red-500/18 border border-red-500/20 text-red-600 dark:text-red-400 font-medium",
+    ghost: "hover:bg-muted/70 text-muted-foreground hover:text-foreground",
     link: "underline-offset-4 hover:underline text-primary p-0 font-medium",
   };
 

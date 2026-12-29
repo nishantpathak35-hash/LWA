@@ -394,7 +394,7 @@ export default function MainLayout() {
       {/* Main content */}
       <div className="flex flex-col flex-1 h-full overflow-hidden">
         {/* ── Header / Topbar ── */}
-        <header className="h-12 px-3 sm:px-4 md:px-5 border-b border-border bg-card flex items-center justify-between flex-shrink-0 sticky top-0 z-20">
+        <header className="h-[52px] px-4 sm:px-5 md:px-6 border-b border-border bg-background flex items-center justify-between flex-shrink-0 sticky top-0 z-20">
           <div className="flex items-center gap-2 md:gap-3">
             {/* Mobile menu trigger */}
             <Button

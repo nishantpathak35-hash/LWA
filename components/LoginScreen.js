@@ -79,28 +79,37 @@ export default function LoginScreen({ inviteToken, clearInvite }) {
   return (
     <div className="min-h-screen flex flex-col md:flex-row bg-background text-foreground overflow-hidden font-sans">
       {/* Brand panel (Left) */}
-      <div className="flex-1 hidden md:flex flex-col justify-between p-12 lg:p-16 bg-sidebar text-sidebar-foreground border-r border-border relative">
+      <div
+        className="flex-1 hidden md:flex flex-col justify-between p-12 lg:p-16 bg-sidebar text-sidebar-foreground border-r border-border relative overflow-hidden"
+        style={{
+          backgroundImage: 'radial-gradient(circle at 1px 1px, hsl(var(--border)) 1px, transparent 0)',
+          backgroundSize: '28px 28px'
+        }}
+      >
+        <div className="absolute inset-0 bg-gradient-to-b from-sidebar/40 via-transparent to-sidebar pointer-events-none" />
         <BrandIdentity
           title="PTS"
-          subtitle="LUXEWORX ATELIER INTERIOR PRIVATE LIMITED"
+          subtitle="LUXEWORX ATELIER"
           size="xl"
           wrapTitle
-          titleClassName="text-xl lg:text-2xl"
-          subtitleClassName="text-[9px] text-muted-foreground"
+          titleClassName="text-xl lg:text-2xl tracking-tight"
+          subtitleClassName="text-[10px] tracking-[0.18em] text-muted-foreground"
           className="relative z-10"
         />
 
-        <div className="space-y-5 max-w-md relative z-10 my-auto">
-          <h1 className="text-3xl lg:text-4xl font-light leading-tight font-display text-foreground">
-            Procurement &<br />Treasury System
+        <div className="space-y-4 max-w-md relative z-10 my-auto">
+          <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-primary">Internal Workspace</p>
+          <h1 className="text-3xl lg:text-[42px] font-medium tracking-[-0.03em] leading-[1.08] text-foreground">
+            Procurement &amp;<br />Treasury System
           </h1>
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            Purchase orders, vendor payments, project cashflow, and multi-stage approvals — unified for interior design practices.
+          <p className="text-sm leading-relaxed text-muted-foreground max-w-sm">
+            Purchase orders, vendor invoicing, multi-stage approvals, and project cashflow in one workspace.
           </p>
         </div>
 
-        <div className="text-xs text-muted-foreground/60 relative z-10">
-          &copy; Luxeworx Atelier Interiors Pvt Ltd
+        <div className="text-xs text-muted-foreground relative z-10 flex items-center justify-between">
+          <span>&copy; Luxeworx Atelier Interiors Pvt Ltd</span>
+          <span className="font-mono text-[11px] opacity-70">PTS v2</span>
         </div>
       </div>
 

@@ -141,8 +141,8 @@ export default function Sidebar({ mobileOpen, setMobileOpen, collapsed = false, 
     <aside className={`
       fixed inset-y-0 left-0 z-40 bg-sidebar text-sidebar-foreground border-r border-border flex flex-col justify-between select-none
       transition-all duration-200 ease-out
-      ${mobileOpen ? 'translate-x-0 w-56 p-3' : '-translate-x-full md:translate-x-0'}
-      ${collapsed ? 'md:w-14 md:p-2' : 'md:w-56 md:p-3'}
+      ${mobileOpen ? 'translate-x-0 w-60 p-3' : '-translate-x-full md:translate-x-0'}
+      ${collapsed ? 'md:w-14 md:p-2' : 'md:w-60 md:px-3 md:py-3.5'}
       md:static md:h-screen
     `}>
       {/* Navigation Wrapper */}
@@ -299,20 +299,20 @@ export default function Sidebar({ mobileOpen, setMobileOpen, collapsed = false, 
                           key={item.id}
                           onClick={() => handleNavClick(item.id)}
                           className={`
-                            w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-xs transition-colors cursor-pointer
+                            relative w-full flex items-center justify-between px-2.5 py-[7px] rounded-md text-[12.5px] transition-all duration-150 cursor-pointer
                             ${isActive 
-                              ? 'bg-primary/10 text-primary font-medium' 
-                              : 'text-sidebar-foreground hover:text-foreground hover:bg-muted/50'
+                              ? 'bg-card text-foreground font-medium border border-border shadow-[0_1px_2px_rgba(0,0,0,0.08)] before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-[2.5px] before:rounded-r before:bg-primary' 
+                              : 'text-sidebar-foreground hover:text-foreground hover:bg-muted/50 border border-transparent'
                             }
                           `}
                         >
                           <div className="flex items-center gap-2.5">
-                            <ItemIcon className={`w-3.5 h-3.5 ${isActive ? 'text-primary' : ''}`} />
+                            <ItemIcon className={`w-[15px] h-[15px] ${isActive ? 'text-primary' : 'opacity-75'}`} />
                             <span>{item.label}</span>
                           </div>
 
                           {item.badge && (
-                            <span className="text-[10px] font-medium text-primary bg-primary/10 px-1.5 py-0.5 rounded">
+                            <span className="text-[11px] font-medium tabular-nums text-primary bg-primary/10 px-1.5 py-0.5 rounded">
                               {item.badge}
                             </span>
                           )}
