@@ -8,8 +8,10 @@ import {
 } from '../../ui/core';
 import { Target, Plus, TrendingUp, Award, RefreshCw } from 'lucide-react';
 import { cn } from '../../../app/lib/utils';
+import { useConfirm } from '../../ui/ConfirmDialog';
 
 export function HrmsPmsSection({ employees = [], callRpc, isHR, showToast }) {
+  const confirmDialog = useConfirm();
   const [cycles, setCycles] = useState([]);
   const [selectedCycleId, setSelectedCycleId] = useState('');
   const [goals, setGoals] = useState([]);
@@ -96,7 +98,12 @@ export function HrmsPmsSection({ employees = [], callRpc, isHR, showToast }) {
   };
 
   const handleApplyIncrement = async (appraisalId) => {
-    if (!window.confirm('Apply approved hike % directly to this employee active Salary Structure?')) return;
+    const ok = await confirmDialog({
+      title: 'Apply salary increment',
+      message: 'Apply approved hike % directly to this employee\'s active salary structure?',
+      confirmLabel: 'Apply increment'
+    });
+    if (!ok) return;
     try {
       const res = await callRpc('applyAppraisalIncrement', { appraisal_id: appraisalId });
       showToast(`Applied +${res.hike_pct}% increment. New Gross: ₹${Number(res.gross_salary).toLocaleString('en-IN')}`);

@@ -1,6 +1,7 @@
 'use client';
 
 import { toast } from '../ui/Toast';
+import { useConfirm } from '../ui/ConfirmDialog';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useAppState } from '../StateProvider';
 import { Card, CardHeader, CardTitle, CardContent, Badge, Button, Input, Table, TableHeader, TableBody, TableRow, TableHead, TableCell, Dialog } from '../ui/core';
@@ -74,6 +75,7 @@ const STANDARD_DEPARTMENTS = [
 ];
 
 export default function SettingsView() {
+  const confirmDialog = useConfirm();
   const { call, user, refreshData, projects } = useAppState();
   const [activeTab, setActiveTab] = useState('users');
   const [usersList, setUsersList] = useState([]);
@@ -374,9 +376,13 @@ export default function SettingsView() {
   };
 
   const handleDeleteUser = async (email) => {
-    if (!window.confirm(`Are you absolutely sure you want to delete user ${email}? This action cannot be undone.`)) {
-      return;
-    }
+    const ok = await confirmDialog({
+      title: 'Delete user',
+      message: `Are you sure you want to delete user ${email}? This action cannot be undone.`,
+      confirmLabel: 'Delete user',
+      variant: 'destructive'
+    });
+    if (!ok) return;
     try {
       await call('deleteUserAdmin', email);
       toast.success('User deleted successfully.');
@@ -636,27 +642,28 @@ export default function SettingsView() {
       return;
     }
     
-    // Yield to the main thread to avoid Next.js INP Issue warnings before pausing execution with confirm
-    setTimeout(async () => {
-      const conf = window.confirm(`Are you sure you want to ${isAuto ? 'auto-recalculate' : 'manually update'} the paid amount for ${legacyPO.po_no}?`);
-      if (!conf) return;
+    const conf = await confirmDialog({
+      title: isAuto ? 'Auto-recalculate paid amount' : 'Update paid amount',
+      message: `Are you sure you want to ${isAuto ? 'auto-recalculate' : 'manually update'} the paid amount for ${legacyPO.po_no}?`,
+      confirmLabel: isAuto ? 'Recalculate' : 'Update'
+    });
+    if (!conf) return;
 
-      setLegacySubmitting(true);
-      try {
-        await call('correctLegacyPOPaidAmount', legacyPO.po_no, Number(legacyNewPaid) || 0, isAuto, legacyReason.trim());
-        await call('clearAllCaches');
-        toast.success('PO paid amount corrected successfully.');
-        setLegacyPO(null);
-        setLegacyPONo('');
-        setLegacyReason('');
-        setLegacyNewPaid('');
-        await refreshData();
-      } catch (err) {
-        toast.error('Error correcting PO: ' + err.message);
-      } finally {
-        setLegacySubmitting(false);
-      }
-    }, 10);
+    setLegacySubmitting(true);
+    try {
+      await call('correctLegacyPOPaidAmount', legacyPO.po_no, Number(legacyNewPaid) || 0, isAuto, legacyReason.trim());
+      await call('clearAllCaches');
+      toast.success('PO paid amount corrected successfully.');
+      setLegacyPO(null);
+      setLegacyPONo('');
+      setLegacyReason('');
+      setLegacyNewPaid('');
+      await refreshData();
+    } catch (err) {
+      toast.error('Error correcting PO: ' + err.message);
+    } finally {
+      setLegacySubmitting(false);
+    }
   };
 
   const handleMergeProjects = async () => {
@@ -680,24 +687,27 @@ export default function SettingsView() {
       return;
     }
 
-    setTimeout(async () => {
-      const conf = window.confirm(`Are you sure you want to merge ${sourcesArray.length} project(s) into "${mergeTargetProject}"?\n\nSources: ${sourcesArray.join(', ')}\n\nThis will transfer all POs and financial values, and delete the source projects. This action cannot be undone.`);
-      if (!conf) return;
+    const conf = await confirmDialog({
+      title: 'Merge projects',
+      message: `Merge ${sourcesArray.length} project(s) (${sourcesArray.join(', ')}) into "${mergeTargetProject}"? All POs and financials will transfer and source projects will be deleted. This cannot be undone.`,
+      confirmLabel: 'Merge projects',
+      variant: 'destructive'
+    });
+    if (!conf) return;
 
-      setMergeSubmitting(true);
-      try {
-        await call('mergeProjects', mergeTargetProject.trim(), sourcesArray);
-        await call('clearAllCaches');
-        toast.success('Projects merged successfully.');
-        setMergeTargetProject('');
-        setMergeSourceProjects('');
-        await refreshData();
-      } catch (err) {
-        toast.error('Error merging projects: ' + err.message);
-      } finally {
-        setMergeSubmitting(false);
-      }
-    }, 10);
+    setMergeSubmitting(true);
+    try {
+      await call('mergeProjects', mergeTargetProject.trim(), sourcesArray);
+      await call('clearAllCaches');
+      toast.success('Projects merged successfully.');
+      setMergeTargetProject('');
+      setMergeSourceProjects('');
+      await refreshData();
+    } catch (err) {
+      toast.error('Error merging projects: ' + err.message);
+    } finally {
+      setMergeSubmitting(false);
+    }
   };
 
   const handleReloadAll = async () => {

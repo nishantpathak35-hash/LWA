@@ -30,7 +30,7 @@ export function HrmsAssetsSection({ employees = [], callRpc, isHR, showToast, se
       setModalOpen(false);
       loadAssets();
     } catch (err) {
-      alert(err.message);
+      showToast(err.message || 'Failed to save asset', 'error');
     }
   };
 
@@ -308,7 +308,7 @@ export function HrmsLettersSection({ employees = [], callRpc, isHR, showToast, c
   useEffect(() => { loadLetters(); }, [loadLetters]);
 
   const handleGenerate = async () => {
-    if (!empId) return alert('Select an employee');
+    if (!empId) return showToast('Please select an employee.', 'error');
     try {
       const res = await callRpc('recordGeneratedLetter', { employee_id: empId, letter_type: letterType, effective_date: effectiveDate });
       showToast(`${res.title} (${res.reference_no}) issued.`);
@@ -322,7 +322,7 @@ export function HrmsLettersSection({ employees = [], callRpc, isHR, showToast, c
       });
       loadLetters();
     } catch (err) {
-      alert(err.message);
+      showToast(err.message || 'Failed to generate HR letter', 'error');
     }
   };
 
@@ -753,7 +753,7 @@ export function HrmsLeaveAutomationSection({ callRpc, isHR, showToast }) {
       showToast(`Updated ${entityType} multi-level approval rule.`);
       loadData();
     } catch (err) {
-      alert(err.message);
+      showToast(err.message || 'Failed to update approval chain', 'error');
     }
   };
 
@@ -763,7 +763,7 @@ export function HrmsLeaveAutomationSection({ callRpc, isHR, showToast }) {
       showToast(`${mode === 'monthly_accrual' ? 'Monthly Accrual' : 'Year-End Carry Forward'} complete: ${res.creditedCount} credited, ${res.skippedCount} skipped.`);
       loadData();
     } catch (err) {
-      alert(err.message);
+      showToast(err.message || 'Failed to run leave accrual', 'error');
     }
   };
 

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useAppState } from '../StateProvider';
+import { useConfirm } from '../ui/ConfirmDialog';
 import {
   Card, CardHeader, CardTitle, CardContent,
   Button, Input, Select, Badge, Dialog, Textarea,
@@ -41,6 +42,7 @@ function getModuleISTDateString(d = new Date()) {
 
 export default function MyAttendanceView({ initialTab = 'my_dashboard', controlledTab, onTabChange, hideTabsBar = false } = {}) {
   const { user, projects: rawProjects, companySettings, callRpc } = useAppState();
+  const confirmDialog = useConfirm();
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -616,7 +618,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
         setOutOfSiteWarning(errMsg.replace('PUNCH_BLOCKED:', '').trim());
         return;
       }
-      alert(errMsg);
+      triggerToast(errMsg, 'error');
     } finally {
       setPunchSubmitting(false);
     }
@@ -626,11 +628,11 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
   const handleSubmitRegularisation = async (e) => {
     e.preventDefault();
     if (!employeeProfile?.employee_id) {
-      alert('Employee profile is not linked to your user account.');
+      triggerToast('Employee profile is not linked to your user account.', 'error');
       return;
     }
     if (!regFormData.reason || !regFormData.reason.trim()) {
-      alert('Please provide a legitimate reason for regularisation.');
+      triggerToast('Please provide a reason for regularisation.', 'error');
       return;
     }
 
@@ -651,7 +653,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
       await loadAttendanceData();
     } catch (err) {
       console.error('Regularisation submission error:', err);
-      alert(err.message || 'Failed to submit regularisation request.');
+      triggerToast(err.message || 'Failed to submit regularisation request.', 'error');
     } finally {
       setSubmittingReg(false);
     }
@@ -661,11 +663,11 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
   const handleApplyLeaveSubmit = async (e) => {
     e.preventDefault();
     if (!employeeProfile?.employee_id) {
-      alert('Employee profile is not linked to your user account.');
+      triggerToast('Employee profile is not linked to your user account.', 'error');
       return;
     }
     if (!applyLeaveForm.reason || !applyLeaveForm.reason.trim()) {
-      alert('Please provide a reason for your leave request.');
+      triggerToast('Please provide a reason for your leave request.', 'error');
       return;
     }
 
@@ -694,7 +696,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
       await loadAttendanceData();
     } catch (err) {
       console.error('Leave application error:', err);
-      alert(err.message || 'Failed to submit leave application.');
+      triggerToast(err.message || 'Failed to submit leave application.', 'error');
     } finally {
       setApplyingLeave(false);
     }
@@ -2291,14 +2293,20 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
                                 variant="outline"
                                 disabled={teamReviewBusyKey === `cancel-${lv.id}`}
                                 onClick={async () => {
-                                  if (!window.confirm('Cancel this pending leave request?')) return;
+                                  const ok = await confirmDialog({
+                                    title: 'Cancel leave request',
+                                    message: 'Cancel this pending leave request?',
+                                    confirmLabel: 'Cancel leave',
+                                    variant: 'destructive'
+                                  });
+                                  if (!ok) return;
                                   setTeamReviewBusyKey(`cancel-${lv.id}`);
                                   try {
                                     await callRpc('cancelLeaveRequest', { request_id: lv.id });
                                     setSuccessToast('Leave request cancelled.');
                                     await loadAttendanceData();
                                   } catch (err) {
-                                    alert(err.message || 'Failed to cancel leave request');
+                                    triggerToast(err.message || 'Failed to cancel leave request', 'error');
                                   } finally {
                                     setTeamReviewBusyKey('');
                                   }
@@ -2620,7 +2628,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
                                 await loadAttendanceData();
                                 if (typeof window !== 'undefined') window.dispatchEvent(new Event('hrms:approvals-updated'));
                               } catch (err) {
-                                alert(err.message || 'Leave approval failed');
+                                triggerToast(err.message || 'Leave approval failed', 'error');
                               } finally {
                                 setTeamReviewBusyKey('');
                               }
@@ -2643,7 +2651,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
                                 await loadAttendanceData();
                                 if (typeof window !== 'undefined') window.dispatchEvent(new Event('hrms:approvals-updated'));
                               } catch (err) {
-                                alert(err.message || 'Leave rejection failed');
+                                triggerToast(err.message || 'Leave rejection failed', 'error');
                               } finally {
                                 setTeamReviewBusyKey('');
                               }
@@ -2698,7 +2706,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
                                 await loadAttendanceData();
                                 if (typeof window !== 'undefined') window.dispatchEvent(new Event('hrms:approvals-updated'));
                               } catch (err) {
-                                alert(err.message || 'Comp-Off approval failed');
+                                triggerToast(err.message || 'Comp-Off approval failed', 'error');
                               } finally {
                                 setTeamReviewBusyKey('');
                               }
@@ -2721,7 +2729,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
                                 await loadAttendanceData();
                                 if (typeof window !== 'undefined') window.dispatchEvent(new Event('hrms:approvals-updated'));
                               } catch (err) {
-                                alert(err.message || 'Comp-Off rejection failed');
+                                triggerToast(err.message || 'Comp-Off rejection failed', 'error');
                               } finally {
                                 setTeamReviewBusyKey('');
                               }
@@ -2873,7 +2881,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
                 setSuccessToast('Comp-Off credit request submitted for manager/HR approval.');
                 await loadAttendanceData();
               } catch (err) {
-                alert(err.message || 'Failed to submit Comp-Off request');
+                triggerToast(err.message || 'Failed to submit Comp-Off request', 'error');
               } finally {
                 setSubmittingCompOff(false);
               }

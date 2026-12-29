@@ -4,6 +4,7 @@ import { Card, CardHeader, CardTitle, CardContent, Table, TableHeader, TableBody
 import dynamic from 'next/dynamic';
 import { Edit, Plus, Copy, Trash2, Download, Search } from 'lucide-react';
 import { toast } from '../../ui/Toast';
+import { useConfirm } from '../../ui/ConfirmDialog';
 import SortableHeader from '../../ui/SortableHeader';
 import { exportToCSV, sortData } from '../../../app/lib/exportUtils';
 
@@ -11,6 +12,7 @@ const SettingsWorkflowEditorModal = dynamic(() => import('./SettingsWorkflowEdit
 
 export default function SettingsApprovalWorkflowTab() {
   const { call } = useAppState();
+  const confirmDialog = useConfirm();
   const [workflows, setWorkflows] = useState([]);
   
   const [editModalOpen, setEditModalOpen] = useState(false);
@@ -81,7 +83,13 @@ export default function SettingsApprovalWorkflowTab() {
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm('Are you sure you want to delete this approval workflow? This action cannot be undone.')) return;
+    const ok = await confirmDialog({
+      title: 'Delete approval workflow',
+      message: 'Are you sure you want to delete this approval workflow? This action cannot be undone.',
+      confirmLabel: 'Delete',
+      variant: 'destructive'
+    });
+    if (!ok) return;
     try {
       await call('deleteApprovalWorkflow', id);
       toast.success('Workflow deleted successfully.');

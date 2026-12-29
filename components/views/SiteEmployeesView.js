@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useAppState } from '../StateProvider';
+import { toast } from '../ui/Toast';
 import { 
   Card, CardHeader, CardTitle, CardContent, 
   Button, Input, Select, Badge, Dialog, 
@@ -246,10 +247,10 @@ export default function SiteEmployeesView() {
             send_invite: true
           });
           if (invRes?.inviteError) {
-            alert(`Employee saved, but invite failed: ${invRes.inviteError}`);
+            toast.warning(`Employee saved, but invite failed: ${invRes.inviteError}`);
           }
         } catch (invErr) {
-          alert(`Employee saved, but invite failed: ${invErr.message}`);
+          toast.warning(`Employee saved, but invite failed: ${invErr.message}`);
         }
       }
       setEmployeeModalOpen(false);
@@ -257,7 +258,7 @@ export default function SiteEmployeesView() {
       loadEmployees();
       loadDashboardData();
     } catch (err) {
-      alert('Error saving employee: ' + err.message);
+      toast.error('Error saving employee: ' + err.message);
     }
   };
 
@@ -265,11 +266,11 @@ export default function SiteEmployeesView() {
     const file = e.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith('image/')) {
-      alert('Please select a valid image file (JPG, PNG, WebP).');
+      toast.error('Please select a valid image file (JPG, PNG, WebP).');
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      alert('Photo size must be under 5 MB.');
+      toast.error('Photo size must be under 5 MB.');
       return;
     }
     const reader = new FileReader();
@@ -286,7 +287,7 @@ export default function SiteEmployeesView() {
     const formData = form ? new FormData(form) : null;
     const email = (formData?.get('email') || editingEmployee?.email || '').trim();
     if (!email) {
-      alert('Please enter the employee email address before sending an invite.');
+      toast.error('Please enter the employee email address before sending an invite.');
       return;
     }
     setSendingSiteInvite(true);
@@ -307,15 +308,15 @@ export default function SiteEmployeesView() {
       };
       const res = await callRpc('saveHrmsEmployee', payload);
       if (res?.inviteEmailSent) {
-        alert(`Portal invitation email sent to ${email}.`);
+        toast.success(`Portal invitation email sent to ${email}.`);
       } else if (res?.inviteError) {
-        alert(`Portal login updated, but invitation email failed: ${res.inviteError}`);
+        toast.warning(`Portal login updated, but invitation email failed: ${res.inviteError}`);
       } else {
-        alert(`Portal invite prepared for ${email}.`);
+        toast.success(`Portal invite prepared for ${email}.`);
       }
       loadEmployees();
     } catch (err) {
-      alert(`Failed to send invite: ${err.message}`);
+      toast.error(`Failed to send invite: ${err.message}`);
     } finally {
       setSendingSiteInvite(false);
     }
@@ -340,7 +341,7 @@ export default function SiteEmployeesView() {
       loadEmployees();
       loadDashboardData();
     } catch (err) {
-      alert('Error transferring employee: ' + err.message);
+      toast.error('Error transferring employee: ' + err.message);
     }
   };
 
@@ -350,9 +351,9 @@ export default function SiteEmployeesView() {
     try {
       await callRpc('saveSiteGeofence', geofenceFormData);
       setGeofenceModalOpen(false);
-      alert('Geofence configured successfully!');
+      toast.success('Geofence configured successfully.');
     } catch (err) {
-      alert('Error saving geofence: ' + err.message);
+      toast.error('Error saving geofence: ' + err.message);
     }
   };
 
@@ -370,7 +371,7 @@ export default function SiteEmployeesView() {
       loadRegularisations();
       loadDashboardData();
     } catch (err) {
-      alert('Error updating regularisation: ' + err.message);
+      toast.error('Error updating regularisation: ' + err.message);
     }
   };
 

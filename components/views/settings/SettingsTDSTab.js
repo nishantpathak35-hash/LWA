@@ -2,12 +2,14 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useAppState } from '../../StateProvider';
 import { Card, CardHeader, CardTitle, CardContent, Button, Input, Table, TableHeader, TableBody, TableRow, TableHead, TableCell, Badge } from '../../ui/core';
 import { toast } from '../../ui/Toast';
+import { useConfirm } from '../../ui/ConfirmDialog';
 import { Plus, Edit, Trash2, Download, Search } from 'lucide-react';
 import SortableHeader from '../../ui/SortableHeader';
 import { exportToCSV, sortData } from '../../../app/lib/exportUtils';
 
 export default function SettingsTDSTab() {
   const { call } = useAppState();
+  const confirmDialog = useConfirm();
   const [sections, setSections] = useState([]);
   const [loading, setLoading] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -99,7 +101,13 @@ export default function SettingsTDSTab() {
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm('Delete this TDS section?')) return;
+    const ok = await confirmDialog({
+      title: 'Delete TDS section',
+      message: 'Delete this TDS section? Existing historical records will not be altered.',
+      confirmLabel: 'Delete',
+      variant: 'destructive'
+    });
+    if (!ok) return;
     try {
       await call('deleteTDSSection', id);
       toast.success('Deleted successfully');

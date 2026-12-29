@@ -16,6 +16,7 @@ import {
   Receipt, Laptop, LifeBuoy, Network
 } from 'lucide-react';
 import { cn } from '../../app/lib/utils';
+import { useConfirm } from '../ui/ConfirmDialog';
 import { exportToCSV, exportToMultiSheetExcel, sortData } from '../../app/lib/exportUtils';
 import SortableHeader from '../ui/SortableHeader';
 import { isSuperAdmin } from '../../app/lib/config';
@@ -75,6 +76,7 @@ const SUBMODULES = [
 
 export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTabChange, hideTabsBar = false }) {
   const { user, activeRole, projects: rawProjects, companySettings, callRpc } = useAppState();
+  const askConfirm = useConfirm();
 
   const isHR = useMemo(() => {
     if (!user) return false;
@@ -2725,13 +2727,19 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                               size="icon"
                               title="Delete Shift"
                               onClick={async () => {
-                                if (!window.confirm(`Delete shift "${s.name}"?`)) return;
+                                const ok = await askConfirm({
+                                  title: 'Delete shift',
+                                  message: `Delete shift "${s.name}"? Employees assigned to this shift may need reassignment.`,
+                                  confirmLabel: 'Delete',
+                                  variant: 'destructive'
+                                });
+                                if (!ok) return;
                                 try {
                                   await callRpc('deleteHrmsShift', { id: s.id });
                                   showToast('Shift deleted');
                                   loadShiftsAndHolidays();
                                 } catch (err) {
-                                  alert(err.message || 'Failed to delete shift');
+                                  showToast(err.message || 'Failed to delete shift', 'error');
                                 }
                               }}
                             >
@@ -2928,7 +2936,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                                         showToast('Holiday deleted');
                                         loadShiftsAndHolidays();
                                       } catch (err) {
-                                        alert(err.message || 'Failed to delete holiday');
+                                        showToast(err.message || 'Failed to delete holiday', 'error');
                                       }
                                     }}
                                   >
@@ -3094,7 +3102,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                                     await Promise.all([loadApprovals(), loadDashboard()]);
                                     notifyApprovalsUpdated();
                                   } catch (err) {
-                                    alert(err.message || 'Comp-Off approval failed');
+                                    showToast(err.message || 'Comp-Off approval failed', 'error');
                                   } finally {
                                     setBusyApprovalKey('');
                                   }
@@ -3117,7 +3125,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                                     await Promise.all([loadApprovals(), loadDashboard()]);
                                     notifyApprovalsUpdated();
                                   } catch (err) {
-                                    alert(err.message || 'Comp-Off rejection failed');
+                                    showToast(err.message || 'Comp-Off rejection failed', 'error');
                                   } finally {
                                     setBusyApprovalKey('');
                                   }
@@ -3190,7 +3198,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                                     await Promise.all([loadApprovals(), loadDashboard()]);
                                     notifyApprovalsUpdated();
                                   } catch (err) {
-                                    alert(err.message || 'Approval failed');
+                                    showToast(err.message || 'Approval failed', 'error');
                                   } finally {
                                     setBusyApprovalKey('');
                                   }
@@ -3217,7 +3225,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                                     await Promise.all([loadApprovals(), loadDashboard()]);
                                     notifyApprovalsUpdated();
                                   } catch (err) {
-                                    alert(err.message || 'Rejection failed');
+                                    showToast(err.message || 'Rejection failed', 'error');
                                   } finally {
                                     setBusyApprovalKey('');
                                   }
@@ -4068,7 +4076,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                           );
                           await loadAnnouncementsAndSettings();
                         } catch (err) {
-                          alert(err.message || 'Failed to trigger reminders');
+                          showToast(err.message || 'Failed to trigger reminders', 'error');
                         } finally {
                           setRunningReminders(false);
                         }
@@ -4084,7 +4092,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                           await callRpc('saveHrmsSettings', hrmsSettings);
                           showToast('HRMS Settings saved successfully.');
                         } catch (err) {
-                          alert(err.message || 'Failed to save HRMS settings');
+                          showToast(err.message || 'Failed to save HRMS settings', 'error');
                         }
                       }}
                       className="text-xs shadow-xs"
@@ -4977,7 +4985,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                   });
                   loadShiftsAndHolidays();
                 } catch (err) {
-                  alert(err.message || 'Failed to save shift');
+                  showToast(err.message || 'Failed to save shift', 'error');
                 }
               }}
               className="space-y-3 text-xs"
@@ -5084,7 +5092,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                   setHolidayModalOpen(false);
                   loadShiftsAndHolidays();
                 } catch (err) {
-                  alert(err.message || 'Failed to save holiday');
+                  showToast(err.message || 'Failed to save holiday', 'error');
                 }
               }}
               className="space-y-3 text-xs"
