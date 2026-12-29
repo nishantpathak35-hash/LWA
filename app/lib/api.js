@@ -29,7 +29,7 @@ export { createDatabaseBackup, getSystemHealthAndDiagnostics, getGoogleDriveConf
 
 
 export { createCreditNote, listCreditNotes, deleteCreditNote } from './api/credit-notes.js';
-export { listGRNs, getGRNDetail, getPOItemsForGRN, submitGRN, updateGRN, reviewGRN, convertGRNToInvoice } from './api/grn.js';
+export { listGRNs, getGRNDetail, getPOItemsForGRN, listPOOptionsForGRN, submitGRN, updateGRN, reviewGRN, convertGRNToInvoice } from './api/grn.js';
 
 export {
   initSiteAttendanceTables,

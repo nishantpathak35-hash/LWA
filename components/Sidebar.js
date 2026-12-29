@@ -23,7 +23,8 @@ import {
   UserCheck,
   Building2,
   FileSpreadsheet,
-  ExternalLink
+  ExternalLink,
+  PackageCheck
 } from 'lucide-react';
 import { Badge } from './ui/core';
 
@@ -64,6 +65,7 @@ export default function Sidebar({ mobileOpen, setMobileOpen, collapsed = false, 
     { id: 'projects', label: 'Projects', icon: FolderKanban, feature: 'projects' },
     { id: 'vendors', label: 'Vendors', icon: Users, feature: 'vendors' },
     { id: 'pos', label: 'Purchase Orders', icon: ScrollText, feature: 'purchase_orders' },
+    { id: 'grn', label: 'Site GRN Portal', icon: PackageCheck, href: '/grn', feature: 'grn' },
     { id: 'hrms', label: 'HRMS Portal', icon: HardHat, href: '/hrms', roles: ['admin', 'director', 'operations', 'hr', 'hr_admin', 'finance', 'accountant', 'pm', 'site_supervisor', 'manager'] },
     { id: 'my_attendance', label: 'My Attendance', icon: UserCheck, href: '/hrms?tab=my_dashboard' },
     { id: 'invoices', label: 'Invoices', icon: Receipt, feature: 'payments' },
@@ -102,7 +104,7 @@ export default function Sidebar({ mobileOpen, setMobileOpen, collapsed = false, 
 
   const GROUPS = [
     { id: 'sales', label: 'Sales & Estimation', items: ['clients', 'boqs'] },
-    { id: 'operations', label: 'Operations', items: ['dashboard', 'projects', 'vendors', 'pos'] },
+    { id: 'operations', label: 'Operations', items: ['dashboard', 'projects', 'vendors', 'pos', 'grn'] },
     { id: 'hrms', label: 'HRMS', items: ['hrms', 'my_attendance'] },
     { id: 'finance', label: 'Finance', items: ['invoices', 'payments'] },
     { id: 'admin', label: 'Admin', items: ['reports', 'settings'] }

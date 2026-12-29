@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import dynamic from 'next/dynamic';
 import { isPaymentPending } from '../app/lib/paymentStatus';
 import { shouldIgnoreNavigationShortcut } from '../app/lib/navigationShortcuts';
-import { hasUserPermission } from '../app/lib/permissions';
+import { hasUserPermission, isGrnOnlyUser } from '../app/lib/permissions';
 import { useAppState } from './StateProvider';
 import Sidebar from './Sidebar';
 import POsView from './views/POsView';
@@ -213,6 +213,14 @@ export default function MainLayout() {
     hasUserPermission(user, 'hrms', activeRole)
   ), [hasPermission, user, activeRole]);
 
+  // ── Guard: GRN-only site users must go straight to standalone /grn portal ─
+  useEffect(() => {
+    if (!user || typeof window === 'undefined') return;
+    if (isGrnOnlyUser(user)) {
+      window.location.replace('/grn');
+    }
+  }, [user]);
+
   // ── Guard: redirect to allowed view ───────────────────────────────────────
   useEffect(() => {
     if (!user) return;
@@ -369,6 +377,15 @@ export default function MainLayout() {
       </ErrorBoundary>
     );
   };
+
+  const isGrnOnly = useMemo(() => isGrnOnlyUser(user), [user]);
+  if (isGrnOnly) {
+    return (
+      <div className="flex h-screen w-screen items-center justify-center bg-background text-muted-foreground text-xs">
+        Redirecting to Site GRN Portal…
+      </div>
+    );
+  }
 
   // ─────────────────────────────────────────────────────────────────────────
   return (

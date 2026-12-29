@@ -107,6 +107,25 @@ async function getCumulativeReceivedMap(poNo, excludeGrnId = null) {
   return { byId, byDesc };
 }
 
+export async function listPOOptionsForGRN(session) {
+  AuthService.requireAuth(session);
+  await ensureGrnTables();
+  // Intentionally returns ONLY non-financial PO identifiers for site GRN capture
+  const rows = (await queryAll(
+    `SELECT po_no, vendor_name, project, COALESCE(approval_status, status, 'Open') as status
+     FROM purchase_orders
+     WHERE LOWER(COALESCE(approval_status, status, '')) NOT IN ('draft', 'rejected', 'cancelled', 'canceled')
+     ORDER BY COALESCE(po_date, created_at) DESC
+     LIMIT 300`
+  )) || [];
+  return rows.map(r => ({
+    po_no: r.po_no || '',
+    vendor_name: r.vendor_name || '',
+    project: r.project || '',
+    status: r.status || 'Open'
+  }));
+}
+
 export async function getPOItemsForGRN(poNo, session) {
   AuthService.requireAuth(session);
   await ensureGrnTables();
@@ -116,6 +135,9 @@ export async function getPOItemsForGRN(poNo, session) {
   const po = await PORepository.findById(cleanPoNo);
   if (!po) throw new Error(`Purchase Order "${cleanPoNo}" not found.`);
 
+  const canSeeRates = isFinanceReviewer(session) ||
+    (session?.roles || []).some(r => ['proc', 'procurement'].includes(String(r || '').toLowerCase().trim()));
+
   const rawItems = (await PORepository.findItemsByPoNo(po.po_no)) || [];
   const { byId, byDesc } = await getCumulativeReceivedMap(po.po_no);
 
@@ -124,19 +146,29 @@ export async function getPOItemsForGRN(poNo, session) {
     const already = it.id != null && byId.has(Number(it.id))
       ? byId.get(Number(it.id))
       : (byDesc.get(String(it.description || '').trim().toLowerCase()) || 0);
-    return {
+    const base = {
       po_item_id: it.id ?? null,
       description: it.description || '',
       unit: it.unit || 'Nos',
       ordered_qty: ordered,
       already_received_qty: already,
-      remaining_qty: Math.max(0, Math.round((ordered - already) * 1000) / 1000),
-      rate: Number(it.rate || 0),
-      tax_pct: Number(it.tax_pct || 0)
+      remaining_qty: Math.max(0, Math.round((ordered - already) * 1000) / 1000)
     };
+    if (canSeeRates) {
+      base.rate = Number(it.rate || 0);
+      base.tax_pct = Number(it.tax_pct || 0);
+    }
+    return base;
   });
 
-  return { po, items };
+  const safePo = canSeeRates ? po : {
+    po_no: po.po_no,
+    vendor_name: po.vendor_name,
+    project: po.project,
+    status: po.approval_status || po.status
+  };
+
+  return { po: safePo, items };
 }
 
 export async function listGRNs(filters = {}, session) {
@@ -198,10 +230,20 @@ export async function getGRNDetail(grnId, session) {
     throw new Error('AUTH: Unauthorized access to this GRN.');
   }
 
-  const [items, po] = await Promise.all([
+  const [items, poRaw] = await Promise.all([
     queryAll(`SELECT * FROM goods_receipt_items WHERE grn_id = ? ORDER BY id ASC`, [grn.id]),
     PORepository.findById(grn.po_no).catch(() => null)
   ]);
+
+  const canSeeFinancials = isFinanceReviewer(session) ||
+    (session?.roles || []).some(r => ['proc', 'procurement'].includes(String(r || '').toLowerCase().trim()));
+
+  const po = !poRaw ? null : (canSeeFinancials ? poRaw : {
+    po_no: poRaw.po_no,
+    vendor_name: poRaw.vendor_name,
+    project: poRaw.project,
+    status: poRaw.approval_status || poRaw.status
+  });
 
   return { grn, items: items || [], po };
 }

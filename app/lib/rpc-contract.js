@@ -321,6 +321,7 @@ export const RPC_CONTRACT = Object.freeze({
   listGRNs: {"args":1,"sessionIndex":1,"access":"internal"},
   getGRNDetail: {"args":1,"sessionIndex":1,"access":"internal"},
   getPOItemsForGRN: {"args":1,"sessionIndex":1,"access":"internal"},
+  listPOOptionsForGRN: {"args":0,"sessionIndex":0,"access":"internal"},
   submitGRN: {"args":1,"sessionIndex":1,"access":"internal"},
   updateGRN: {"args":2,"sessionIndex":2,"access":"internal"},
   reviewGRN: {"args":3,"sessionIndex":3,"access":"internal"},

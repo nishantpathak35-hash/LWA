@@ -29,6 +29,7 @@ export const PTS_MODULE_KEYS = [
   { key: 'projects', label: 'Projects / Clients / BOQ' },
   { key: 'vendors', label: 'Vendors' },
   { key: 'purchase_orders', label: 'Purchase Orders' },
+  { key: 'grn', label: 'Site GRN Portal' },
   { key: 'payments', label: 'Invoices & Payments' },
   { key: 'reports', label: 'Financial Reports' },
   { key: 'hrms', label: 'HRMS Portal' },
@@ -180,4 +181,31 @@ export function canViewHrmsSubmodule(user, tabId, activeRole = null) {
   }
   if (isHrSuiteRole) return true;
   return hasUserPermission(user, 'hrms', activeRole);
+}
+
+/**
+ * Returns true when a user should be strictly confined to the standalone /grn portal
+ * (zero access to PTS Dashboard, PO financials, Invoices, Payments, Reports, or Settings).
+ */
+export function isGrnOnlyUser(user) {
+  if (!user) return false;
+  const email = user.email || (typeof user === 'string' ? user : '');
+  if (email && isSuperAdmin(email)) return false;
+
+  const roles = (user.roles || []).map(r => String(r || '').toLowerCase().trim());
+  if (roles.some(r => ['admin', 'director', 'finance', 'accountant', 'procurement', 'proc'].includes(r))) {
+    return false;
+  }
+
+  if (roles.some(r => ['grn', 'site_grn', 'grn_only'].includes(r))) {
+    return true;
+  }
+
+  const perms = parseUserPermissions(user.permissions);
+  const ptsTabs = perms.pts_tabs;
+  if (ptsTabs && ptsTabs.grn === true) {
+    const otherKeys = PTS_MODULE_KEYS.map(m => m.key).filter(k => k !== 'grn' && k !== 'hrms');
+    return otherKeys.every(k => ptsTabs[k] === false);
+  }
+  return false;
 }

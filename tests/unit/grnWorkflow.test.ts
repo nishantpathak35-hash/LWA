@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { queryGet, queryAll, queryRun } from '../../app/lib/db.js';
-import { submitGRN, getPOItemsForGRN, reviewGRN, convertGRNToInvoice } from '../../app/lib/api/grn.js';
+import { submitGRN, getPOItemsForGRN, listPOOptionsForGRN, reviewGRN, convertGRNToInvoice } from '../../app/lib/api/grn.js';
+import { isGrnOnlyUser } from '../../app/lib/permissions.js';
 import { uploadAttachment } from '../../app/lib/api/attachments.js';
 import { PORepository } from '../../src/modules/purchase-orders/repositories/PORepository.ts';
 import { InvoiceRepository } from '../../src/modules/invoices/repositories/InvoiceRepository.ts';
@@ -123,5 +124,38 @@ describe('Site GRN -> Finance Invoice Workflow', () => {
     }));
     // Reused attachment via SQL copy, zero second Cloudinary upload
     expect(uploadAttachment).not.toHaveBeenCalled();
+  });
+
+  it('returns zero financial fields from listPOOptionsForGRN and strips rates for site users', async () => {
+    vi.mocked(queryAll).mockResolvedValue([
+      { po_no: 'PO-2026-001', vendor_name: 'ABC Marble', project: 'Villa A', status: 'Approved', po_value: 500000, paid: 100000 }
+    ] as any);
+    const options = await listPOOptionsForGRN(siteSession);
+    expect(options[0]).toEqual({
+      po_no: 'PO-2026-001',
+      vendor_name: 'ABC Marble',
+      project: 'Villa A',
+      status: 'Approved'
+    });
+    expect(options[0]).not.toHaveProperty('po_value');
+    expect(options[0]).not.toHaveProperty('paid');
+
+    vi.mocked(queryAll).mockResolvedValue([]);
+    const poData = await getPOItemsForGRN('PO-2026-001', siteSession);
+    expect(poData.items[0]).not.toHaveProperty('rate');
+    expect(poData.items[0]).not.toHaveProperty('tax_pct');
+  });
+
+  it('detects GRN-only users accurately via role or pts_tabs', () => {
+    expect(isGrnOnlyUser({ email: 's@lwa.in', roles: ['site_grn'] })).toBe(true);
+    expect(isGrnOnlyUser({
+      email: 's2@lwa.in',
+      roles: ['site'],
+      permissions: {
+        pts_tabs: { dashboard: false, projects: false, vendors: false, purchase_orders: false, grn: true, payments: false, reports: false, settings: false }
+      }
+    })).toBe(true);
+    expect(isGrnOnlyUser({ email: 'fin@lwa.in', roles: ['finance'] })).toBe(false);
+    expect(isGrnOnlyUser({ email: 'adm@lwa.in', roles: ['admin'] })).toBe(false);
   });
 });

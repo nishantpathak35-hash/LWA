@@ -2,11 +2,12 @@
 
 import React, { useState, useEffect } from 'react';
 import { Dialog, Button, Input, Textarea, StatusPill } from '../../ui/core';
-import { Download, Sparkles, RotateCcw, XCircle, CheckCircle2 } from 'lucide-react';
+import { Download, Sparkles, RotateCcw, XCircle, CheckCircle2, FileText } from 'lucide-react';
 import { toast } from '../../ui/Toast';
+import { generateGrnPdf } from '../../../app/lib/grnPdfGenerator';
 import { previewProtectedFile, downloadProtectedFile } from '../hrms/HrmsDocumentsOnboarding';
 
-export function GRNConvertDrawer({ grnId, onClose, call, canConvert, onUpdated }) {
+export function GRNConvertDrawer({ grnId, onClose, call, canConvert, companyDetails = {}, onUpdated }) {
   const [detail, setDetail] = useState(null);
   const [loading, setLoading] = useState(false);
   const [invPreview, setInvPreview] = useState({ loading: false, blobUrl: null, mimeType: '' });
@@ -235,9 +236,20 @@ export function GRNConvertDrawer({ grnId, onClose, call, canConvert, onUpdated }
             </div>
 
             <div className="border border-border rounded-lg overflow-hidden">
-              <div className="px-3 py-2 bg-muted/40 border-b border-border font-medium text-foreground flex items-center justify-between">
+              <div className="px-3 py-2 bg-muted/40 border-b border-border font-medium text-foreground flex items-center justify-between gap-2">
                 <span>Received Items ({(detail.items || []).length})</span>
-                <StatusPill status={grn.status === 'converted' ? 'completed' : grn.status} />
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => generateGrnPdf({ grn, items: detail.items || [], companyDetails })}
+                    className="h-6 px-2 text-[11px]"
+                  >
+                    <FileText className="w-3 h-3" /> PDF Slip
+                  </Button>
+                  <StatusPill status={grn.status === 'converted' ? 'completed' : grn.status} />
+                </div>
               </div>
               <table className="w-full text-xs">
                 <thead className="bg-muted/20 text-muted-foreground">

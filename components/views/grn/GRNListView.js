@@ -3,12 +3,13 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Card, CardContent, Button, Input, Select, Table, TableHeader, TableBody, TableRow, TableHead, TableCell, StatusPill } from '../../ui/core';
 import { StatCard, EmptyState, TableSkeleton } from '../../ui/PagePrimitives';
-import { Camera, Search, RefreshCw, Eye, Edit2, PackageCheck } from 'lucide-react';
+import { Camera, Search, RefreshCw, Eye, Edit2, PackageCheck, FileText } from 'lucide-react';
 import { toast } from '../../ui/Toast';
+import { generateGrnPdf } from '../../../app/lib/grnPdfGenerator';
 import { SiteGRNModal } from './SiteGRNModal';
 import { GRNConvertDrawer } from './GRNConvertDrawer';
 
-export function GRNListView({ pos = [], call, canConvert = false, onConverted }) {
+export function GRNListView({ pos = [], call, canConvert = false, companyDetails = {}, onConverted }) {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('all');
@@ -51,6 +52,15 @@ export function GRNListView({ pos = [], call, canConvert = false, onConverted })
       setCaptureOpen(true);
     } catch (err) {
       toast.error(err?.message || 'Failed to open GRN for editing');
+    }
+  };
+
+  const handleDownloadPdf = async (grnId) => {
+    try {
+      const detail = await call('getGRNDetail', grnId);
+      generateGrnPdf({ grn: detail?.grn, items: detail?.items || [], companyDetails });
+    } catch (err) {
+      toast.error(err?.message || 'Failed to generate GRN PDF slip');
     }
   };
 
@@ -141,6 +151,9 @@ export function GRNListView({ pos = [], call, canConvert = false, onConverted })
                       <Button type="button" variant="outline" size="sm" onClick={() => setReviewGrnId(g.id)} className="h-7 px-2 text-[11px]">
                         <Eye className="w-3 h-3" /> {canConvert && g.status === 'pending' ? 'Review / Convert' : 'View'}
                       </Button>
+                      <Button type="button" variant="ghost" size="sm" onClick={() => handleDownloadPdf(g.id)} className="h-7 px-2 text-[11px]" title="Download GRN PDF Slip">
+                        <FileText className="w-3 h-3" /> PDF
+                      </Button>
                       {g.status === 'sent_back' && (
                         <Button type="button" variant="ghost" size="sm" onClick={() => handleEditSentBack(g.id)} className="h-7 px-2 text-[11px]">
                           <Edit2 className="w-3 h-3" /> Edit
@@ -169,6 +182,7 @@ export function GRNListView({ pos = [], call, canConvert = false, onConverted })
         onClose={() => setReviewGrnId(null)}
         call={call}
         canConvert={canConvert}
+        companyDetails={companyDetails}
         onUpdated={() => { loadGRNs(); onConverted?.(); }}
       />
     </div>
