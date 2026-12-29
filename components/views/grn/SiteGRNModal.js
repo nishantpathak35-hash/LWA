@@ -76,7 +76,23 @@ export function SiteGRNModal({ open, onClose, pos = [], call, editGrn = null, on
     });
   }, [pos]);
 
+  const vendorOptions = useMemo(() => {
+    const set = new Set();
+    activePOs.forEach(p => {
+      const name = String(p.vendor_name || p.vendor_key || '').trim();
+      if (name) set.add(name);
+    });
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [activePOs]);
+
+  const [selectedVendor, setSelectedVendor] = useState('');
   const [poNo, setPoNo] = useState('');
+
+  const vendorPOs = useMemo(() => {
+    if (!selectedVendor) return [];
+    const target = selectedVendor.trim().toLowerCase();
+    return activePOs.filter(p => String(p.vendor_name || p.vendor_key || '').trim().toLowerCase() === target);
+  }, [activePOs, selectedVendor]);
   const [receivedDate, setReceivedDate] = useState(getISTToday());
   const [challanNo, setChallanNo] = useState('');
   const [invoiceNumber, setInvoiceNumber] = useState('');
@@ -90,6 +106,7 @@ export function SiteGRNModal({ open, onClose, pos = [], call, editGrn = null, on
   useEffect(() => {
     if (!open) return;
     if (editGrn?.grn) {
+      setSelectedVendor(editGrn.grn.vendor_name || '');
       setPoNo(editGrn.grn.po_no || '');
       setReceivedDate(editGrn.grn.received_date || getISTToday());
       setChallanNo(editGrn.grn.challan_no || '');
@@ -108,6 +125,7 @@ export function SiteGRNModal({ open, onClose, pos = [], call, editGrn = null, on
         condition: it.condition || 'good'
       })));
     } else {
+      setSelectedVendor('');
       setPoNo('');
       setReceivedDate(getISTToday());
       setChallanNo('');
@@ -118,6 +136,18 @@ export function SiteGRNModal({ open, onClose, pos = [], call, editGrn = null, on
       setPoItems([]);
     }
   }, [open, editGrn]);
+
+  const handleVendorChange = (vendorName) => {
+    setSelectedVendor(vendorName);
+    setPoNo('');
+    setPoItems([]);
+    if (!vendorName) return;
+    const target = vendorName.trim().toLowerCase();
+    const matches = activePOs.filter(p => String(p.vendor_name || p.vendor_key || '').trim().toLowerCase() === target);
+    if (matches.length === 1) {
+      loadPOItems(matches[0].po_no);
+    }
+  };
 
   const loadPOItems = async (selectedPoNo) => {
     setPoNo(selectedPoNo);
@@ -239,26 +269,42 @@ export function SiteGRNModal({ open, onClose, pos = [], call, editGrn = null, on
           </div>
         )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="space-y-3">
           <div>
-            <label className="font-medium block mb-1">Purchase Order *</label>
+            <label className="font-medium block mb-1">Vendor / Supplier *</label>
             <Select
-              value={poNo}
+              value={selectedVendor}
               disabled={Boolean(editGrn)}
-              onChange={(e) => loadPOItems(e.target.value)}
+              onChange={(e) => handleVendorChange(e.target.value)}
               required
             >
-              <option value="">Select PO...</option>
-              {activePOs.map(p => (
-                <option key={p.po_no} value={p.po_no}>
-                  {p.po_no} — {p.vendor_name} ({p.project || 'General'})
-                </option>
+              <option value="">Select vendor...</option>
+              {vendorOptions.map(v => (
+                <option key={v} value={v}>{v}</option>
               ))}
             </Select>
           </div>
-          <div>
-            <label className="font-medium block mb-1">Received Date *</label>
-            <Input type="date" value={receivedDate} onChange={e => setReceivedDate(e.target.value)} required />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="font-medium block mb-1">Purchase Order *</label>
+              <Select
+                value={poNo}
+                disabled={Boolean(editGrn) || !selectedVendor}
+                onChange={(e) => loadPOItems(e.target.value)}
+                required
+              >
+                <option value="">{selectedVendor ? 'Select PO...' : 'Select vendor first...'}</option>
+                {vendorPOs.map(p => (
+                  <option key={p.po_no} value={p.po_no}>
+                    {p.po_no} — {p.project || 'General'}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <div>
+              <label className="font-medium block mb-1">Received Date *</label>
+              <Input type="date" value={receivedDate} onChange={e => setReceivedDate(e.target.value)} required />
+            </div>
           </div>
         </div>
 
