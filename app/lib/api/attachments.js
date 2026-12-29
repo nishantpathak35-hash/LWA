@@ -168,10 +168,16 @@ export async function attachmentAccess(session, type, id) {
   if (!session?.email) return null;
   if (!vendor && (isSuperAdmin(session.email) || roles.some(r => ['admin', 'director'].includes(r)))) return 'manage';
   const po = type === 'po' || type === 'purchase_order';
-  const financeDoc = po || ['invoice', 'credit_note'].includes(type);
+  const financeDoc = po || ['invoice', 'credit_note', 'grn'].includes(type);
   const procurement = roles.some(r => ['proc', 'procurement'].includes(r));
   const hrAllowed = roles.some(r => ['hr', 'hr_admin', 'operations'].includes(r));
   const financeAllowed = roles.some(r => ['finance', 'accountant'].includes(r));
+  if (!vendor && type === 'grn') {
+    if (financeAllowed || procurement || hrAllowed) return 'manage';
+    const grnRow = await queryGet('SELECT submitted_by, project FROM goods_receipts WHERE grn_no = ?', [id]).catch(() => null);
+    if (grnRow?.submitted_by?.toLowerCase() === session.email.toLowerCase()) return 'project';
+    return null;
+  }
   if (!vendor && ['hrms_document', 'hrms_expense', 'hrms_tax'].includes(type)) {
     if (hrAllowed) return 'manage';
     if (

@@ -317,6 +317,15 @@ export const RPC_CONTRACT = Object.freeze({
   recordGeneratedLetter: {"args":1,"sessionIndex":1,"access":"internal"},
   getOrgChartData: {"args":1,"sessionIndex":1,"access":"internal"},
 
+  // Goods Receipt Notes (GRN)
+  listGRNs: {"args":1,"sessionIndex":1,"access":"internal"},
+  getGRNDetail: {"args":1,"sessionIndex":1,"access":"internal"},
+  getPOItemsForGRN: {"args":1,"sessionIndex":1,"access":"internal"},
+  submitGRN: {"args":1,"sessionIndex":1,"access":"internal"},
+  updateGRN: {"args":2,"sessionIndex":2,"access":"internal"},
+  reviewGRN: {"args":3,"sessionIndex":3,"access":"internal"},
+  convertGRNToInvoice: {"args":2,"sessionIndex":2,"access":"internal"},
+
   // BOQ Engine 2.0 RPC Endpoints
   initBoqTables: {"args":0,"sessionIndex":-1,"access":"internal"},
   getItemMasterList: {"args":1,"sessionIndex":-1,"access":"internal"},

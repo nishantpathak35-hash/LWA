@@ -18,9 +18,18 @@ import { exportToCSV } from '../../app/lib/exportUtils';
 import { formatDate } from '../../app/lib/utils';
 import SearchableVendorSelect from '../ui/SearchableVendorSelect';
 import { prepareInvoiceForOcr } from '../../app/lib/invoiceOcrClient';
+import { isSuperAdmin } from '../../app/lib/config';
+import { GRNListView } from './grn/GRNListView';
 
 export default function InvoicesView() {
-  const { call, setActiveView, vendors = [] } = useAppState();
+  const { call, setActiveView, vendors = [], user } = useAppState();
+  const [activeSection, setActiveSection] = useState('invoices'); // 'invoices' | 'grn'
+  const canConvertGRN = useMemo(() => {
+    if (!user?.email) return false;
+    if (isSuperAdmin(user.email)) return true;
+    const roles = (user.roles || []).map(r => String(r || '').toLowerCase().trim());
+    return roles.some(r => ['admin', 'director', 'finance', 'accountant'].includes(r));
+  }, [user]);
   const [invoices, setInvoices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -1539,16 +1548,52 @@ export default function InvoicesView() {
 
       <header className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-border">
         <div>
-          <h1 className="text-2xl font-semibold text-foreground tracking-tight">Vendor invoices</h1>
-          <p className="text-sm text-muted-foreground mt-1">Review bills, track approvals and prepare payments.</p>
+          <h1 className="text-2xl font-semibold text-foreground tracking-tight">
+            {activeSection === 'grn' ? 'Site GRNs' : 'Vendor invoices'}
+          </h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            {activeSection === 'grn'
+              ? 'Capture material receipts from site and convert reviewed GRNs into invoices.'
+              : 'Review bills, track approvals and prepare payments.'}
+          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="ghost" size="sm" onClick={fetchInvoices} disabled={loading} aria-label="Refresh invoices"><RefreshCw size={16} className={loading ? 'animate-spin' : ''} /></Button>
-          <Button variant="outline" size="sm" onClick={handleExportCSV} disabled={loading || !filteredInvoices.length}><Download size={15} className="mr-2" />Export</Button>
-          <Button variant="outline" size="sm" onClick={() => exportToCSV('Tally_GST_Purchase_Vouchers.csv', buildInvoiceExportColumns(true), filteredInvoices)} disabled={loading || !filteredInvoices.length} title="Export filtered invoices in Tally GST Purchase Voucher format"><Download size={15} className="mr-2" />Tally CSV</Button>
-          <Button size="sm" onClick={() => setUploadModalOpen(true)}><FilePlus size={16} className="mr-2" />New invoice</Button>
+          <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-muted/60 border border-border mr-1">
+            <button
+              type="button"
+              onClick={() => setActiveSection('invoices')}
+              className={`px-3 py-1 rounded-md text-xs font-medium cursor-pointer transition-colors ${activeSection === 'invoices' ? 'bg-card text-foreground border border-border shadow-[0_1px_2px_rgba(0,0,0,0.08)]' : 'text-muted-foreground hover:text-foreground border border-transparent'}`}
+            >
+              Invoices
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveSection('grn')}
+              className={`px-3 py-1 rounded-md text-xs font-medium cursor-pointer transition-colors ${activeSection === 'grn' ? 'bg-card text-foreground border border-border shadow-[0_1px_2px_rgba(0,0,0,0.08)]' : 'text-muted-foreground hover:text-foreground border border-transparent'}`}
+            >
+              Site GRNs
+            </button>
+          </div>
+          {activeSection === 'invoices' && (
+            <>
+              <Button variant="ghost" size="sm" onClick={fetchInvoices} disabled={loading} aria-label="Refresh invoices"><RefreshCw size={16} className={loading ? 'animate-spin' : ''} /></Button>
+              <Button variant="outline" size="sm" onClick={handleExportCSV} disabled={loading || !filteredInvoices.length}><Download size={15} className="mr-2" />Export</Button>
+              <Button variant="outline" size="sm" onClick={() => exportToCSV('Tally_GST_Purchase_Vouchers.csv', buildInvoiceExportColumns(true), filteredInvoices)} disabled={loading || !filteredInvoices.length} title="Export filtered invoices in Tally GST Purchase Voucher format"><Download size={15} className="mr-2" />Tally CSV</Button>
+              <Button size="sm" onClick={() => setUploadModalOpen(true)}><FilePlus size={16} className="mr-2" />New invoice</Button>
+            </>
+          )}
         </div>
       </header>
+
+      {activeSection === 'grn' ? (
+        <GRNListView
+          pos={posList}
+          call={call}
+          canConvert={canConvertGRN}
+          onConverted={fetchInvoices}
+        />
+      ) : (
+        <>
 
       <div className="flex items-center justify-between gap-3">
         <label className="flex items-center gap-3">
@@ -3470,6 +3515,8 @@ export default function InvoicesView() {
             </div>
           </div>
         </Dialog>
+      )}
+        </>
       )}
     </div>
   );
