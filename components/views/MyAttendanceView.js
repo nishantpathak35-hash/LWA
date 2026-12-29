@@ -2788,6 +2788,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
       {activeTab === 'expenses_loans' && (
         employeeProfile?.employee_id ? (
           <HrmsExpensesLoansSection
+            projects={projectList}
             callRpc={callRpc}
             isHR={false}
             canAccessPayroll={false}

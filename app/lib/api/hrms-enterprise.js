@@ -942,8 +942,153 @@ export async function applyAppraisalIncrement(params, session) {
 }
 
 // ---------------------------------------------------------------------------
-// 5. Employee Expense Claims & Salary Loans/Advances
+// 5. Employee Expense Claims, Multi-Item Reports, Policies & Salary Loans/Advances
 // ---------------------------------------------------------------------------
+function makeClaimNo(prefix = 'EXP') {
+  const yr = new Date(Date.now() + 5.5 * 60 * 60 * 1000).getUTCFullYear();
+  const rnd = Math.floor(1000 + Math.random() * 9000);
+  const tag = Math.random().toString(36).slice(2, 5).toUpperCase();
+  return `${prefix}-${yr}-${rnd}${tag}`;
+}
+
+async function logExpenseAudit(claimId, action, fromStatus, toStatus, user, remarks = '', meta = null) {
+  try {
+    await queryRun(
+      `INSERT INTO hrms_expense_audit_log (claim_id, action, from_status, to_status, actor_email, actor_name, remarks, meta_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [claimId, action, fromStatus || null, toStatus || null, user?.email || 'system', user?.name || user?.email || 'System', remarks || '', meta ? JSON.stringify(meta) : null]
+    );
+  } catch {}
+}
+
+async function evaluateExpenseFlags({ employeeId, expenseDate, categoryName, amount, hasReceipt, billNumber, excludeClaimId = null }) {
+  const flags = [];
+  let catRow = null;
+  try {
+    catRow = await queryGet(
+      `SELECT * FROM hrms_expense_categories WHERE LOWER(TRIM(name)) = LOWER(TRIM(?)) AND is_active = 1 LIMIT 1`,
+      [categoryName]
+    );
+  } catch {}
+
+  if (catRow) {
+    if (Number(catRow.receipt_required_above || 0) > 0 && amount >= Number(catRow.receipt_required_above) && !hasReceipt) {
+      flags.push(`Missing receipt (required >= ₹${Number(catRow.receipt_required_above).toLocaleString('en-IN')})`);
+    }
+    if (Number(catRow.daily_limit || 0) > 0) {
+      const dailyRow = await queryGet(
+        `SELECT COALESCE(SUM(amount), 0) as total FROM hrms_expense_claims
+         WHERE employee_id = ? AND expense_date = ? AND LOWER(TRIM(category)) = LOWER(TRIM(?))
+           AND status NOT IN ('rejected', 'draft') ${excludeClaimId ? 'AND id != ?' : ''}`,
+        excludeClaimId ? [employeeId, expenseDate, categoryName, excludeClaimId] : [employeeId, expenseDate, categoryName]
+      ).catch(() => null);
+      const projected = Number(dailyRow?.total || 0) + amount;
+      if (projected > Number(catRow.daily_limit)) {
+        flags.push(`Over daily limit (₹${projected.toLocaleString('en-IN')} > ₹${Number(catRow.daily_limit).toLocaleString('en-IN')})`);
+      }
+    }
+    if (Number(catRow.monthly_limit || 0) > 0 && String(expenseDate || '').length >= 7) {
+      const monthPrefix = `${String(expenseDate).slice(0, 7)}%`;
+      const monthRow = await queryGet(
+        `SELECT COALESCE(SUM(amount), 0) as total FROM hrms_expense_claims
+         WHERE employee_id = ? AND expense_date LIKE ? AND LOWER(TRIM(category)) = LOWER(TRIM(?))
+           AND status NOT IN ('rejected', 'draft') ${excludeClaimId ? 'AND id != ?' : ''}`,
+        excludeClaimId ? [employeeId, monthPrefix, categoryName, excludeClaimId] : [employeeId, monthPrefix, categoryName]
+      ).catch(() => null);
+      const projected = Number(monthRow?.total || 0) + amount;
+      if (projected > Number(catRow.monthly_limit)) {
+        flags.push(`Over monthly limit (₹${projected.toLocaleString('en-IN')} > ₹${Number(catRow.monthly_limit).toLocaleString('en-IN')})`);
+      }
+    }
+    if (Number(catRow.require_project || 0) === 1) {
+      // checked by caller when project is missing
+    }
+  }
+
+  let isDuplicate = 0;
+  try {
+    const dupRow = await queryGet(
+      `SELECT id FROM hrms_expense_claims
+       WHERE employee_id = ? AND expense_date = ? AND ABS(amount - ?) < 0.01
+         AND LOWER(TRIM(category)) = LOWER(TRIM(?)) AND status != 'rejected'
+         ${excludeClaimId ? 'AND id != ?' : ''} LIMIT 1`,
+      excludeClaimId ? [employeeId, expenseDate, amount, categoryName, excludeClaimId] : [employeeId, expenseDate, amount, categoryName]
+    );
+    if (dupRow?.id) {
+      isDuplicate = 1;
+      flags.push(`Potential duplicate of claim #${dupRow.id}`);
+    } else if (billNumber && String(billNumber).trim()) {
+      const billDup = await queryGet(
+        `SELECT id FROM hrms_expense_claims
+         WHERE employee_id = ? AND LOWER(TRIM(COALESCE(bill_number, ''))) = LOWER(TRIM(?))
+           AND status != 'rejected' ${excludeClaimId ? 'AND id != ?' : ''} LIMIT 1`,
+        excludeClaimId ? [employeeId, billNumber, excludeClaimId] : [employeeId, billNumber]
+      );
+      if (billDup?.id) {
+        isDuplicate = 1;
+        flags.push(`Duplicate bill #${String(billNumber).trim()} (claim #${billDup.id})`);
+      }
+    }
+  } catch {}
+
+  return { policyFlag: flags.join(' • ') || null, isDuplicate, catRow };
+}
+
+export async function listExpenseCategories(params, session) {
+  requireAuth(session);
+  await initHrmsTables();
+  const f = unwrap(params);
+  const sql = f.include_inactive
+    ? `SELECT * FROM hrms_expense_categories ORDER BY is_active DESC, name ASC`
+    : `SELECT * FROM hrms_expense_categories WHERE is_active = 1 ORDER BY name ASC`;
+  return (await queryAll(sql)) || [];
+}
+
+export async function saveExpenseCategory(params, session) {
+  const user = requireHRAuthorized(session);
+  await initHrmsTables();
+  const d = unwrap(params);
+  const name = String(d.name || '').trim();
+  const code = String(d.code || name.toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_|_$/g, '')).trim();
+  if (!name || !code) throw new Error('Category name and code are required');
+
+  const vals = [
+    code,
+    name,
+    Math.max(0, Number(d.daily_limit || 0)),
+    Math.max(0, Number(d.monthly_limit || 0)),
+    Math.max(0, Number(d.receipt_required_above || 0)),
+    d.is_mileage ? 1 : 0,
+    Math.max(0, Number(d.mileage_rate || 0)),
+    d.require_project ? 1 : 0,
+    String(d.tally_ledger || '').trim() || null,
+    d.is_active === false || d.is_active === 0 ? 0 : 1
+  ];
+
+  if (d.id) {
+    await queryRun(
+      `UPDATE hrms_expense_categories
+       SET code = ?, name = ?, daily_limit = ?, monthly_limit = ?, receipt_required_above = ?,
+           is_mileage = ?, mileage_rate = ?, require_project = ?, tally_ledger = ?, is_active = ?
+       WHERE id = ?`,
+      [...vals, Number(d.id)]
+    );
+  } else {
+    await queryRun(
+      `INSERT INTO hrms_expense_categories (code, name, daily_limit, monthly_limit, receipt_required_above, is_mileage, mileage_rate, require_project, tally_ledger, is_active)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(code) DO UPDATE SET
+         name = excluded.name, daily_limit = excluded.daily_limit, monthly_limit = excluded.monthly_limit,
+         receipt_required_above = excluded.receipt_required_above, is_mileage = excluded.is_mileage,
+         mileage_rate = excluded.mileage_rate, require_project = excluded.require_project,
+         tally_ledger = excluded.tally_ledger, is_active = excluded.is_active`,
+      vals
+    );
+  }
+  await recordAuditLog(user, 'SAVE_EXPENSE_CATEGORY', `Saved expense category ${name} (${code})`);
+  return { success: true, code };
+}
+
 export async function listExpenseClaims(params, session) {
   const user = requireAuth(session);
   requireHrmsTabNotDenied(user, 'expenses_loans');
@@ -952,9 +1097,13 @@ export async function listExpenseClaims(params, session) {
   const isHR = isHRAuthorized(user) || isPayrollAuthorized(user);
 
   let sql = `
-    SELECT c.*, e.name as employee_name, e.department, e.designation, e.reporting_manager
+    SELECT c.*, e.name as employee_name, e.department, e.designation, e.reporting_manager,
+           r.report_no, r.title as report_title,
+           cat.tally_ledger
     FROM hrms_expense_claims c
     JOIN site_employees e ON e.employee_id = c.employee_id
+    LEFT JOIN hrms_expense_reports r ON r.id = c.report_id
+    LEFT JOIN hrms_expense_categories cat ON LOWER(TRIM(cat.name)) = LOWER(TRIM(c.category))
     WHERE 1=1
   `;
   const args = [];
@@ -963,7 +1112,7 @@ export async function listExpenseClaims(params, session) {
       `SELECT employee_id FROM site_employees WHERE LOWER(TRIM(COALESCE(email, ''))) = LOWER(TRIM(?)) OR LOWER(TRIM(COALESCE(user_email, ''))) = LOWER(TRIM(?))`,
       [user.email, user.email]
     );
-    sql += ` AND (c.employee_id = ? OR LOWER(TRIM(COALESCE(e.reporting_manager, ''))) = LOWER(TRIM(?)))`;
+    sql += ` AND (c.employee_id = ? OR (c.status != 'draft' AND LOWER(TRIM(COALESCE(e.reporting_manager, ''))) = LOWER(TRIM(?))))`;
     args.push(emp?.employee_id ?? '', user.email);
   }
   if (f.employee_id) {
@@ -974,7 +1123,75 @@ export async function listExpenseClaims(params, session) {
     sql += ` AND c.status = ?`;
     args.push(f.status);
   }
-  sql += ` ORDER BY CASE WHEN c.status = 'pending' THEN 0 ELSE 1 END, c.created_at DESC`;
+  if (f.category && f.category !== 'all') {
+    sql += ` AND LOWER(TRIM(c.category)) = LOWER(TRIM(?))`;
+    args.push(f.category);
+  }
+  if (f.project && f.project !== 'all') {
+    sql += ` AND LOWER(TRIM(COALESCE(c.project, ''))) = LOWER(TRIM(?))`;
+    args.push(f.project);
+  }
+  if (f.report_id) {
+    sql += ` AND c.report_id = ?`;
+    args.push(Number(f.report_id));
+  }
+  if (f.flagged_only) {
+    sql += ` AND (COALESCE(c.is_duplicate_flag, 0) = 1 OR NULLIF(TRIM(COALESCE(c.policy_flag, '')), '') IS NOT NULL)`;
+  }
+  if (f.date_from) {
+    sql += ` AND c.expense_date >= ?`;
+    args.push(f.date_from);
+  }
+  if (f.date_to) {
+    sql += ` AND c.expense_date <= ?`;
+    args.push(f.date_to);
+  }
+  if (f.search && String(f.search).trim()) {
+    const q = `%${String(f.search).trim().toLowerCase()}%`;
+    sql += ` AND (LOWER(COALESCE(c.description, '')) LIKE ? OR LOWER(COALESCE(c.claim_no, '')) LIKE ? OR LOWER(COALESCE(c.bill_number, '')) LIKE ? OR LOWER(COALESCE(c.vendor_name, '')) LIKE ? OR LOWER(COALESCE(e.name, '')) LIKE ? OR LOWER(COALESCE(r.title, '')) LIKE ?)`;
+    args.push(q, q, q, q, q, q);
+  }
+  const limit = Math.min(500, Math.max(1, Number(f.limit || 200)));
+  const offset = Math.max(0, Number(f.offset || 0));
+  sql += ` ORDER BY CASE WHEN c.status = 'pending' THEN 0 WHEN c.status = 'sent_back' THEN 1 WHEN c.status = 'draft' THEN 2 WHEN c.status = 'approved' THEN 3 ELSE 4 END, c.created_at DESC LIMIT ? OFFSET ?`;
+  args.push(limit, offset);
+  return (await queryAll(sql, args)) || [];
+}
+
+export async function listExpenseReports(params, session) {
+  const user = requireAuth(session);
+  requireHrmsTabNotDenied(user, 'expenses_loans');
+  await initHrmsTables();
+  const f = unwrap(params);
+  const isHR = isHRAuthorized(user) || isPayrollAuthorized(user);
+
+  let sql = `
+    SELECT r.*, e.name as employee_name, e.department, e.reporting_manager,
+           COUNT(c.id) as item_count,
+           SUM(CASE WHEN c.status = 'approved' THEN 1 ELSE 0 END) as approved_count,
+           SUM(CASE WHEN c.status = 'reimbursed' THEN 1 ELSE 0 END) as reimbursed_count,
+           SUM(CASE WHEN c.status = 'pending' THEN 1 ELSE 0 END) as pending_count,
+           SUM(CASE WHEN c.status = 'rejected' THEN 1 ELSE 0 END) as rejected_count,
+           COALESCE(SUM(c.amount), r.total_amount, 0) as computed_total
+    FROM hrms_expense_reports r
+    JOIN site_employees e ON e.employee_id = r.employee_id
+    LEFT JOIN hrms_expense_claims c ON c.report_id = r.id
+    WHERE 1=1
+  `;
+  const args = [];
+  if (!isHR) {
+    const emp = await queryGet(
+      `SELECT employee_id FROM site_employees WHERE LOWER(TRIM(COALESCE(email, ''))) = LOWER(TRIM(?)) OR LOWER(TRIM(COALESCE(user_email, ''))) = LOWER(TRIM(?))`,
+      [user.email, user.email]
+    );
+    sql += ` AND (r.employee_id = ? OR (r.status != 'draft' AND LOWER(TRIM(COALESCE(e.reporting_manager, ''))) = LOWER(TRIM(?))))`;
+    args.push(emp?.employee_id ?? '', user.email);
+  }
+  if (f.employee_id) {
+    sql += ` AND r.employee_id = ?`;
+    args.push(f.employee_id);
+  }
+  sql += ` GROUP BY r.id ORDER BY r.created_at DESC LIMIT 200`;
   return (await queryAll(sql, args)) || [];
 }
 
@@ -983,7 +1200,9 @@ export async function submitExpenseClaim(params, session) {
   await initHrmsTables();
   const d = unwrap(params);
   const employeeId = await resolveTargetEmployeeId(d.employee_id, user);
-  const amount = Number(d.amount || 0);
+  const mileageKm = Math.max(0, Number(d.mileage_km || 0));
+  const mileageRate = Math.max(0, Number(d.mileage_rate || 0));
+  const amount = Number(d.amount || (mileageKm > 0 && mileageRate > 0 ? Math.round(mileageKm * mileageRate * 100) / 100 : 0));
   if (!d.expense_date || !d.category || !d.description?.trim() || amount <= 0) {
     throw new Error('Expense date, category, positive amount, and description are required');
   }
@@ -1011,31 +1230,69 @@ export async function submitExpenseClaim(params, session) {
     [employeeId]
   );
 
+  const claimStatus = d.status === 'draft' ? 'draft' : 'pending';
+  const payoutChannel = d.payout_channel === 'payroll' ? 'payroll' : 'direct_bank';
+  const project = String(d.project || empMeta?.primary_project || 'General Project').trim();
+  const claimNo = makeClaimNo('EXP');
+
+  const { policyFlag, isDuplicate } = await evaluateExpenseFlags({
+    employeeId,
+    expenseDate: d.expense_date,
+    categoryName: d.category,
+    amount,
+    hasReceipt: Boolean(receiptUrl),
+    billNumber: d.bill_number
+  });
+
   const needsL2 = Boolean(empMeta?.chain_l2) && Boolean(empMeta?.reporting_manager) && amount >= Number(empMeta?.chain_min_amt || 0);
   const res = await queryRun(`
     INSERT INTO hrms_expense_claims (
-      employee_id, project, expense_date, category, amount, description, receipt_url, receipt_name,
-      status, current_level, max_level
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', 1, ?)
+      employee_id, claim_no, report_id, project, expense_date, category, amount, description,
+      bill_number, vendor_name, gst_amount, mileage_km, mileage_rate,
+      payout_channel, receipt_url, receipt_name,
+      policy_flag, is_duplicate_flag,
+      status, current_level, max_level, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, CURRENT_TIMESTAMP)
   `, [
     employeeId,
-    d.project || empMeta?.primary_project || 'General Project',
+    claimNo,
+    d.report_id ? Number(d.report_id) : null,
+    project,
     d.expense_date,
     d.category,
     amount,
     d.description.trim(),
+    String(d.bill_number || '').trim() || null,
+    String(d.vendor_name || '').trim() || null,
+    Math.max(0, Number(d.gst_amount || 0)),
+    mileageKm,
+    mileageRate,
+    payoutChannel,
     receiptUrl,
     receiptName,
+    policyFlag,
+    isDuplicate,
+    claimStatus,
     needsL2 ? 2 : 1
   ]);
 
-  if (empMeta?.reporting_manager) {
+  await logExpenseAudit(
+    res.lastInsertRowid,
+    claimStatus === 'draft' ? 'draft_created' : 'submitted',
+    null,
+    claimStatus,
+    user,
+    d.description.trim(),
+    policyFlag ? { policyFlag, isDuplicate } : null
+  );
+
+  if (claimStatus === 'pending' && empMeta?.reporting_manager) {
     try {
       await createNotification({
         recipientEmail: empMeta.reporting_manager,
         type: 'approval_needed',
         title: `Expense Claim Approval: ${empMeta.name || employeeId}`,
-        body: `₹${amount.toLocaleString('en-IN')} (${d.category}) claimed for ${d.expense_date}`,
+        body: `₹${amount.toLocaleString('en-IN')} (${d.category}) claimed for ${d.expense_date}${policyFlag ? ' • Flagged' : ''}`,
         recordType: 'Expense Claim',
         recordId: String(res.lastInsertRowid),
         actorEmail: user.email
@@ -1043,16 +1300,167 @@ export async function submitExpenseClaim(params, session) {
     } catch {}
   }
 
-  await recordAuditLog(user, 'SUBMIT_EXPENSE_CLAIM', `Expense ₹${amount} (${d.category}) submitted for ${employeeId}`);
-  return { success: true, id: res.lastInsertRowid, receipt_url: receiptUrl };
+  await recordAuditLog(user, 'SUBMIT_EXPENSE_CLAIM', `Expense ${claimNo} ₹${amount} (${d.category}) [${claimStatus}] for ${employeeId}`);
+  return { success: true, id: res.lastInsertRowid, claim_no: claimNo, receipt_url: receiptUrl, policy_flag: policyFlag, is_duplicate_flag: isDuplicate };
+}
+
+export async function submitExpenseReport(params, session) {
+  const user = requireAuth(session);
+  await initHrmsTables();
+  const d = unwrap(params);
+  const employeeId = await resolveTargetEmployeeId(d.employee_id, user);
+  const items = Array.isArray(d.items) ? d.items : [];
+  if (!String(d.title || '').trim() || items.length === 0) {
+    throw new Error('Report title and at least one expense item are required');
+  }
+  if (items.length > 25) {
+    throw new Error('Maximum 25 items allowed per expense report');
+  }
+
+  const reportNo = makeClaimNo('EREP');
+  const status = d.status === 'draft' ? 'draft' : 'pending';
+  const totalAmount = items.reduce((sum, it) => sum + Number(it.amount || 0), 0);
+  const dates = items.map(it => it.expense_date).filter(Boolean).sort();
+
+  const repRes = await queryRun(
+    `INSERT INTO hrms_expense_reports (report_no, employee_id, title, project, period_from, period_to, total_amount, status, submitted_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      reportNo,
+      employeeId,
+      String(d.title).trim(),
+      String(d.project || 'General Project').trim(),
+      d.period_from || dates[0] || getISTToday(),
+      d.period_to || dates[dates.length - 1] || getISTToday(),
+      Math.round(totalAmount * 100) / 100,
+      status,
+      status === 'pending' ? new Date().toISOString() : null
+    ]
+  );
+  const reportId = repRes.lastInsertRowid;
+
+  const created = [];
+  for (const item of items) {
+    const r = await submitExpenseClaim({
+      ...item,
+      employee_id: employeeId,
+      report_id: reportId,
+      project: item.project || d.project || 'General Project',
+      payout_channel: item.payout_channel || d.payout_channel || 'direct_bank',
+      status
+    }, session);
+    created.push(r);
+  }
+
+  await recordAuditLog(user, 'SUBMIT_EXPENSE_REPORT', `Expense report ${reportNo} (${items.length} items, ₹${totalAmount}) [${status}] for ${employeeId}`);
+  return { success: true, report_id: reportId, report_no: reportNo, items: created, total_amount: totalAmount };
+}
+
+export async function updateExpenseClaim(params, session) {
+  const user = requireAuth(session);
+  await initHrmsTables();
+  const d = unwrap(params);
+  if (!d.claim_id) throw new Error('claim_id is required');
+  const claim = await queryGet(`SELECT * FROM hrms_expense_claims WHERE id = ?`, [d.claim_id]);
+  if (!claim) throw new Error('Expense claim not found');
+
+  const isHR = isHRAuthorized(user);
+  const emp = await queryGet(
+    `SELECT employee_id FROM site_employees WHERE LOWER(TRIM(COALESCE(user_email, ''))) = LOWER(TRIM(?)) OR LOWER(TRIM(COALESCE(email, ''))) = LOWER(TRIM(?)) LIMIT 1`,
+    [user.email, user.email]
+  );
+  const isOwner = emp && emp.employee_id === claim.employee_id;
+  if (!isHR && !isOwner) {
+    throw new Error('AUTH: Only HR/Admin or the submitting employee can edit this expense claim');
+  }
+  if (!isHR && !['draft', 'sent_back', 'pending'].includes(claim.status)) {
+    throw new Error(`Cannot edit claim in "${claim.status}" status`);
+  }
+  if (claim.status === 'reimbursed') {
+    throw new Error('Reimbursed expense claims cannot be edited');
+  }
+
+  const mileageKm = d.mileage_km !== undefined ? Math.max(0, Number(d.mileage_km || 0)) : Number(claim.mileage_km || 0);
+  const mileageRate = d.mileage_rate !== undefined ? Math.max(0, Number(d.mileage_rate || 0)) : Number(claim.mileage_rate || 0);
+  const amount = d.amount !== undefined ? Number(d.amount) : Number(claim.amount);
+  const expenseDate = d.expense_date || claim.expense_date;
+  const category = d.category || claim.category;
+  const description = d.description !== undefined ? String(d.description).trim() : claim.description;
+  const project = d.project !== undefined ? String(d.project || 'General Project').trim() : claim.project;
+  const billNumber = d.bill_number !== undefined ? (String(d.bill_number || '').trim() || null) : claim.bill_number;
+  const vendorName = d.vendor_name !== undefined ? (String(d.vendor_name || '').trim() || null) : claim.vendor_name;
+  const gstAmount = d.gst_amount !== undefined ? Math.max(0, Number(d.gst_amount || 0)) : Number(claim.gst_amount || 0);
+  const payoutChannel = d.payout_channel ? (d.payout_channel === 'payroll' ? 'payroll' : 'direct_bank') : (claim.payout_channel || 'direct_bank');
+
+  if (!expenseDate || !category || !description || !Number.isFinite(amount) || amount <= 0) {
+    throw new Error('Valid date, category, positive amount, and description are required');
+  }
+
+  let receiptUrl = claim.receipt_url;
+  let receiptName = claim.receipt_name;
+  if (d.fileData && d.fileName) {
+    const uploaded = await uploadAttachment({
+      entityType: 'hrms_expense',
+      entityId: claim.employee_id,
+      fileName: d.fileName,
+      fileType: d.fileType || 'application/pdf',
+      fileSize: d.fileSize || Math.ceil(String(d.fileData).length * 0.75),
+      fileData: d.fileData
+    }, user);
+    receiptUrl = uploaded.url;
+    receiptName = d.fileName;
+  }
+
+  const nextStatus = d.submit === true ? 'pending' : (d.status === 'draft' ? 'draft' : claim.status);
+  const { policyFlag, isDuplicate } = await evaluateExpenseFlags({
+    employeeId: claim.employee_id,
+    expenseDate,
+    categoryName: category,
+    amount,
+    hasReceipt: Boolean(receiptUrl),
+    billNumber,
+    excludeClaimId: claim.id
+  });
+
+  await queryRun(
+    `UPDATE hrms_expense_claims
+     SET project = ?, expense_date = ?, category = ?, amount = ?, description = ?,
+         bill_number = ?, vendor_name = ?, gst_amount = ?, mileage_km = ?, mileage_rate = ?,
+         payout_channel = ?, receipt_url = ?, receipt_name = ?,
+         policy_flag = ?, is_duplicate_flag = ?, status = ?, updated_at = CURRENT_TIMESTAMP
+     WHERE id = ?`,
+    [project, expenseDate, category, amount, description, billNumber, vendorName, gstAmount, mileageKm, mileageRate, payoutChannel, receiptUrl, receiptName, policyFlag, isDuplicate, nextStatus, claim.id]
+  );
+
+  const action = nextStatus === 'pending' && claim.status !== 'pending' ? 'resubmitted' : 'updated';
+  await logExpenseAudit(claim.id, action, claim.status, nextStatus, user, d.remarks || 'Updated expense details', policyFlag ? { policyFlag, isDuplicate } : null);
+  await recordAuditLog(user, 'UPDATE_EXPENSE_CLAIM', `Updated expense claim #${claim.id} (₹${amount}, status=${nextStatus})`);
+  return { success: true, id: claim.id, status: nextStatus, policy_flag: policyFlag, is_duplicate_flag: isDuplicate };
+}
+
+export async function getExpenseClaimTimeline(params, session) {
+  const user = requireAuth(session);
+  requireHrmsTabNotDenied(user, 'expenses_loans');
+  await initHrmsTables();
+  const { claim_id } = unwrap(params);
+  if (!claim_id) throw new Error('claim_id is required');
+  const claim = await queryGet(`SELECT id, employee_id FROM hrms_expense_claims WHERE id = ?`, [claim_id]);
+  if (!claim) throw new Error('Expense claim not found');
+  if (!isHRAuthorized(user) && !isPayrollAuthorized(user)) {
+    await requireOwnLeaveRecord(claim.employee_id, user);
+  }
+  return (await queryAll(
+    `SELECT * FROM hrms_expense_audit_log WHERE claim_id = ? ORDER BY created_at ASC, id ASC`,
+    [claim_id]
+  )) || [];
 }
 
 export async function reviewExpenseClaim(params, session) {
   const user = requireAuth(session);
   await initHrmsTables();
-  const { claim_id, action, remarks } = unwrap(params);
-  if (!claim_id || !['approve', 'reject', 'mark_paid'].includes(action)) {
-    throw new Error('claim_id and valid action (approve/reject/mark_paid) required');
+  const { claim_id, action, remarks, payment_mode, utr_ref, payout_batch_id } = unwrap(params);
+  if (!claim_id || !['approve', 'send_back', 'reject', 'mark_paid'].includes(action)) {
+    throw new Error('claim_id and valid action (approve/send_back/reject/mark_paid) required');
   }
   const claim = await queryGet(`SELECT * FROM hrms_expense_claims WHERE id = ?`, [claim_id]);
   if (!claim) throw new Error('Expense claim not found');
@@ -1061,14 +1469,20 @@ export async function reviewExpenseClaim(params, session) {
     requirePermOrRole(user, session, 'expense_mark_paid', requirePayrollAuthorized);
     if (claim.status === 'reimbursed') throw new Error('Expense claim is already marked as paid');
     if (claim.status !== 'approved') throw new Error('Only approved expense claims can be marked as paid');
+    const mode = String(payment_mode || 'Bank Transfer').trim();
+    const ref = String(utr_ref || remarks || '').trim() || null;
     const paidRemark = remarks?.trim() ? `Paid: ${remarks.trim()}` : (claim.review_remarks || 'Marked as paid by Finance');
     const paidUpd = await queryRun(
-      `UPDATE hrms_expense_claims SET status = 'reimbursed', reviewed_by = ?, reviewed_at = CURRENT_TIMESTAMP, review_remarks = ? WHERE id = ? AND status = 'approved'`,
-      [user.email, paidRemark, claim_id]
+      `UPDATE hrms_expense_claims
+       SET status = 'reimbursed', payment_mode = ?, utr_ref = ?, payout_batch_id = ?,
+           paid_by = ?, paid_at = CURRENT_TIMESTAMP, review_remarks = ?, updated_at = CURRENT_TIMESTAMP
+       WHERE id = ? AND status = 'approved'`,
+      [mode, ref, payout_batch_id || null, user.email, paidRemark, claim_id]
     );
     if ((paidUpd?.rowsAffected ?? paidUpd?.changes ?? 1) === 0) {
       throw new Error('Expense claim has already been processed.');
     }
+    await logExpenseAudit(claim_id, 'marked_paid', 'approved', 'reimbursed', user, remarks || `Paid via ${mode}${ref ? ` (Ref: ${ref})` : ''}`, { payment_mode: mode, utr_ref: ref, payout_batch_id });
     await recordAuditLog(user, 'MARK_EXPENSE_PAID', `Marked expense claim #${claim_id} (₹${claim.amount}) as paid`);
     try {
       const emp = await queryGet(`SELECT COALESCE(NULLIF(user_email, ''), email) AS notify_email FROM site_employees WHERE employee_id = ?`, [claim.employee_id]);
@@ -1077,7 +1491,7 @@ export async function reviewExpenseClaim(params, session) {
           recipientEmail: emp.notify_email,
           type: 'expense_paid',
           title: `Expense Reimbursed: ₹${Number(claim.amount || 0).toLocaleString('en-IN')}`,
-          body: `${claim.category} (${claim.expense_date}) marked as paid${remarks?.trim() ? ` — Ref: ${remarks.trim()}` : ''}`,
+          body: `${claim.category} (${claim.expense_date}) paid via ${mode}${ref ? ` — Ref: ${ref}` : ''}`,
           recordType: 'Expense Claim',
           recordId: String(claim_id),
           actorName: user.name || user.email,
@@ -1091,28 +1505,127 @@ export async function reviewExpenseClaim(params, session) {
   await requireApproverAccess(claim.employee_id, user, 'expense_approve');
   if (claim.status !== 'pending') throw new Error(`Expense claim already ${claim.status}`);
 
+  if (action === 'send_back') {
+    const sbUpd = await queryRun(
+      `UPDATE hrms_expense_claims SET status = 'sent_back', review_remarks = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'pending'`,
+      [remarks || 'Sent back for clarification/receipt', claim_id]
+    );
+    if ((sbUpd?.rowsAffected ?? sbUpd?.changes ?? 1) === 0) {
+      throw new Error('Expense claim has already been processed.');
+    }
+    await logExpenseAudit(claim_id, 'sent_back', 'pending', 'sent_back', user, remarks || '');
+    try {
+      const emp = await queryGet(`SELECT COALESCE(NULLIF(user_email, ''), email) AS notify_email FROM site_employees WHERE employee_id = ?`, [claim.employee_id]);
+      if (emp?.notify_email) {
+        await createNotification({
+          recipientEmail: emp.notify_email,
+          type: 'expense_sent_back',
+          title: `Expense Claim Sent Back: ₹${Number(claim.amount || 0).toLocaleString('en-IN')}`,
+          body: `${claim.category} (${claim.expense_date}) — ${remarks || 'Please update details / receipt and resubmit.'}`,
+          recordType: 'Expense Claim',
+          recordId: String(claim_id),
+          actorName: user.name || user.email,
+          actorEmail: user.email
+        });
+      }
+    } catch {}
+    await recordAuditLog(user, 'SEND_BACK_EXPENSE_CLAIM', `Sent back expense claim #${claim_id} (₹${claim.amount})`);
+    return { success: true, status: 'sent_back' };
+  }
+
   if (action === 'approve' && Number(claim.max_level || 1) >= 2 && Number(claim.current_level || 1) === 1 && !isHRAuthorized(user)) {
     const l1Upd = await queryRun(
-      `UPDATE hrms_expense_claims SET current_level = 2, review_remarks = ? WHERE id = ? AND status = 'pending' AND COALESCE(current_level, 1) = 1`,
-      [remarks || 'L1 Manager Approved — Forwarded to HR/Finance', claim_id]
+      `UPDATE hrms_expense_claims
+       SET current_level = 2, l1_approved_by = ?, l1_approved_at = CURRENT_TIMESTAMP, l1_remarks = ?,
+           review_remarks = ?, updated_at = CURRENT_TIMESTAMP
+       WHERE id = ? AND status = 'pending' AND COALESCE(current_level, 1) = 1`,
+      [user.email, remarks || '', remarks || 'L1 Manager Approved — Forwarded to HR/Finance', claim_id]
     );
     if ((l1Upd?.rowsAffected ?? l1Upd?.changes ?? 1) === 0) {
       throw new Error('Expense claim has already been processed.');
     }
+    await logExpenseAudit(claim_id, 'l1_approved', 'pending', 'pending_l2', user, remarks || 'L1 Approved');
     return { success: true, status: 'pending_l2' };
   }
 
   const newStatus = action === 'approve' ? 'approved' : 'rejected';
   const upd = await queryRun(
-    `UPDATE hrms_expense_claims SET status = ?, reviewed_by = ?, reviewed_at = CURRENT_TIMESTAMP, review_remarks = ? WHERE id = ? AND status = 'pending'`,
-    [newStatus, user.email, remarks || '', claim_id]
+    `UPDATE hrms_expense_claims
+     SET status = ?, reviewed_by = ?, reviewed_at = CURRENT_TIMESTAMP, review_remarks = ?,
+         ${newStatus === 'approved' ? 'l2_approved_by = ?, l2_approved_at = CURRENT_TIMESTAMP, l2_remarks = ?,' : ''}
+         updated_at = CURRENT_TIMESTAMP
+     WHERE id = ? AND status = 'pending'`,
+    newStatus === 'approved'
+      ? [newStatus, user.email, remarks || '', user.email, remarks || '', claim_id]
+      : [newStatus, user.email, remarks || '', claim_id]
   );
   if ((upd?.rowsAffected ?? upd?.changes ?? 1) === 0) {
     throw new Error('Expense claim has already been processed.');
   }
 
+  await logExpenseAudit(claim_id, newStatus, 'pending', newStatus, user, remarks || '');
+  try {
+    const emp = await queryGet(`SELECT COALESCE(NULLIF(user_email, ''), email) AS notify_email FROM site_employees WHERE employee_id = ?`, [claim.employee_id]);
+    if (emp?.notify_email) {
+      await createNotification({
+        recipientEmail: emp.notify_email,
+        type: newStatus === 'approved' ? 'expense_approved' : 'expense_rejected',
+        title: `Expense ${newStatus === 'approved' ? 'Approved' : 'Rejected'}: ₹${Number(claim.amount || 0).toLocaleString('en-IN')}`,
+        body: `${claim.category} (${claim.expense_date})${remarks?.trim() ? ` — ${remarks.trim()}` : ''}`,
+        recordType: 'Expense Claim',
+        recordId: String(claim_id),
+        actorName: user.name || user.email,
+        actorEmail: user.email
+      });
+    }
+  } catch {}
+
   await recordAuditLog(user, 'REVIEW_EXPENSE_CLAIM', `${newStatus} expense claim #${claim_id} (₹${claim.amount})`);
   return { success: true, status: newStatus };
+}
+
+export async function bulkReviewExpenseClaims(params, session) {
+  const user = requireAuth(session);
+  await initHrmsTables();
+  const { claim_ids, action, remarks, payment_mode, utr_ref } = unwrap(params);
+  const ids = Array.isArray(claim_ids) ? Array.from(new Set(claim_ids.map(Number).filter(n => Number.isFinite(n) && n > 0))) : [];
+  if (ids.length === 0 || !['approve', 'send_back', 'reject', 'mark_paid'].includes(action)) {
+    throw new Error('claim_ids array and valid action are required');
+  }
+  const batchId = action === 'mark_paid' ? makeClaimNo('PAY') : null;
+  let succeeded = 0;
+  const errors = [];
+  for (const id of ids) {
+    try {
+      await reviewExpenseClaim({ claim_id: id, action, remarks, payment_mode, utr_ref, payout_batch_id: batchId }, session);
+      succeeded++;
+    } catch (err) {
+      errors.push(`#${id}: ${err.message}`);
+    }
+  }
+  return { success: errors.length === 0, processed: succeeded, failed: errors.length, errors, payout_batch_id: batchId };
+}
+
+export async function exportExpenseRegister(params, session) {
+  const user = requireAuth(session);
+  requireHrmsTabNotDenied(user, 'expenses_loans');
+  await initHrmsTables();
+  const f = unwrap(params);
+  const canBank = isHRAuthorized(user) || isPayrollAuthorized(user);
+  const rows = await listExpenseClaims({ ...f, limit: 500, offset: 0 }, session);
+  if (!canBank || rows.length === 0) return rows;
+
+  const bankRows = await queryAll(`SELECT employee_id, bank_name, bank_account_no, bank_ifsc FROM site_employees`).catch(() => []);
+  const bankMap = new Map((bankRows || []).map(b => [b.employee_id, b]));
+  return rows.map(r => {
+    const b = bankMap.get(r.employee_id);
+    return {
+      ...r,
+      bank_name: b?.bank_name || '',
+      bank_account_no: b?.bank_account_no || '',
+      bank_ifsc: b?.bank_ifsc || ''
+    };
+  });
 }
 
 export async function deleteExpenseClaim(params, session) {
@@ -1133,13 +1646,14 @@ export async function deleteExpenseClaim(params, session) {
   if (!isHR && !isOwner) {
     throw new Error('AUTH: Only HR/Admin or the submitting employee can delete this expense claim');
   }
-  if (!isHR && claim.status !== 'pending') {
-    throw new Error('Only pending expense claims can be deleted by the employee');
+  if (!isHR && !['draft', 'pending', 'sent_back'].includes(claim.status)) {
+    throw new Error('Only draft, pending, or sent-back expense claims can be deleted by the employee');
   }
   if (claim.status === 'reimbursed') {
     throw new Error('Reimbursed expense claims cannot be deleted');
   }
 
+  await queryRun(`DELETE FROM hrms_expense_audit_log WHERE claim_id = ?`, [claim_id]).catch(() => {});
   await queryRun(`DELETE FROM hrms_expense_claims WHERE id = ?`, [claim_id]);
   await recordAuditLog(user, 'DELETE_EXPENSE_CLAIM', `Deleted expense claim #${claim_id} (₹${claim.amount}) for ${claim.employee_id}`);
   return { success: true };

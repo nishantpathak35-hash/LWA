@@ -706,6 +706,52 @@ export async function initHrmsTables() {
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )`,
 
+    // 31. Expense Categories & Policy Rules
+    `CREATE TABLE IF NOT EXISTS hrms_expense_categories (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      code TEXT UNIQUE NOT NULL,
+      name TEXT NOT NULL,
+      daily_limit REAL DEFAULT 0,
+      monthly_limit REAL DEFAULT 0,
+      receipt_required_above REAL DEFAULT 500,
+      is_mileage INTEGER DEFAULT 0,
+      mileage_rate REAL DEFAULT 0,
+      require_project INTEGER DEFAULT 0,
+      tally_ledger TEXT,
+      is_active INTEGER DEFAULT 1,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`,
+
+    // 32. Multi-Item Expense Reports (Trip / Monthly Batches)
+    `CREATE TABLE IF NOT EXISTS hrms_expense_reports (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      report_no TEXT UNIQUE NOT NULL,
+      employee_id TEXT NOT NULL,
+      title TEXT NOT NULL,
+      project TEXT,
+      period_from TEXT,
+      period_to TEXT,
+      total_amount REAL DEFAULT 0,
+      status TEXT DEFAULT 'draft',
+      submitted_at TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`,
+
+    // 33. Expense Claim Immutable Audit Timeline
+    `CREATE TABLE IF NOT EXISTS hrms_expense_audit_log (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      claim_id INTEGER NOT NULL,
+      action TEXT NOT NULL,
+      from_status TEXT,
+      to_status TEXT,
+      actor_email TEXT,
+      actor_name TEXT,
+      remarks TEXT,
+      meta_json TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`,
+
     // Performance Indices
     `CREATE INDEX IF NOT EXISTS idx_hrms_leave_bal ON hrms_leave_balances(employee_id, year)`,
     `CREATE INDEX IF NOT EXISTS idx_hrms_leave_req ON hrms_leave_requests(employee_id, status)`,
@@ -717,6 +763,11 @@ export async function initHrmsTables() {
     `CREATE INDEX IF NOT EXISTS idx_hrms_payslip_emp ON hrms_payslips(employee_id, year, month)`,
     `CREATE INDEX IF NOT EXISTS idx_hrms_notif_date ON hrms_notification_logs(target_date, reminder_type)`,
     `CREATE INDEX IF NOT EXISTS idx_hrms_exp_emp ON hrms_expense_claims(employee_id, status)`,
+    `CREATE INDEX IF NOT EXISTS idx_hrms_exp_status_date ON hrms_expense_claims(status, expense_date DESC)`,
+    `CREATE INDEX IF NOT EXISTS idx_hrms_exp_dup ON hrms_expense_claims(employee_id, expense_date, amount, category)`,
+    `CREATE INDEX IF NOT EXISTS idx_hrms_exp_report ON hrms_expense_claims(report_id)`,
+    `CREATE INDEX IF NOT EXISTS idx_hrms_exp_audit_claim ON hrms_expense_audit_log(claim_id, created_at DESC)`,
+    `CREATE INDEX IF NOT EXISTS idx_hrms_exp_rep_emp ON hrms_expense_reports(employee_id, status)`,
     `CREATE INDEX IF NOT EXISTS idx_hrms_loans_emp ON hrms_loans_advances(employee_id, status)`,
     `CREATE INDEX IF NOT EXISTS idx_hrms_assets_emp ON hrms_assets(assigned_to_employee_id, status)`,
     `CREATE INDEX IF NOT EXISTS idx_hrms_tickets_emp ON hrms_helpdesk_tickets(employee_id, status)`
@@ -782,18 +833,54 @@ export async function initHrmsTables() {
     `ALTER TABLE hrms_assets ADD COLUMN condition_status TEXT DEFAULT 'good'`,
     `ALTER TABLE hrms_assets ADD COLUMN status TEXT DEFAULT 'available'`,
     `ALTER TABLE hrms_assets ADD COLUMN notes TEXT`,
-    `ALTER TABLE hrms_assets ADD COLUMN updated_at DATETIME DEFAULT CURRENT_TIMESTAMP`
+    `ALTER TABLE hrms_assets ADD COLUMN updated_at DATETIME DEFAULT CURRENT_TIMESTAMP`,
+    `ALTER TABLE hrms_expense_claims ADD COLUMN claim_no TEXT`,
+    `ALTER TABLE hrms_expense_claims ADD COLUMN report_id INTEGER`,
+    `ALTER TABLE hrms_expense_claims ADD COLUMN bill_number TEXT`,
+    `ALTER TABLE hrms_expense_claims ADD COLUMN vendor_name TEXT`,
+    `ALTER TABLE hrms_expense_claims ADD COLUMN gst_amount REAL DEFAULT 0`,
+    `ALTER TABLE hrms_expense_claims ADD COLUMN mileage_km REAL DEFAULT 0`,
+    `ALTER TABLE hrms_expense_claims ADD COLUMN mileage_rate REAL DEFAULT 0`,
+    `ALTER TABLE hrms_expense_claims ADD COLUMN l1_approved_by TEXT`,
+    `ALTER TABLE hrms_expense_claims ADD COLUMN l1_approved_at TEXT`,
+    `ALTER TABLE hrms_expense_claims ADD COLUMN l1_remarks TEXT`,
+    `ALTER TABLE hrms_expense_claims ADD COLUMN l2_approved_by TEXT`,
+    `ALTER TABLE hrms_expense_claims ADD COLUMN l2_approved_at TEXT`,
+    `ALTER TABLE hrms_expense_claims ADD COLUMN l2_remarks TEXT`,
+    `ALTER TABLE hrms_expense_claims ADD COLUMN payout_channel TEXT DEFAULT 'direct_bank'`,
+    `ALTER TABLE hrms_expense_claims ADD COLUMN payment_mode TEXT`,
+    `ALTER TABLE hrms_expense_claims ADD COLUMN utr_ref TEXT`,
+    `ALTER TABLE hrms_expense_claims ADD COLUMN paid_by TEXT`,
+    `ALTER TABLE hrms_expense_claims ADD COLUMN paid_at TEXT`,
+    `ALTER TABLE hrms_expense_claims ADD COLUMN payout_batch_id TEXT`,
+    `ALTER TABLE hrms_expense_claims ADD COLUMN policy_flag TEXT`,
+    `ALTER TABLE hrms_expense_claims ADD COLUMN is_duplicate_flag INTEGER DEFAULT 0`,
+    `ALTER TABLE hrms_expense_claims ADD COLUMN updated_at TEXT`
   ];
 
   await Promise.all(alterColumns.map(alterSql => queryRun(alterSql).catch(() => {})));
 
-  const [shiftCount, ltCount, hCount] = await Promise.all([
+  const [shiftCount, ltCount, hCount, expCatCount] = await Promise.all([
     queryGet(`SELECT COUNT(*) as count FROM hrms_shifts`).catch(() => null),
     queryGet(`SELECT COUNT(*) as count FROM hrms_leave_types`).catch(() => null),
-    queryGet(`SELECT COUNT(*) as count FROM hrms_holidays WHERE year = 2026`).catch(() => null)
+    queryGet(`SELECT COUNT(*) as count FROM hrms_holidays WHERE year = 2026`).catch(() => null),
+    queryGet(`SELECT COUNT(*) as count FROM hrms_expense_categories`).catch(() => null)
   ]);
 
   const seedRuns = [];
+  if (!expCatCount || expCatCount.count === 0) {
+    seedRuns.push(queryRun(`
+      INSERT OR IGNORE INTO hrms_expense_categories (code, name, daily_limit, monthly_limit, receipt_required_above, is_mileage, mileage_rate, require_project, tally_ledger, is_active)
+      VALUES
+      ('SITE_TRAVEL', 'Site Travel & Fuel', 2000, 15000, 300, 0, 0, 1, 'Conveyance & Fuel Expenses', 1),
+      ('MILEAGE', 'Vehicle Mileage (Per KM)', 1500, 12000, 0, 1, 10, 1, 'Mileage Reimbursement', 1),
+      ('LODGING', 'Lodging & Boarding', 4500, 30000, 500, 0, 0, 1, 'Travelling & Lodging Expenses', 1),
+      ('MEALS', 'Client / Site Meals', 1000, 10000, 300, 0, 0, 1, 'Staff Welfare & Site Meals', 1),
+      ('PETTY_SITE', 'Petty Site Material', 5000, 25000, 200, 0, 0, 1, 'Site Petty Purchases', 1),
+      ('COURIER', 'Courier & Admin', 1000, 5000, 200, 0, 0, 0, 'Postage & Courier', 1),
+      ('OTHER', 'Other', 2000, 10000, 500, 0, 0, 0, 'Miscellaneous Expenses', 1)
+    `).catch(() => {}));
+  }
   if (!shiftCount || shiftCount.count === 0) {
     seedRuns.push(queryRun(`
       INSERT INTO hrms_shifts (name, code, start_time, end_time, grace_minutes, half_day_hours, full_day_hours, break_minutes, is_overnight, is_default, is_active)
@@ -4198,7 +4285,7 @@ export async function generateMonthlyPayslips(params, session) {
 
   const expenseMap = new Map();
   if (data.include_expenses) {
-    const exps = (await queryAll(`SELECT employee_id, COALESCE(SUM(amount), 0) as total_amt FROM hrms_expense_claims WHERE status = 'approved' AND reimbursed_payslip_id IS NULL GROUP BY employee_id`)) || [];
+    const exps = (await queryAll(`SELECT employee_id, COALESCE(SUM(amount), 0) as total_amt FROM hrms_expense_claims WHERE status = 'approved' AND reimbursed_payslip_id IS NULL AND COALESCE(payout_channel, 'direct_bank') = 'payroll' GROUP BY employee_id`)) || [];
     exps.forEach(e => expenseMap.set(e.employee_id, Number(e.total_amt || 0)));
   }
 
@@ -4412,8 +4499,8 @@ async function settlePayslipFinancialsOnPublish(pid, slip) {
   if (!slip) return;
   if (Number(slip.reimbursements || 0) > 0) {
     await queryRun(
-      `UPDATE hrms_expense_claims SET status = 'reimbursed', reimbursed_payslip_id = ?
-       WHERE employee_id = ? AND status = 'approved' AND reimbursed_payslip_id IS NULL`,
+      `UPDATE hrms_expense_claims SET status = 'reimbursed', reimbursed_payslip_id = ?, paid_at = CURRENT_TIMESTAMP, paid_by = 'payroll'
+       WHERE employee_id = ? AND status = 'approved' AND reimbursed_payslip_id IS NULL AND COALESCE(payout_channel, 'direct_bank') = 'payroll'`,
       [pid, slip.employee_id]
     );
   }

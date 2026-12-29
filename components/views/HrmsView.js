@@ -3490,6 +3490,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
         {activeTab === 'expenses_loans' && (
           <HrmsExpensesLoansSection
             employees={employees}
+            projects={projectList}
             callRpc={callRpc}
             isHR={isHR}
             canAccessPayroll={canAccessPayroll}
