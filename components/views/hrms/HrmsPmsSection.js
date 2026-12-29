@@ -7,7 +7,7 @@ import {
   Table, TableHeader, TableBody, TableRow, TableHead, TableCell
 } from '../../ui/core';
 import { Target, Plus, TrendingUp, Award, RefreshCw } from 'lucide-react';
-import { cn } from '../../../app/lib/utils';
+import { cn, getISTDateString } from '../../../app/lib/utils';
 import { useConfirm } from '../../ui/ConfirmDialog';
 
 export function HrmsPmsSection({ employees = [], callRpc, isHR, showToast }) {
@@ -22,8 +22,8 @@ export function HrmsPmsSection({ employees = [], callRpc, isHR, showToast }) {
   const [cycleForm, setCycleForm] = useState({
     title: `FY ${new Date().getFullYear()}-${String((new Date().getFullYear() + 1) % 100).padStart(2, '0')} Annual Appraisal`,
     fiscal_year: `${new Date().getFullYear()}-${String((new Date().getFullYear() + 1) % 100).padStart(2, '0')}`,
-    start_date: new Date().toISOString().split('T')[0],
-    end_date: new Date(Date.now() + 90 * 86400000).toISOString().split('T')[0]
+    start_date: getISTDateString(),
+    end_date: getISTDateString(Date.now() + 90 * 86400000)
   });
 
   const [goalModalOpen, setGoalModalOpen] = useState(false);

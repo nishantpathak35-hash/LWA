@@ -10,7 +10,7 @@ import {
   Calendar, CheckCircle2, XCircle, Plus, RefreshCw, IndianRupee,
   Download, History, Send, FileText, Edit3, Trash2
 } from 'lucide-react';
-import { cn } from '../../../app/lib/utils';
+import { cn, getISTDateString } from '../../../app/lib/utils';
 import { useConfirm } from '../../ui/ConfirmDialog';
 import { exportToCSV } from '../../../app/lib/exportUtils';
 import { generatePayslipPdf } from '../../../app/lib/payslipPdfGenerator';
@@ -23,7 +23,7 @@ export function HrmsCompOffSection({ employees = [], callRpc, isHR, showToast })
   const [applyOpen, setApplyOpen] = useState(false);
   const [form, setForm] = useState({
     employee_id: '',
-    worked_date: new Date().toISOString().split('T')[0],
+    worked_date: getISTDateString(),
     work_type: 'holiday',
     hours_worked: 8.5,
     credit_days: 1,
@@ -265,7 +265,7 @@ export function HrmsSalaryPayslipsSection({ callRpc, isHR, showToast, companyDet
   const [salaryForm, setSalaryForm] = useState({
     employee_id: '',
     employee_name: '',
-    effective_from: new Date().toISOString().split('T')[0],
+    effective_from: getISTDateString(),
     basic_salary: 0,
     hra: 0,
     conveyance: 0,
@@ -351,7 +351,7 @@ export function HrmsSalaryPayslipsSection({ callRpc, isHR, showToast, companyDet
     setSalaryForm({
       employee_id: row.employee_id,
       employee_name: row.employee_name,
-      effective_from: new Date().toISOString().split('T')[0],
+      effective_from: getISTDateString(),
       basic_salary: row.basic_salary || 0,
       hra: row.hra || 0,
       conveyance: row.conveyance || 0,

@@ -7,7 +7,7 @@ import {
   Table, TableHeader, TableBody, TableRow, TableHead, TableCell
 } from '../../ui/core';
 import { Download, CheckCircle2, XCircle, RefreshCw, ShieldCheck, Calculator, FileText } from 'lucide-react';
-import { cn } from '../../../app/lib/utils';
+import { cn, getISTDateString } from '../../../app/lib/utils';
 import { downloadProtectedFile } from './HrmsDocumentsOnboarding';
 import { generateForm16SummaryPdf, generateFnfPdf } from '../../../app/lib/hrmsPdfGenerators';
 
@@ -24,7 +24,7 @@ export function HrmsComplianceFnfSection({ employees = [], callRpc, isHR, showTo
   const [pfEcrData, setPfEcrData] = useState(null);
 
   const [fnfEmpId, setFnfEmpId] = useState('');
-  const [fnfLwd, setFnfLwd] = useState(new Date().toISOString().split('T')[0]);
+  const [fnfLwd, setFnfLwd] = useState(getISTDateString());
   const [fnfForm, setFnfForm] = useState(null);
   const [fnfList, setFnfList] = useState([]);
   const [loading, setLoading] = useState(false);

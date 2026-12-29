@@ -633,6 +633,7 @@ export default function PaymentsView() {
     e.preventDefault();
     setSubmitting(true);
     setFormError(null);
+    const prevPayments = payments;
     try {
       if (workflowAction === 'approve') {
         let payload = {
@@ -678,6 +679,7 @@ export default function PaymentsView() {
       setWorkflowModalOpen(false);
       refreshData().catch(err => console.error("Background refresh failed:", err));
     } catch (err) {
+      setPayments(prevPayments);
       setFormError(err.message || 'Workflow transition failed.');
     } finally {
       setSubmitting(false);
@@ -856,7 +858,7 @@ export default function PaymentsView() {
     const data = selectedRequestsData.map(req => {
       const relatedPO = pos.find(p => p.po_no === req.po_no || p.po_no === req.poNo || p.po_no === req.po_number);
       const gross = Number(req.amount_requested || req.gross_amount || 0);
-      const tdsSec = req.tds_section || relatedPO?.tds_section || '194C';
+      const tdsSec = req.tds_section || relatedPO?.tds_section || '';
       const tdsAmt = Number(req.tds_amount || 0);
       return {
         id: req.id,

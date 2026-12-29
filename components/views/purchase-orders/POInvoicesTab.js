@@ -6,6 +6,7 @@ import { Card, CardContent, Button, Table, TableHeader, TableRow, TableHead, Tab
 import { Receipt, Download, FilePlus, Loader2, CheckCircle2, XCircle, Clock, AlertCircle, Trash2, Edit2, FileText, UploadCloud, Sparkles, ExternalLink } from 'lucide-react';
 import { toast } from '../../ui/Toast';
 import { prepareInvoiceForOcr } from '../../../app/lib/invoiceOcrClient';
+import { getISTDateString } from '../../../app/lib/utils';
 
 export default function POInvoicesTab({ poNo, poValue = 0, vendorName = '' }) {
   const { call } = useAppState();
@@ -22,7 +23,7 @@ export default function POInvoicesTab({ poNo, poValue = 0, vendorName = '' }) {
   // Upload Form State
   const [formData, setFormData] = useState({
     invoiceNumber: '',
-    invoiceDate: new Date().toISOString().split('T')[0],
+    invoiceDate: getISTDateString(),
     subtotal: '',
     taxAmount: '',
     cgstAmount: '',
@@ -44,7 +45,7 @@ export default function POInvoicesTab({ poNo, poValue = 0, vendorName = '' }) {
   const [cnForm, setCnForm] = useState({
     invoiceId: '',
     cnNumber: '',
-    cnDate: new Date().toISOString().split('T')[0],
+    cnDate: getISTDateString(),
     subtotal: '',
     taxAmount: '',
     totalAmount: '',
@@ -194,7 +195,7 @@ export default function POInvoicesTab({ poNo, poValue = 0, vendorName = '' }) {
     setEditForm({
       poNo: inv.po_no || poNo || '',
       invoiceNumber: inv.invoice_number || '',
-      invoiceDate: inv.invoice_date ? String(inv.invoice_date).split('T')[0] : new Date().toISOString().split('T')[0],
+      invoiceDate: inv.invoice_date ? String(inv.invoice_date).split('T')[0] : getISTDateString(),
       subtotal: inv.subtotal != null ? String(inv.subtotal) : '',
       taxAmount: inv.tax_amount != null ? String(inv.tax_amount) : '',
       invoiceTotal: inv.invoice_total != null ? String(inv.invoice_total) : '',
@@ -343,7 +344,7 @@ export default function POInvoicesTab({ poNo, poValue = 0, vendorName = '' }) {
       setCnForm({
         invoiceId: '',
         cnNumber: '',
-        cnDate: new Date().toISOString().split('T')[0],
+        cnDate: getISTDateString(),
         subtotal: '',
         taxAmount: '',
         totalAmount: '',
@@ -417,7 +418,7 @@ export default function POInvoicesTab({ poNo, poValue = 0, vendorName = '' }) {
           setUploadModalOpen(false);
           setFormData({
             invoiceNumber: '',
-            invoiceDate: new Date().toISOString().split('T')[0],
+            invoiceDate: getISTDateString(),
             subtotal: '',
             taxAmount: '',
             cgstAmount: '',

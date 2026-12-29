@@ -273,7 +273,12 @@ export async function bulkRemitPayments(requestIds, remittanceData, session) {
   const affectedPoNos = [];
 
   const utrRef = remittanceData?.utr_ref || '';
-  const today = new Date().toISOString().split('T')[0];
+  const today = remittanceData?.payment_date || new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).format(new Date());
 
   for (const id of ids) {
     try {
@@ -288,7 +293,7 @@ export async function bulkRemitPayments(requestIds, remittanceData, session) {
         amount: paidAmount,
         utrRef: utrRef,
         paymentDate: today,
-        paymentMode: 'Bank Transfer',
+        paymentMode: remittanceData?.payment_mode || pr.payment_mode || 'Bank Transfer',
         remarks: remittanceData?.remarks || '',
         expectedVersion: pr.version ?? 1
       }, session);
@@ -392,6 +397,12 @@ export async function setPaymentHold(payload, session) {
   requireAuth(session);
   PaymentService.requireFinance(session);
   const rowNumber = payload.rowNumber || payload.paymentId;
+  const incomingHold = String(payload.holdRemarks || '').trim();
+  const existing = await queryGet(`SELECT remarks FROM payment_requests WHERE pr_id = ?`, [rowNumber]);
+  const prevRemarks = String(existing?.remarks || '').trim();
+  const nextRemarks = incomingHold
+    ? (prevRemarks ? `${prevRemarks}\n[Hold] ${incomingHold}` : incomingHold)
+    : prevRemarks;
   await queryRun(
     `UPDATE payment_requests SET 
       tds_amount = ?, 
@@ -399,7 +410,7 @@ export async function setPaymentHold(payload, session) {
      WHERE pr_id = ?`,
     [
       payload.tdsAmount || 0,
-      payload.holdRemarks || '',
+      nextRemarks,
       rowNumber
     ]
   );

@@ -92,6 +92,7 @@ describe('HRMS Enterprise Keka-Parity Suite Tests', () => {
         .mockResolvedValueOnce({ count: 1 }) // shifts
         .mockResolvedValueOnce({ count: 1 }) // leave types
         .mockResolvedValueOnce({ count: 1 }) // holidays
+        .mockResolvedValueOnce({ count: 1 }) // expense categories
         .mockResolvedValueOnce({ employee_id: 'EMP-001' }); // resolveTargetEmployeeId
 
       const saveRes = await saveTaxDeclaration({
@@ -212,6 +213,7 @@ describe('HRMS Enterprise Keka-Parity Suite Tests', () => {
       expect(calc.computed.notice_shortfall_days).toBe(10); // Nov 15 -> Dec 5 = 20 days served out of 30
       expect(calc.computed.loan_recovery_amount).toBe(8000);
 
+      vi.mocked(db.queryGet).mockResolvedValueOnce(null); // existingFnf guard
       const saved = await saveFnfSettlement({ ...calc.computed, action: 'mark_paid' }, hrSession);
       expect(saved.status).toBe('paid');
       expect(db.queryRun).toHaveBeenCalledWith(
@@ -239,7 +241,8 @@ describe('HRMS Enterprise Keka-Parity Suite Tests', () => {
 
       vi.mocked(db.queryGet)
         .mockResolvedValueOnce({ id: 5, employee_id: 'EMP-001', final_hike_pct: 10, increment_applied: 0 })
-        .mockResolvedValueOnce({ id: 2, basic_salary: 30000, hra: 10000, conveyance: 5000, special_allowance: 5000, pf_employee: 1800, professional_tax: 200 });
+        .mockResolvedValueOnce({ id: 2, basic_salary: 30000, hra: 10000, conveyance: 5000, special_allowance: 5000, pf_employee: 1800, professional_tax: 200 })
+        .mockResolvedValueOnce(null); // existingFnf guard
       const inc = await applyAppraisalIncrement({ appraisal_id: 5 }, hrSession);
       expect(inc.gross_salary).toBe(55000); // 50,000 + 10%
     });
@@ -348,7 +351,7 @@ describe('HRMS Enterprise Keka-Parity Suite Tests', () => {
       expect(paidRes.status).toBe('reimbursed');
       expect(db.queryRun).toHaveBeenCalledWith(
         expect.stringContaining(`status = 'reimbursed'`),
-        ['hr@luxeworx.com', 'Paid: UTR12345', 11]
+        ['Bank Transfer', 'UTR12345', null, 'hr@luxeworx.com', 'Paid: UTR12345', 11]
       );
 
       const gRes = await saveGoal({

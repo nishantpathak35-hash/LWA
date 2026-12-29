@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { useAppState } from '../../StateProvider';
 import { toast } from '../../ui/Toast';
+import { getISTDateString } from '../../../app/lib/utils';
 
 const DEFAULT_WORK_PACKAGES = [
   'Civil & Demolition',
@@ -64,7 +65,7 @@ export default function ProjectSchedule({ project }) {
   const [boqSectionFilter, setBoqSectionFilter] = useState('all');
   const [selectedBoqItemIds, setSelectedBoqItemIds] = useState(new Set());
   const [boqImportDefaults, setBoqImportDefaults] = useState({
-    start_date: new Date().toISOString().split('T')[0],
+    start_date: getISTDateString(),
     duration_days: 7,
     assigned_to_id: '',
     assigned_to_name: ''
@@ -86,9 +87,9 @@ export default function ProjectSchedule({ project }) {
     assigned_to_name: '',
     accountable_owner_id: '',
     accountable_owner_name: '',
-    planned_start_date: new Date().toISOString().split('T')[0],
+    planned_start_date: getISTDateString(),
     duration_days: 7,
-    planned_end_date: new Date(Date.now() + 6 * 86400000).toISOString().split('T')[0],
+    planned_end_date: getISTDateString(Date.now() + 6 * 86400000),
     priority: 'Medium',
     planned_qty: 0,
     actual_qty: 0,
@@ -217,7 +218,7 @@ export default function ProjectSchedule({ project }) {
     setTaskForm(prev => ({
       ...prev,
       planned_start_date: startDateStr,
-      planned_end_date: endObj.toISOString().split('T')[0]
+      planned_end_date: getISTDateString(endObj)
     }));
   };
 
@@ -228,7 +229,7 @@ export default function ProjectSchedule({ project }) {
     setTaskForm(prev => ({
       ...prev,
       duration_days: days,
-      planned_end_date: endObj.toISOString().split('T')[0]
+      planned_end_date: getISTDateString(endObj)
     }));
   };
 
@@ -246,8 +247,8 @@ export default function ProjectSchedule({ project }) {
   // Open Modal to Add Task (optionally pre-selecting a phase)
   const handleOpenAdd = (workPackage = 'Civil & Demolition') => {
     setEditingTask(null);
-    const today = new Date().toISOString().split('T')[0];
-    const end = new Date(Date.now() + 6 * 86400000).toISOString().split('T')[0];
+    const today = getISTDateString();
+    const end = getISTDateString(Date.now() + 6 * 86400000);
     setTaskForm({
       ...initialTaskForm,
       work_package: workPackage,
@@ -276,9 +277,9 @@ export default function ProjectSchedule({ project }) {
       assigned_to_name: t.assigned_to_name || '',
       accountable_owner_id: t.accountable_owner_id || '',
       accountable_owner_name: t.accountable_owner_name || '',
-      planned_start_date: t.planned_start_date || new Date().toISOString().split('T')[0],
+      planned_start_date: t.planned_start_date || getISTDateString(),
       duration_days: diffDays,
-      planned_end_date: t.planned_end_date || new Date().toISOString().split('T')[0],
+      planned_end_date: t.planned_end_date || getISTDateString(),
       priority: t.priority || 'Medium',
       planned_qty: t.planned_qty || 0,
       actual_qty: t.actual_qty || 0,

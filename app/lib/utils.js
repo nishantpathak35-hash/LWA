@@ -102,3 +102,15 @@ export function formatIndianWords(n) {
   return out.trim() ? out.trim() + ' Rupees Only' : '';
 }
 
+/** YYYY-MM-DD in Asia/Kolkata (IST) timezone */
+export function getISTDateString(d = new Date()) {
+  const dt = d instanceof Date ? d : new Date(d);
+  if (Number.isNaN(dt.getTime())) return '';
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).format(dt);
+}
+

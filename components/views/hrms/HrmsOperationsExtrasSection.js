@@ -7,7 +7,7 @@ import {
   Table, TableHeader, TableBody, TableRow, TableHead, TableCell
 } from '../../ui/core';
 import { Laptop, LifeBuoy, FileText, Network, Plus, Download, RefreshCw, Play, Shield, ChevronDown, ChevronRight, Users, Building2, LayoutGrid, List } from 'lucide-react';
-import { cn } from '../../../app/lib/utils';
+import { cn, getISTDateString } from '../../../app/lib/utils';
 import { generateHrLetterPdf } from '../../../app/lib/hrmsPdfGenerators';
 
 export function HrmsAssetsSection({ employees = [], callRpc, isHR, showToast, selfEmployeeId = '' }) {
@@ -298,7 +298,7 @@ export function HrmsLettersSection({ employees = [], callRpc, isHR, showToast, c
   const [letters, setLetters] = useState([]);
   const [empId, setEmpId] = useState('');
   const [letterType, setLetterType] = useState('appointment');
-  const [effectiveDate, setEffectiveDate] = useState(new Date().toISOString().split('T')[0]);
+  const [effectiveDate, setEffectiveDate] = useState(getISTDateString());
 
   const loadLetters = useCallback(async () => {
     const res = await callRpc('listGeneratedLetters', selfEmployeeId ? { employee_id: selfEmployeeId } : {}).catch(() => []);

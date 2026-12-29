@@ -61,9 +61,9 @@ export class InvoiceRepository {
 
   static async checkDuplicateInvoice(vendorCode: string, invoiceNumber: string, excludeInvoiceId?: string): Promise<IInvoice | null> {
     const cleanVendor = (vendorCode || '').trim().toLowerCase();
-    const cleanNum = (invoiceNumber || '').trim().toLowerCase();
+    const cleanNum = (invoiceNumber || '').trim().toLowerCase().replace(/[-\/\s]+/g, '');
 
-    let sql = `SELECT * FROM invoices WHERE LOWER(TRIM(vendor_code)) = ? AND LOWER(TRIM(invoice_number)) = ? AND LOWER(COALESCE(status, '')) != 'rejected'`;
+    let sql = `SELECT * FROM invoices WHERE LOWER(TRIM(vendor_code)) = ? AND REPLACE(REPLACE(REPLACE(LOWER(TRIM(invoice_number)), '-', ''), '/', ''), ' ', '') = ? AND LOWER(COALESCE(status, '')) != 'rejected'`;
     const params: any[] = [cleanVendor, cleanNum];
 
     if (excludeInvoiceId) {
