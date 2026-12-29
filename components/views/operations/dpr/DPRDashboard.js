@@ -60,22 +60,22 @@ export default function DPRDashboard({ onNavigate }) {
   };
 
   const StatCard = ({ title, value, subtitle, icon: Icon, gradient, badge }) => (
-    <div className={`relative overflow-hidden rounded-lg border border-slate-800/80 bg-slate-900/60 p-5 backdrop-blur-xl transition-all duration-300 hover:border-slate-700 hover:shadow-2xl hover:shadow-gold/5 group`}>
+    <div className={`relative overflow-hidden rounded-lg border border-border bg-card/60 p-5 transition-all duration-300 hover:border-border hover:shadow-2xl hover:shadow-gold/5 group`}>
       <div className={`absolute top-0 right-0 h-32 w-32 translate-x-8 -translate-y-8 rounded-full bg-gradient-to-br ${gradient} opacity-20 blur-2xl transition-all group-hover:opacity-30`} />
       <div className="flex items-center justify-between">
         <div>
-          <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">{title}</span>
+          <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{title}</span>
           <div className="mt-2 flex items-baseline gap-2">
-            <h3 className="text-3xl font-extrabold text-slate-100 tabular-nums tracking-tight">{value}</h3>
+            <h3 className="text-3xl font-extrabold text-foreground tabular-nums tracking-tight">{value}</h3>
             {badge && (
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-gold/10 text-primary border border-gold/20">
+              <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-gold/10 text-primary border border-gold/20">
                 {badge}
               </span>
             )}
           </div>
-          {subtitle && <p className="text-xs text-slate-400 mt-1 font-medium">{subtitle}</p>}
+          {subtitle && <p className="text-xs text-muted-foreground mt-1 font-medium">{subtitle}</p>}
         </div>
-        <div className={`flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br ${gradient} text-white shadow-lg shadow-black/40`}>
+        <div className={`flex h-12 w-12 items-center justify-center rounded-lg bg-gradient-to-br ${gradient} text-white shadow-lg shadow-black/40`}>
           <Icon className="h-6 w-6" />
         </div>
       </div>
@@ -86,7 +86,7 @@ export default function DPRDashboard({ onNavigate }) {
     return (
       <div className="flex flex-col items-center justify-center py-16 space-y-4">
         <div className="w-10 h-10 border-4 border-gold/30 border-t-gold rounded-full animate-spin" />
-        <p className="text-sm font-medium text-slate-400 animate-pulse">Loading DPR Intelligence Dashboard...</p>
+        <p className="text-sm font-medium text-muted-foreground animate-pulse">Loading DPR Intelligence Dashboard...</p>
       </div>
     );
   }
@@ -94,20 +94,20 @@ export default function DPRDashboard({ onNavigate }) {
   return (
     <div className="space-y-6">
       {/* Top Banner / Headline */}
-      <div className="relative overflow-hidden rounded-lg bg-gradient-to-r from-slate-900 via-slate-800/80 to-slate-900 border border-slate-800 p-6 md:p-8">
+      <div className="relative overflow-hidden rounded-lg bg-gradient-to-r from-slate-900 via-slate-800/80 to-slate-900 border border-border p-6 md:p-8">
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-gold/10 border border-gold/20 text-primary text-xs font-semibold">
               <Sparkles className="w-3.5 h-3.5" /> Site Operations Pulse
             </div>
-            <h2 className="text-2xl md:text-3xl font-extrabold text-slate-100 tracking-tight">Daily Progress Command Center</h2>
-            <p className="text-sm text-slate-400 max-w-xl">
+            <h2 className="text-2xl md:text-3xl font-extrabold text-foreground tracking-tight">Daily Progress Command Center</h2>
+            <p className="text-sm text-muted-foreground max-w-xl">
               Track real-time site productivity, manpower utilization, site weather conditions, and critical issue escalations across all active projects.
             </p>
           </div>
           <button
             onClick={() => onNavigate('new')}
-            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-gold text-slate-950 font-bold text-sm shadow-lg shadow-gold/20 hover:brightness-110 active:scale-95 transition-all whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-lg bg-gradient-to-r from-amber-500 to-gold text-slate-950 font-bold text-sm shadow-lg shadow-gold/20 hover:brightness-110 active:scale-95 transition-all whitespace-nowrap"
           >
             <FilePlus className="w-4 h-4" /> Create New DPR
           </button>
@@ -129,7 +129,7 @@ export default function DPRDashboard({ onNavigate }) {
           <div className="flex items-center justify-between px-1">
             <div className="flex items-center gap-2">
               <TrendingUp className="w-5 h-5 text-primary" />
-              <h3 className="text-lg font-bold text-slate-200">Recent Site Reports</h3>
+              <h3 className="text-lg font-bold text-foreground">Recent Site Reports</h3>
             </div>
             <button 
               onClick={() => onNavigate('history')}
@@ -139,20 +139,20 @@ export default function DPRDashboard({ onNavigate }) {
             </button>
           </div>
 
-          <div className="rounded-lg border border-slate-800/80 bg-slate-900/60 backdrop-blur-xl overflow-hidden shadow-xl">
+          <div className="rounded-lg border border-border bg-card/60 overflow-hidden shadow-xl">
             <div className="divide-y divide-slate-800/50">
               {recentDPRs.length === 0 ? (
-                <div className="p-12 text-center text-slate-400 font-medium">No DPR reports recorded yet. Click "Create New DPR" to file your first daily report.</div>
+                <div className="p-12 text-center text-muted-foreground font-medium">No DPR reports recorded yet. Click "Create New DPR" to file your first daily report.</div>
               ) : (
                 recentDPRs.map((dpr) => (
-                  <div key={dpr.id} className="p-4 md:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-slate-800/30 transition-colors group">
+                  <div key={dpr.id} className="p-4 md:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-muted/30 transition-colors group">
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
-                        <span className="font-bold text-slate-100 text-sm">{dpr.project || 'Project'}</span>
-                        {dpr.site && <span className="text-xs px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-mono">{dpr.site}</span>}
+                        <span className="font-bold text-foreground text-sm">{dpr.project || 'Project'}</span>
+                        {dpr.site && <span className="text-xs px-2 py-0.5 rounded bg-muted text-foreground/80 font-mono">{dpr.site}</span>}
                       </div>
-                      <p className="text-xs text-slate-400 flex items-center gap-2">
-                        <span>Prepared by <strong className="text-slate-300">{dpr.prepared_by || 'Site Engineer'}</strong></span>
+                      <p className="text-xs text-muted-foreground flex items-center gap-2">
+                        <span>Prepared by <strong className="text-foreground/80">{dpr.prepared_by || 'Site Engineer'}</strong></span>
                         <span>•</span>
                         <span>{dpr.date ? new Date(dpr.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Today'}</span>
                       </p>
@@ -176,12 +176,12 @@ export default function DPRDashboard({ onNavigate }) {
 
         {/* Quick Actions & Weather / Manpower Card */}
         <div className="space-y-6">
-          <div className="rounded-lg border border-slate-800/80 bg-slate-900/60 p-5 backdrop-blur-xl space-y-4">
-            <h3 className="text-sm font-bold uppercase tracking-wider text-slate-400">Quick Operations</h3>
+          <div className="rounded-lg border border-border bg-card/60 p-5 space-y-4">
+            <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">Quick Operations</h3>
             <div className="space-y-2">
               <button 
                 onClick={() => onNavigate('new')}
-                className="w-full flex items-center justify-between p-3.5 rounded-xl bg-gold/10 border border-gold/20 text-primary hover:bg-gold/20 transition-all font-semibold text-sm group"
+                className="w-full flex items-center justify-between p-3.5 rounded-lg bg-gold/10 border border-gold/20 text-primary hover:bg-gold/20 transition-all font-semibold text-sm group"
               >
                 <span className="flex items-center gap-3">
                   <FilePlus className="w-5 h-5" /> File Daily Report
@@ -191,10 +191,10 @@ export default function DPRDashboard({ onNavigate }) {
 
               <button 
                 onClick={() => onNavigate('history')}
-                className="w-full flex items-center justify-between p-3.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-slate-200 hover:bg-slate-800 transition-all font-semibold text-sm group"
+                className="w-full flex items-center justify-between p-3.5 rounded-lg bg-muted/50 border border-border text-foreground hover:bg-muted transition-all font-semibold text-sm group"
               >
                 <span className="flex items-center gap-3">
-                  <Clock className="w-5 h-5 text-slate-400" /> DPR Audit Log
+                  <Clock className="w-5 h-5 text-muted-foreground" /> DPR Audit Log
                 </span>
                 <ArrowRight className="w-4 h-4 opacity-0 group-hover:opacity-100 transition-opacity" />
               </button>
@@ -202,9 +202,9 @@ export default function DPRDashboard({ onNavigate }) {
           </div>
 
           {/* Manpower Distribution Card */}
-          <div className="rounded-lg border border-slate-800/80 bg-slate-900/60 p-5 backdrop-blur-xl space-y-4">
+          <div className="rounded-lg border border-border bg-card/60 p-5 space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+              <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
                 <Users className="w-4 h-4 text-emerald-400" /> Manpower Distribution
               </h3>
               <span className="text-xs font-bold text-emerald-400 tabular-nums">{stats.totalManpower} Active</span>
@@ -212,31 +212,31 @@ export default function DPRDashboard({ onNavigate }) {
             
             <div className="space-y-2.5 text-xs">
               <div className="space-y-1">
-                <div className="flex justify-between font-semibold text-slate-300">
+                <div className="flex justify-between font-semibold text-foreground/80">
                   <span>Engineers & Staff</span>
                   <span>15%</span>
                 </div>
-                <div className="h-1.5 w-full bg-slate-800 rounded-full overflow-hidden">
+                <div className="h-1.5 w-full bg-muted rounded-full overflow-hidden">
                   <div className="h-full bg-blue-500 rounded-full w-[15%]" />
                 </div>
               </div>
 
               <div className="space-y-1">
-                <div className="flex justify-between font-semibold text-slate-300">
+                <div className="flex justify-between font-semibold text-foreground/80">
                   <span>Supervisors</span>
                   <span>25%</span>
                 </div>
-                <div className="h-1.5 w-full bg-slate-800 rounded-full overflow-hidden">
+                <div className="h-1.5 w-full bg-muted rounded-full overflow-hidden">
                   <div className="h-full bg-cyan-500 rounded-full w-[25%]" />
                 </div>
               </div>
 
               <div className="space-y-1">
-                <div className="flex justify-between font-semibold text-slate-300">
+                <div className="flex justify-between font-semibold text-foreground/80">
                   <span>Skilled & Trade Masons</span>
                   <span>60%</span>
                 </div>
-                <div className="h-1.5 w-full bg-slate-800 rounded-full overflow-hidden">
+                <div className="h-1.5 w-full bg-muted rounded-full overflow-hidden">
                   <div className="h-full bg-emerald-500 rounded-full w-[60%]" />
                 </div>
               </div>

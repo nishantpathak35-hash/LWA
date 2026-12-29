@@ -346,22 +346,22 @@ export default function ProjectDetails({ selectedProject, projectPOs, onBack, on
               <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
                 <IndianRupee className="w-4 h-4" /> Client Inflow (Revenue)
               </span>
-              <span className="text-[10px] font-semibold text-muted-foreground font-mono">
+              <span className="text-[11px] font-semibold text-muted-foreground font-mono">
                 {inflowPercent}% collected
               </span>
             </div>
             <div className="mt-3 space-y-2">
               <div>
-                <span className="text-[10px] text-muted-foreground uppercase font-semibold block">Contract Value</span>
+                <span className="text-[11px] text-muted-foreground uppercase font-semibold block">Contract Value</span>
                 <span className="text-xl font-bold font-mono text-foreground">{formatCurrency(contractValue)}</span>
               </div>
               <div className="grid grid-cols-2 gap-2 pt-2 border-t border-border/50 text-xs">
                 <div>
-                  <span className="text-[10px] text-muted-foreground font-semibold block">Inflow Received</span>
+                  <span className="text-[11px] text-muted-foreground font-semibold block">Inflow Received</span>
                   <span className="font-mono font-bold text-emerald-500">{formatCurrency(clientInflow)}</span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-muted-foreground font-semibold block">Pending Collection</span>
+                  <span className="text-[11px] text-muted-foreground font-semibold block">Pending Collection</span>
                   <span className="font-mono font-bold text-amber-500">{formatCurrency(pendingInflow)}</span>
                 </div>
               </div>
@@ -387,22 +387,22 @@ export default function ProjectDetails({ selectedProject, projectPOs, onBack, on
               <span className="text-[11px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
                 <Layers className="w-4 h-4" /> PO Committed & Payable
               </span>
-              <span className="text-[10px] font-semibold text-muted-foreground font-mono">
+              <span className="text-[11px] font-semibold text-muted-foreground font-mono">
                 {outflowPaidPercent}% paid
               </span>
             </div>
             <div className="mt-3 space-y-2">
               <div>
-                <span className="text-[10px] text-muted-foreground uppercase font-semibold block">Total PO Committed</span>
+                <span className="text-[11px] text-muted-foreground uppercase font-semibold block">Total PO Committed</span>
                 <span className="text-xl font-bold font-mono text-foreground">{formatCurrency(poCommitted)}</span>
               </div>
               <div className="grid grid-cols-2 gap-2 pt-2 border-t border-border/50 text-xs">
                 <div>
-                  <span className="text-[10px] text-muted-foreground font-semibold block">Paid Outflow</span>
+                  <span className="text-[11px] text-muted-foreground font-semibold block">Paid Outflow</span>
                   <span className="font-mono font-bold text-emerald-500">{formatCurrency(paidOutflow)}</span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-muted-foreground font-semibold block">Pending Payable</span>
+                  <span className="text-[11px] text-muted-foreground font-semibold block">Pending Payable</span>
                   <span className="font-mono font-bold text-amber-500">{formatCurrency(pendingPayable)}</span>
                 </div>
               </div>
@@ -426,24 +426,24 @@ export default function ProjectDetails({ selectedProject, projectPOs, onBack, on
               <span className="text-[11px] font-bold uppercase tracking-wider text-violet-600 dark:text-violet-400 flex items-center gap-1.5">
                 <Wallet className="w-4 h-4" /> Net Cash Position
               </span>
-              <span className={`text-[10px] font-semibold font-mono ${netCashInHand >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
+              <span className={`text-[11px] font-semibold font-mono ${netCashInHand >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
                 {netCashInHand >= 0 ? 'Surplus' : 'Deficit'}
               </span>
             </div>
             <div className="mt-3 space-y-2">
               <div>
-                <span className="text-[10px] text-muted-foreground uppercase font-semibold block">Net Cash in Hand</span>
+                <span className="text-[11px] text-muted-foreground uppercase font-semibold block">Net Cash in Hand</span>
                 <span className={`text-xl font-bold font-mono ${netCashInHand >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
                   {formatCurrency(netCashInHand)}
                 </span>
               </div>
               <div className="grid grid-cols-2 gap-2 pt-2 border-t border-border/50 text-xs">
                 <div>
-                  <span className="text-[10px] text-muted-foreground font-semibold block">Actual Gross Margin</span>
+                  <span className="text-[11px] text-muted-foreground font-semibold block">Actual Gross Margin</span>
                   <span className="font-mono font-bold text-violet-500">{actualGMPct.toFixed(1)}%</span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-muted-foreground font-semibold block">Planned GM (BCS)</span>
+                  <span className="text-[11px] text-muted-foreground font-semibold block">Planned GM (BCS)</span>
                   <span className="font-mono font-bold text-muted-foreground">{plannedGMPct.toFixed(1)}%</span>
                 </div>
               </div>
@@ -467,24 +467,24 @@ export default function ProjectDetails({ selectedProject, projectPOs, onBack, on
               <span className="text-[11px] font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400 flex items-center gap-1.5">
                 <TrendingUp className="w-4 h-4" /> BCS Budget Discipline
               </span>
-              <span className={`text-[10px] font-bold font-mono ${isOverrun ? 'text-rose-500' : bcsUtilPercent > 85 ? 'text-amber-500' : 'text-emerald-500'}`}>
+              <span className={`text-[11px] font-bold font-mono ${isOverrun ? 'text-rose-500' : bcsUtilPercent > 85 ? 'text-amber-500' : 'text-emerald-500'}`}>
                 {bcsUtilPercent}% Utilized
               </span>
             </div>
             <div className="mt-3 space-y-2">
               <div>
-                <span className="text-[10px] text-muted-foreground uppercase font-semibold block">BCS Cost Budget</span>
+                <span className="text-[11px] text-muted-foreground uppercase font-semibold block">BCS Cost Budget</span>
                 <span className="text-xl font-bold font-mono text-foreground">{formatCurrency(bcsBudget)}</span>
               </div>
               <div className="grid grid-cols-2 gap-2 pt-2 border-t border-border/50 text-xs">
                 <div>
-                  <span className="text-[10px] text-muted-foreground font-semibold block">Uncommitted Budget</span>
+                  <span className="text-[11px] text-muted-foreground font-semibold block">Uncommitted Budget</span>
                   <span className={`font-mono font-bold ${bcsBudget - poCommitted >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
                     {formatCurrency(Math.max(0, bcsBudget - poCommitted))}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-muted-foreground font-semibold block">Budget Overrun</span>
+                  <span className="text-[11px] text-muted-foreground font-semibold block">Budget Overrun</span>
                   <span className={`font-mono font-bold ${isOverrun ? 'text-rose-500' : 'text-muted-foreground'}`}>
                     {isOverrun ? formatCurrency(overrunAmount) : '₹0'}
                   </span>
@@ -542,7 +542,7 @@ export default function ProjectDetails({ selectedProject, projectPOs, onBack, on
       <div className="flex items-center gap-2 border-b border-border pb-3 flex-wrap">
         <button
           onClick={() => setActiveTab('pos')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+          className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
             activeTab === 'pos' 
               ? 'bg-amber-500 text-slate-950 shadow-sm' 
               : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
@@ -552,7 +552,7 @@ export default function ProjectDetails({ selectedProject, projectPOs, onBack, on
         </button>
         <button
           onClick={() => setActiveTab('boq')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+          className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
             activeTab === 'boq' 
               ? 'bg-amber-500 text-slate-950 shadow-sm' 
               : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
@@ -562,7 +562,7 @@ export default function ProjectDetails({ selectedProject, projectPOs, onBack, on
         </button>
         <button
           onClick={() => setActiveTab('schedule')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+          className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
             activeTab === 'schedule' 
               ? 'bg-amber-500 text-slate-950 shadow-sm' 
               : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
@@ -572,7 +572,7 @@ export default function ProjectDetails({ selectedProject, projectPOs, onBack, on
         </button>
         <button
           onClick={() => setActiveTab('payments')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+          className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
             activeTab === 'payments' 
               ? 'bg-amber-500 text-slate-950 shadow-sm' 
               : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
@@ -582,7 +582,7 @@ export default function ProjectDetails({ selectedProject, projectPOs, onBack, on
         </button>
         <button
           onClick={() => setActiveTab('site')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+          className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
             activeTab === 'site' 
               ? 'bg-amber-500 text-slate-950 shadow-sm' 
               : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
@@ -592,7 +592,7 @@ export default function ProjectDetails({ selectedProject, projectPOs, onBack, on
         </button>
         {canViewWorkforce && <button
           onClick={() => setActiveTab('workforce')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+          className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
             activeTab === 'workforce' 
               ? 'bg-amber-500 text-slate-950 shadow-sm' 
               : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
@@ -642,7 +642,7 @@ export default function ProjectDetails({ selectedProject, projectPOs, onBack, on
                 {/* ── Mobile View: PO Cards ── */}
                 <div className="block md:hidden p-3 space-y-3">
                   {filteredAndSortedPOs.map((po, idx) => (
-                    <div key={idx} className="rounded-xl border border-border bg-card p-3.5 space-y-2.5 shadow-2xs">
+                    <div key={idx} className="rounded-lg border border-border bg-card p-3.5 space-y-2.5 shadow-2xs">
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-mono text-xs font-bold text-foreground flex items-center gap-1.5">
                           <a href={`/po/${encodeURIComponent(po.po_no || po.poNo)}`} target="_blank" rel="noreferrer" className="hover:text-amber-500 hover:underline">
@@ -661,7 +661,7 @@ export default function ProjectDetails({ selectedProject, projectPOs, onBack, on
                         </h4>
                         <div>
                           {po.isShortClosed ? (
-                            <Badge className="bg-amber-500/10 text-amber-500 border-amber-500/20 text-[10px]">Short Closed</Badge>
+                            <Badge className="bg-amber-500/10 text-amber-500 border-amber-500/20 text-[11px]">Short Closed</Badge>
                           ) : (
                             <Badge variant={String(po.status || '').toLowerCase().includes('approved') || String(po.status || '').toLowerCase().includes('active') ? 'success' : String(po.status || '').toLowerCase().includes('draft') ? 'default' : 'pending'}>
                               {po.status || 'Active'}
@@ -670,17 +670,17 @@ export default function ProjectDetails({ selectedProject, projectPOs, onBack, on
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2 bg-muted/40 p-2.5 rounded-xl border border-border/70 text-xs">
+                      <div className="grid grid-cols-2 gap-2 bg-muted/40 p-2.5 rounded-lg border border-border/70 text-xs">
                         <div className="space-y-0.5">
-                          <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider block">PO Value</span>
+                          <span className="text-[11px] uppercase font-bold text-muted-foreground tracking-wider block">PO Value</span>
                           <span className="font-bold text-foreground font-mono tabular-nums text-xs block">{formatCurrency(po.po_value)}</span>
                         </div>
                         <div className="space-y-0.5 text-right">
-                          <span className="text-[10px] uppercase font-bold text-emerald-600 dark:text-emerald-400 tracking-wider block">Paid Outflow</span>
+                          <span className="text-[11px] uppercase font-bold text-emerald-600 dark:text-emerald-400 tracking-wider block">Paid Outflow</span>
                           <span className="font-bold text-emerald-600 dark:text-emerald-400 font-mono tabular-nums text-xs block">{formatCurrency(po.paid)}</span>
                         </div>
                         <div className="col-span-2 pt-1.5 border-t border-border/50 flex justify-between items-center">
-                          <span className={`text-[10px] uppercase font-bold tracking-wider ${po.balance < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-amber-600 dark:text-amber-400'}`}>
+                          <span className={`text-[11px] uppercase font-bold tracking-wider ${po.balance < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-amber-600 dark:text-amber-400'}`}>
                             Remaining Balance
                           </span>
                           <span className={`font-bold font-mono tabular-nums text-xs ${po.balance < 0 ? 'text-rose-600 dark:text-rose-400 font-bold' : 'text-amber-600 dark:text-amber-400'}`}>
@@ -709,7 +709,7 @@ export default function ProjectDetails({ selectedProject, projectPOs, onBack, on
                   <TableBody>
                     {filteredAndSortedPOs.map((po, idx) => (
                       <TableRow key={idx} className="border-b border-border/50 hover:bg-muted/30 transition-colors">
-                        <TableCell className="px-4 py-3 font-mono text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                        <TableCell className="px-4 py-3 font-mono text-[11px] font-medium text-muted-foreground">
                           <div className="flex items-center gap-1.5">
                             <a href={`/po/${encodeURIComponent(po.po_no || po.poNo)}`} target="_blank" rel="noreferrer" className="hover:text-amber-500 hover:underline font-bold" title={`Open PO ${po.po_no || po.poNo}`}>
                               {po.po_no || po.poNo}
@@ -725,7 +725,7 @@ export default function ProjectDetails({ selectedProject, projectPOs, onBack, on
                         </TableCell>
                         <TableCell className="px-3 py-3 whitespace-nowrap">
                           {po.isShortClosed ? (
-                            <Badge className="bg-amber-500/10 text-amber-500 border-amber-500/20 text-[10px]">
+                            <Badge className="bg-amber-500/10 text-amber-500 border-amber-500/20 text-[11px]">
                               Short Closed
                             </Badge>
                           ) : (
@@ -789,7 +789,7 @@ export default function ProjectDetails({ selectedProject, projectPOs, onBack, on
                 {/* ── Mobile View: Payment Cards ── */}
                 <div className="block md:hidden p-3 space-y-3">
                   {projectPayments.map((pmt, idx) => (
-                    <div key={idx} className="rounded-xl border border-border bg-card p-3.5 space-y-2.5 shadow-2xs">
+                    <div key={idx} className="rounded-lg border border-border bg-card p-3.5 space-y-2.5 shadow-2xs">
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-mono text-xs font-bold text-foreground">
                           PR #{pmt.pr_id || idx + 1}
@@ -806,16 +806,16 @@ export default function ProjectDetails({ selectedProject, projectPOs, onBack, on
                           </h4>
                           <p className="text-[11px] text-muted-foreground truncate">PO: {pmt.po_no || '—'}</p>
                         </div>
-                        <Badge variant="default" className="text-[10px] shrink-0">{pmt.status || 'Processed'}</Badge>
+                        <Badge variant="default" className="text-[11px] shrink-0">{pmt.status || 'Processed'}</Badge>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2 bg-muted/40 p-2.5 rounded-xl border border-border/70 text-xs">
+                      <div className="grid grid-cols-2 gap-2 bg-muted/40 p-2.5 rounded-lg border border-border/70 text-xs">
                         <div className="space-y-0.5">
-                          <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider block">Requested</span>
+                          <span className="text-[11px] uppercase font-bold text-muted-foreground tracking-wider block">Requested</span>
                           <span className="font-bold text-foreground font-mono tabular-nums text-xs block">{formatCurrency(pmt.amount_requested || 0)}</span>
                         </div>
                         <div className="space-y-0.5 text-right">
-                          <span className="text-[10px] uppercase font-bold text-emerald-600 dark:text-emerald-400 tracking-wider block">Approved / Paid</span>
+                          <span className="text-[11px] uppercase font-bold text-emerald-600 dark:text-emerald-400 tracking-wider block">Approved / Paid</span>
                           <span className="font-bold text-emerald-600 dark:text-emerald-400 font-mono tabular-nums text-xs block">{formatCurrency(pmt.approved_amount || pmt.amount || 0)}</span>
                         </div>
                       </div>
@@ -851,7 +851,7 @@ export default function ProjectDetails({ selectedProject, projectPOs, onBack, on
                         <TableCell className="text-xs text-right font-mono tabular-nums">{formatCurrency(pmt.amount_requested || 0)}</TableCell>
                         <TableCell className="text-xs text-right font-mono font-bold text-emerald-500 tabular-nums">{formatCurrency(pmt.approved_amount || pmt.amount || 0)}</TableCell>
                         <TableCell className="whitespace-nowrap">
-                          <Badge variant="default" className="text-[10px]">{pmt.status || 'Processed'}</Badge>
+                          <Badge variant="default" className="text-[11px]">{pmt.status || 'Processed'}</Badge>
                         </TableCell>
                         <TableCell className="text-xs text-muted-foreground whitespace-nowrap">{formatDate(pmt.created_at || pmt.date)}</TableCell>
                       </TableRow>
@@ -878,19 +878,19 @@ export default function ProjectDetails({ selectedProject, projectPOs, onBack, on
               <div className="space-y-4">
                 <div>
                   <label className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider block mb-1">Project Name</label>
-                  <div className="p-3 bg-muted/40 rounded-xl border border-border text-sm font-bold text-foreground">
+                  <div className="p-3 bg-muted/40 rounded-lg border border-border text-sm font-bold text-foreground">
                     {selectedProject.project}
                   </div>
                 </div>
                 <div>
                   <label className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider block mb-1">Client Name</label>
-                  <div className="p-3 bg-muted/40 rounded-xl border border-border text-sm font-semibold text-foreground">
+                  <div className="p-3 bg-muted/40 rounded-lg border border-border text-sm font-semibold text-foreground">
                     {selectedProject.client || '—'}
                   </div>
                 </div>
                 <div>
                   <label className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider block mb-1">Project Reference Code</label>
-                  <div className="p-3 bg-muted/40 rounded-xl border border-border text-sm font-mono font-bold text-foreground">
+                  <div className="p-3 bg-muted/40 rounded-lg border border-border text-sm font-mono font-bold text-foreground">
                     {selectedProject.project_ref || '—'}
                   </div>
                 </div>
@@ -899,7 +899,7 @@ export default function ProjectDetails({ selectedProject, projectPOs, onBack, on
               <div className="space-y-4">
                 <div>
                   <label className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider block mb-1">Site Address</label>
-                  <div className="p-3 bg-muted/40 rounded-xl border border-border text-sm text-foreground whitespace-pre-line leading-relaxed min-h-[110px]">
+                  <div className="p-3 bg-muted/40 rounded-lg border border-border text-sm text-foreground whitespace-pre-line leading-relaxed min-h-[110px]">
                     {selectedProject.site_address || 'No site address registered.'}
                   </div>
                 </div>
@@ -981,7 +981,7 @@ export default function ProjectDetails({ selectedProject, projectPOs, onBack, on
             </CardHeader>
             <CardContent className="p-6">
               <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                <div className="p-3 bg-muted/30 rounded-xl border border-border">
+                <div className="p-3 bg-muted/30 rounded-lg border border-border">
                   <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block mb-1">
                     Site Address
                   </span>
@@ -990,7 +990,7 @@ export default function ProjectDetails({ selectedProject, projectPOs, onBack, on
                   </p>
                 </div>
 
-                <div className="p-3 bg-muted/30 rounded-xl border border-border">
+                <div className="p-3 bg-muted/30 rounded-lg border border-border">
                   <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block mb-1">
                     GPS Coordinates
                   </span>
@@ -1001,7 +1001,7 @@ export default function ProjectDetails({ selectedProject, projectPOs, onBack, on
                   </p>
                 </div>
 
-                <div className="p-3 bg-muted/30 rounded-xl border border-border">
+                <div className="p-3 bg-muted/30 rounded-lg border border-border">
                   <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block mb-1">
                     Allowed Punch Radius
                   </span>
@@ -1010,7 +1010,7 @@ export default function ProjectDetails({ selectedProject, projectPOs, onBack, on
                   </p>
                 </div>
 
-                <div className="p-3 bg-muted/30 rounded-xl border border-border">
+                <div className="p-3 bg-muted/30 rounded-lg border border-border">
                   <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block mb-1">
                     Geo-Fencing Enforcement
                   </span>
@@ -1066,7 +1066,7 @@ export default function ProjectDetails({ selectedProject, projectPOs, onBack, on
                         <TableRow key={emp.employee_id}>
                           <TableCell className="font-semibold text-foreground text-xs">
                             <div className="flex items-center gap-2.5">
-                              <div className="w-7 h-7 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-500 text-[10px] font-bold overflow-hidden">
+                              <div className="w-7 h-7 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-500 text-[11px] font-bold overflow-hidden">
                                 {emp.photo_url ? (
                                   <img src={emp.photo_url} alt={emp.name} className="w-full h-full object-cover" />
                                 ) : (
@@ -1075,14 +1075,14 @@ export default function ProjectDetails({ selectedProject, projectPOs, onBack, on
                               </div>
                               <div>
                                 <div className="font-bold text-foreground">{emp.name}</div>
-                                <div className="text-[10px] font-mono text-muted-foreground">{emp.employee_id}</div>
+                                <div className="text-[11px] font-mono text-muted-foreground">{emp.employee_id}</div>
                               </div>
                             </div>
                           </TableCell>
                           <TableCell className="text-xs">
                             <div className="font-medium text-foreground">{emp.role_at_site || emp.designation}</div>
                             {emp.is_primary ? (
-                              <span className="text-[10px] text-amber-500 font-medium">Primary Site</span>
+                              <span className="text-[11px] text-amber-500 font-medium">Primary Site</span>
                             ) : null}
                           </TableCell>
                           <TableCell className="text-xs font-mono text-muted-foreground">
@@ -1203,7 +1203,7 @@ export default function ProjectDetails({ selectedProject, projectPOs, onBack, on
                           </TableCell>
                           <TableCell className="text-xs font-medium text-foreground whitespace-nowrap">
                             <div>{rec.employee_name}</div>
-                            <span className="text-[10px] font-mono text-muted-foreground">{rec.employee_id}</span>
+                            <span className="text-[11px] font-mono text-muted-foreground">{rec.employee_id}</span>
                           </TableCell>
                           <TableCell className="text-xs font-mono whitespace-nowrap">
                             {rec.punch_in_time ? new Date(rec.punch_in_time).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true }) : '—'}
@@ -1230,7 +1230,7 @@ export default function ProjectDetails({ selectedProject, projectPOs, onBack, on
                                     src: rec.punch_in_selfie
                                   })}
                                   title="View Punch In Selfie"
-                                  className="px-1.5 py-1 rounded bg-muted hover:bg-muted/80 text-foreground cursor-pointer flex items-center gap-0.5 text-[10px]"
+                                  className="px-1.5 py-1 rounded bg-muted hover:bg-muted/80 text-foreground cursor-pointer flex items-center gap-0.5 text-[11px]"
                                 >
                                   <Camera className="w-3.5 h-3.5 text-emerald-500" />
                                   <span className="font-semibold text-emerald-600 dark:text-emerald-400">In</span>
@@ -1243,7 +1243,7 @@ export default function ProjectDetails({ selectedProject, projectPOs, onBack, on
                                     src: rec.punch_out_selfie
                                   })}
                                   title="View Punch Out Selfie"
-                                  className="px-1.5 py-1 rounded bg-muted hover:bg-muted/80 text-foreground cursor-pointer flex items-center gap-0.5 text-[10px]"
+                                  className="px-1.5 py-1 rounded bg-muted hover:bg-muted/80 text-foreground cursor-pointer flex items-center gap-0.5 text-[11px]"
                                 >
                                   <Camera className="w-3.5 h-3.5 text-indigo-500" />
                                   <span className="font-semibold text-indigo-600 dark:text-indigo-400">Out</span>
@@ -1258,7 +1258,7 @@ export default function ProjectDetails({ selectedProject, projectPOs, onBack, on
                                     title: `${rec.employee_name} — Punch In Location`
                                   })}
                                   title="View Punch In GPS Location Map"
-                                  className="px-1.5 py-1 rounded bg-muted hover:bg-muted/80 text-foreground cursor-pointer flex items-center gap-0.5 text-[10px]"
+                                  className="px-1.5 py-1 rounded bg-muted hover:bg-muted/80 text-foreground cursor-pointer flex items-center gap-0.5 text-[11px]"
                                 >
                                   <MapPin className="w-3.5 h-3.5 text-emerald-500" />
                                   <span className="font-semibold text-emerald-600 dark:text-emerald-400">In Map</span>
@@ -1273,7 +1273,7 @@ export default function ProjectDetails({ selectedProject, projectPOs, onBack, on
                                     title: `${rec.employee_name} — Punch Out Location`
                                   })}
                                   title="View Punch Out GPS Location Map"
-                                  className="px-1.5 py-1 rounded bg-muted hover:bg-muted/80 text-foreground cursor-pointer flex items-center gap-0.5 text-[10px]"
+                                  className="px-1.5 py-1 rounded bg-muted hover:bg-muted/80 text-foreground cursor-pointer flex items-center gap-0.5 text-[11px]"
                                 >
                                   <MapPin className="w-3.5 h-3.5 text-indigo-500" />
                                   <span className="font-semibold text-indigo-600 dark:text-indigo-400">Out Map</span>
@@ -1384,7 +1384,7 @@ export default function ProjectDetails({ selectedProject, projectPOs, onBack, on
               <select
                 value={geofenceForm.is_mandatory}
                 onChange={(e) => setGeofenceForm({ ...geofenceForm, is_mandatory: parseInt(e.target.value, 10) })}
-                className="w-full text-xs p-2 rounded-xl bg-card border border-border"
+                className="w-full text-xs p-2 rounded-lg bg-card border border-border"
               >
                 <option value={1}>Mandatory (Block out-of-site)</option>
                 <option value={0}>Flexible (Flag for review)</option>
@@ -1450,7 +1450,7 @@ export default function ProjectDetails({ selectedProject, projectPOs, onBack, on
                     src={`https://www.openstreetmap.org/export/embed.html?bbox=${minLng},${minLat},${maxLng},${maxLat}&layer=mapnik&marker=${numLat.toFixed(6)},${numLng.toFixed(6)}`}
                   />
                 </div>
-                <div className="p-3 bg-muted/40 rounded-xl border border-border text-xs space-y-1">
+                <div className="p-3 bg-muted/40 rounded-lg border border-border text-xs space-y-1">
                   <div className="font-semibold text-foreground">{workforceMapModal.address}</div>
                   <div className="text-muted-foreground font-mono text-[11px]">
                     Coordinates: {numLat.toFixed(6)}, {numLng.toFixed(6)}
@@ -1498,7 +1498,7 @@ export default function ProjectDetails({ selectedProject, projectPOs, onBack, on
                   Client
                 </label>
                 {clientsList.length > 0 && (
-                  <span className="text-[10px] text-muted-foreground">
+                  <span className="text-[11px] text-muted-foreground">
                     {clientsList.length} clients available
                   </span>
                 )}
@@ -1587,7 +1587,7 @@ export default function ProjectDetails({ selectedProject, projectPOs, onBack, on
           <div className="pt-2 border-t border-border">
             <label className="text-xs text-muted-foreground font-semibold mb-1 block">Site Address</label>
             <textarea
-              className="w-full bg-card border border-border rounded-xl p-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-amber-500 transition-all resize-none"
+              className="w-full bg-card border border-border rounded-lg p-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-amber-500 transition-all resize-none"
               rows="3"
               value={editSiteAddress}
               onChange={(e) => setEditSiteAddress(e.target.value)}

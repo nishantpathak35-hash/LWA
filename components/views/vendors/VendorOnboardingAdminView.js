@@ -161,7 +161,7 @@ export default function VendorOnboardingAdminView({ onVendorApproved }) {
         </div>
 
         <div className="flex items-center gap-2">
-          <div className="flex items-center p-1 bg-muted/60 border border-border rounded-xl">
+          <div className="flex items-center p-1 bg-muted/60 border border-border rounded-lg">
             <button
               onClick={() => setSubTab('submissions')}
               className={`px-3 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer ${
@@ -232,11 +232,11 @@ export default function VendorOnboardingAdminView({ onVendorApproved }) {
                         </TableCell>
                         <TableCell className="text-xs">
                           <div className="flex items-center gap-1.5">
-                            <Badge variant={isExpired ? 'inactive' : 'success'} className="text-[10px] font-bold">
+                            <Badge variant={isExpired ? 'inactive' : 'success'} className="text-[11px] font-bold">
                               {isExpired ? 'Expired' : inv.status || 'Active'}
                             </Badge>
                             {inv.expires_at && !isExpired && (
-                              <span className="text-[10px] text-muted-foreground">
+                              <span className="text-[11px] text-muted-foreground">
                                 Expires {new Date(inv.expires_at).toLocaleDateString('en-IN')}
                               </span>
                             )}
@@ -307,18 +307,18 @@ export default function VendorOnboardingAdminView({ onVendorApproved }) {
                   <TableRow key={sub.submission_id} className="border-b border-border/50 hover:bg-muted/30 transition-colors">
                     <TableCell className="text-xs font-semibold text-foreground">
                       <div>{sub.legal_name}</div>
-                      {sub.trade_name && <div className="text-[10px] text-muted-foreground font-normal">{sub.trade_name}</div>}
+                      {sub.trade_name && <div className="text-[11px] text-muted-foreground font-normal">{sub.trade_name}</div>}
                     </TableCell>
                     <TableCell className="text-xs text-foreground">
                       <div>{sub.email}</div>
-                      <div className="text-[10px] text-muted-foreground">{sub.primary_contact_name} ({sub.primary_contact_no})</div>
+                      <div className="text-[11px] text-muted-foreground">{sub.primary_contact_name} ({sub.primary_contact_no})</div>
                     </TableCell>
                     <TableCell className="text-xs font-mono text-foreground">
                       <div>GST: {sub.gstin || '—'}</div>
-                      <div className="text-[10px] text-muted-foreground">PAN: {sub.pan || '—'}</div>
+                      <div className="text-[11px] text-muted-foreground">PAN: {sub.pan || '—'}</div>
                     </TableCell>
                     <TableCell className="text-xs">
-                      <Badge variant="outline" className="text-[10px] border-border text-muted-foreground font-semibold">
+                      <Badge variant="outline" className="text-[11px] border-border text-muted-foreground font-semibold">
                         {sub.document_count || 0} File(s)
                       </Badge>
                     </TableCell>
@@ -345,21 +345,21 @@ export default function VendorOnboardingAdminView({ onVendorApproved }) {
           <div className="space-y-6">
 
             {actionError && (
-              <div className="p-3 bg-rose-500/10 border border-rose-500/20 rounded-xl text-xs text-rose-400 flex items-center gap-2">
+              <div className="p-3 bg-rose-500/10 border border-rose-500/20 rounded-lg text-xs text-rose-400 flex items-center gap-2">
                 <ShieldAlert className="w-4 h-4 flex-shrink-0" />
                 <span>{actionError}</span>
               </div>
             )}
 
             {loadingDetails ? (
-              <div className="py-12 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
+              <div className="py-12 text-center text-xs text-muted-foreground flex items-center justify-center gap-2">
                 <Loader2 className="w-4 h-4 animate-spin text-amber-400" /> Fetching detailed submission data & attachment links...
               </div>
             ) : reviewReady && (
               <>
                 {/* Duplicate Warning */}
                 {reviewDetails.duplicateMatch && (
-                  <div className="p-3 bg-amber-500/10 border border-amber-500/20 rounded-xl text-xs text-amber-300 space-y-1">
+                  <div className="p-3 bg-amber-500/10 border border-amber-500/20 rounded-lg text-xs text-amber-300 space-y-1">
                     <div className="font-bold flex items-center gap-1.5">
                       <AlertTriangle className="w-4 h-4 text-amber-400" /> Potential Duplicate Vendor Match Found
                     </div>
@@ -370,28 +370,28 @@ export default function VendorOnboardingAdminView({ onVendorApproved }) {
                 {/* Grid Info */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                   {/* Company Details */}
-                  <div className="p-3 bg-slate-900 border border-slate-800 rounded-xl space-y-2">
-                    <h4 className="font-bold text-amber-400 border-b border-slate-800 pb-1">Company Details</h4>
-                    <p><span className="text-slate-400">Legal Name:</span> <strong className="text-slate-200">{reviewDetails.submission.legal_name}</strong></p>
-                    <p><span className="text-slate-400">Trade Name:</span> <strong className="text-slate-200">{reviewDetails.submission.trade_name || '—'}</strong></p>
-                    <p><span className="text-slate-400">GSTIN:</span> <strong className="text-slate-200 font-mono">{reviewDetails.submission.gstin || '—'}</strong></p>
-                    <p><span className="text-slate-400">PAN:</span> <strong className="text-slate-200 font-mono">{reviewDetails.submission.pan || '—'}</strong></p>
-                    <p><span className="text-slate-400">Address:</span> <strong className="text-slate-200">{[reviewDetails.submission.address, reviewDetails.submission.city, reviewDetails.submission.state, reviewDetails.submission.pincode].filter(Boolean).join(', ') || '—'}</strong></p>
+                  <div className="p-3 bg-card border border-border rounded-lg space-y-2">
+                    <h4 className="font-bold text-amber-400 border-b border-border pb-1">Company Details</h4>
+                    <p><span className="text-muted-foreground">Legal Name:</span> <strong className="text-foreground">{reviewDetails.submission.legal_name}</strong></p>
+                    <p><span className="text-muted-foreground">Trade Name:</span> <strong className="text-foreground">{reviewDetails.submission.trade_name || '—'}</strong></p>
+                    <p><span className="text-muted-foreground">GSTIN:</span> <strong className="text-foreground font-mono">{reviewDetails.submission.gstin || '—'}</strong></p>
+                    <p><span className="text-muted-foreground">PAN:</span> <strong className="text-foreground font-mono">{reviewDetails.submission.pan || '—'}</strong></p>
+                    <p><span className="text-muted-foreground">Address:</span> <strong className="text-foreground">{[reviewDetails.submission.address, reviewDetails.submission.city, reviewDetails.submission.state, reviewDetails.submission.pincode].filter(Boolean).join(', ') || '—'}</strong></p>
                   </div>
 
                   {/* Contact & Banking */}
-                  <div className="p-3 bg-slate-900 border border-slate-800 rounded-xl space-y-2">
-                    <h4 className="font-bold text-amber-400 border-b border-slate-800 pb-1">Contact & Banking Info</h4>
-                    <p><span className="text-slate-400">Primary Contact:</span> <strong className="text-slate-200">{reviewDetails.submission.primary_contact_name} ({reviewDetails.submission.primary_contact_no})</strong></p>
-                    <p><span className="text-slate-400">Accounts Contact:</span> <strong className="text-slate-200">{reviewDetails.submission.accounts_contact_name || '—'}</strong></p>
-                    <p><span className="text-slate-400">Bank Name:</span> <strong className="text-slate-200">{reviewDetails.submission.bank_name || '—'}</strong></p>
-                    <p><span className="text-slate-400">Account No:</span> <strong className="text-slate-200 font-mono">{reviewDetails.submission.bank_account || '—'}</strong></p>
-                    <p><span className="text-slate-400">IFSC / Branch:</span> <strong className="text-slate-200 font-mono">{reviewDetails.submission.ifsc || '—'} ({reviewDetails.submission.branch || '—'})</strong></p>
+                  <div className="p-3 bg-card border border-border rounded-lg space-y-2">
+                    <h4 className="font-bold text-amber-400 border-b border-border pb-1">Contact & Banking Info</h4>
+                    <p><span className="text-muted-foreground">Primary Contact:</span> <strong className="text-foreground">{reviewDetails.submission.primary_contact_name} ({reviewDetails.submission.primary_contact_no})</strong></p>
+                    <p><span className="text-muted-foreground">Accounts Contact:</span> <strong className="text-foreground">{reviewDetails.submission.accounts_contact_name || '—'}</strong></p>
+                    <p><span className="text-muted-foreground">Bank Name:</span> <strong className="text-foreground">{reviewDetails.submission.bank_name || '—'}</strong></p>
+                    <p><span className="text-muted-foreground">Account No:</span> <strong className="text-foreground font-mono">{reviewDetails.submission.bank_account || '—'}</strong></p>
+                    <p><span className="text-muted-foreground">IFSC / Branch:</span> <strong className="text-foreground font-mono">{reviewDetails.submission.ifsc || '—'} ({reviewDetails.submission.branch || '—'})</strong></p>
                   </div>
                 </div>
 
                 {/* Submitted Documents */}
-                <div className="p-3 bg-card border border-border rounded-xl space-y-2">
+                <div className="p-3 bg-card border border-border rounded-lg space-y-2">
                   <h4 className="font-bold text-foreground border-b border-border pb-1 text-xs flex items-center gap-1.5">
                     <FileText className="w-3.5 h-3.5 text-amber-500" /> Submitted Documents
                   </h4>
@@ -406,7 +406,7 @@ export default function VendorOnboardingAdminView({ onVendorApproved }) {
                           <div key={idx} className="flex items-center justify-between text-xs p-2.5 bg-muted/40 rounded-lg border border-border gap-3">
                             <div className="min-w-0">
                               <div className="font-semibold text-foreground truncate">{doc.file_name}</div>
-                              <div className="text-[10px] text-muted-foreground mt-0.5">
+                              <div className="text-[11px] text-muted-foreground mt-0.5">
                                 {doc.file_type || 'File'}{fileSizeKB ? ` · ${fileSizeKB}` : ''}{doc.uploaded_by ? ` · by ${doc.uploaded_by}` : ''}
                               </div>
                             </div>
@@ -421,7 +421,7 @@ export default function VendorOnboardingAdminView({ onVendorApproved }) {
                                 <Download className="w-3 h-3" /> View / Download
                               </a>
                             ) : (
-                              <span className="text-[10px] text-muted-foreground italic flex-shrink-0">No preview</span>
+                              <span className="text-[11px] text-muted-foreground italic flex-shrink-0">No preview</span>
                             )}
                           </div>
                         );
@@ -431,32 +431,32 @@ export default function VendorOnboardingAdminView({ onVendorApproved }) {
                 </div>
 
                 {/* Portal Access Setting */}
-                <div className="p-4 bg-amber-500/10 border border-amber-500/20 rounded-xl space-y-2 text-xs">
-                  <label className="flex items-center gap-2 cursor-pointer font-bold text-slate-200">
+                <div className="p-4 bg-amber-500/10 border border-amber-500/20 rounded-lg space-y-2 text-xs">
+                  <label className="flex items-center gap-2 cursor-pointer font-bold text-foreground">
                     <input
                       type="checkbox"
                       checked={grantPortalAccess}
                       onChange={e => setGrantPortalAccess(e.target.checked)}
-                      className="rounded border-slate-700 bg-slate-950 text-amber-500 focus:ring-amber-400"
+                      className="rounded border-border bg-background text-amber-500 focus:ring-amber-400"
                     />
                     <span>Grant B2B Vendor Portal Access upon Approval</span>
                   </label>
-                  <p className="text-[11px] text-slate-400 pl-6">
-                    If checked, portal user credentials will be generated and a Portal Welcome Email containing access instructions will be sent to <strong className="text-slate-200">{reviewDetails.submission.email}</strong>.
+                  <p className="text-[11px] text-muted-foreground pl-6">
+                    If checked, portal user credentials will be generated and a Portal Welcome Email containing access instructions will be sent to <strong className="text-foreground">{reviewDetails.submission.email}</strong>.
                     If unchecked, the vendor will be onboarded into the Vendor Master with Portal Access <strong className="text-amber-400">Disabled</strong>.
                   </p>
                 </div>
 
                 {/* Rejection Form Box */}
                 {showRejectForm && (
-                  <div className="p-3 bg-rose-500/10 border border-rose-500/20 rounded-xl space-y-2 text-xs">
+                  <div className="p-3 bg-rose-500/10 border border-rose-500/20 rounded-lg space-y-2 text-xs">
                     <label className="font-semibold text-rose-300">Rejection Reason *</label>
                     <Textarea
                       value={rejectionReason}
                       onChange={e => setRejectionReason(e.target.value)}
                       placeholder="Specify required corrections or reason for rejection..."
                       rows={2}
-                      className="bg-slate-950 border-slate-800 text-xs"
+                      className="bg-background border-border text-xs"
                     />
                   </div>
                 )}
@@ -464,7 +464,7 @@ export default function VendorOnboardingAdminView({ onVendorApproved }) {
             )}
 
             {/* Actions */}
-            <div className="flex items-center justify-between pt-4 border-t border-slate-800">
+            <div className="flex items-center justify-between pt-4 border-t border-border">
               <Button type="button" variant="ghost" onClick={() => setSelectedSubmission(null)} className="text-xs">
                 Cancel
               </Button>

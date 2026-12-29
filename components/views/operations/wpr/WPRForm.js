@@ -109,16 +109,16 @@ export default function WPRForm({ onNavigate }) {
 
   return (
     <form onSubmit={handleSave} className="space-y-6">
-      <Card className="bg-slate-900/50 border-slate-800">
+      <Card className="bg-card/50 border-border">
         <CardContent className="p-6 space-y-4">
-          <h2 className="text-lg font-semibold text-slate-200">Configure WPR Range</h2>
+          <h2 className="text-lg font-semibold text-foreground">Configure WPR Range</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="space-y-1">
-              <label className="text-xs text-slate-400">Select Project</label>
+              <label className="text-xs text-muted-foreground">Select Project</label>
               <select
                 value={formData.project}
                 onChange={e => setFormData({ ...formData, project: e.target.value })}
-                className="w-full bg-slate-950 border border-slate-800 rounded px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-gold"
+                className="w-full bg-background border border-border rounded px-3 py-2 text-sm text-foreground focus:outline-none focus:border-gold"
                 required
               >
                 <option value="">Select Project</option>
@@ -126,22 +126,22 @@ export default function WPRForm({ onNavigate }) {
               </select>
             </div>
             <div className="space-y-1">
-              <label className="text-xs text-slate-400">Week Start</label>
+              <label className="text-xs text-muted-foreground">Week Start</label>
               <input
                 type="date"
                 value={formData.week_start}
                 onChange={e => setFormData({ ...formData, week_start: e.target.value })}
-                className="w-full bg-slate-950 border border-slate-800 rounded px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-gold"
+                className="w-full bg-background border border-border rounded px-3 py-2 text-sm text-foreground focus:outline-none focus:border-gold"
                 required
               />
             </div>
             <div className="space-y-1">
-              <label className="text-xs text-slate-400">Week End</label>
+              <label className="text-xs text-muted-foreground">Week End</label>
               <input
                 type="date"
                 value={formData.week_end}
                 onChange={e => setFormData({ ...formData, week_end: e.target.value })}
-                className="w-full bg-slate-950 border border-slate-800 rounded px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-gold"
+                className="w-full bg-background border border-border rounded px-3 py-2 text-sm text-foreground focus:outline-none focus:border-gold"
                 required
               />
             </div>
@@ -166,43 +166,43 @@ export default function WPRForm({ onNavigate }) {
           <div className="lg:col-span-2 space-y-6">
             {/* Warning if 0 DPRs */}
             {aggResult.dprsCount === 0 && (
-              <div className="bg-amber-500/10 border border-amber-500/20 text-amber-300 p-4 rounded-xl flex items-start gap-3">
+              <div className="bg-amber-500/10 border border-amber-500/20 text-amber-300 p-4 rounded-lg flex items-start gap-3">
                 <AlertTriangle className="w-5 h-5 flex-shrink-0" />
                 <div>
                   <h4 className="font-semibold text-xs">No Underlying DPRs Found</h4>
-                  <p className="text-[10px] mt-1 font-normal">There are 0 DPRs recorded for this project during the selected week. Aggregated actual progress defaults to 0%.</p>
+                  <p className="text-[11px] mt-1 font-normal">There are 0 DPRs recorded for this project during the selected week. Aggregated actual progress defaults to 0%.</p>
                 </div>
               </div>
             )}
 
             {/* Metrics */}
-            <Card className="bg-slate-900/40 border-slate-800">
+            <Card className="bg-card/40 border-border">
               <CardContent className="p-5 space-y-4">
-                <h3 className="text-md font-semibold text-slate-200">Progress Metrics</h3>
+                <h3 className="text-md font-semibold text-foreground">Progress Metrics</h3>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div className="space-y-1">
-                    <label className="text-xs text-slate-400">Planned Progress (%)</label>
+                    <label className="text-xs text-muted-foreground">Planned Progress (%)</label>
                     <input
                       type="number"
                       value={formData.planned_progress}
                       onChange={e => setFormData({ ...formData, planned_progress: parseFloat(e.target.value) || 0 })}
-                      className="w-full bg-slate-950 border border-slate-800 rounded px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-gold"
+                      className="w-full bg-background border border-border rounded px-3 py-2 text-sm text-foreground focus:outline-none focus:border-gold"
                     />
-                    <p className="text-[10px] text-slate-500 font-normal">Suggested from schedule milestones.</p>
+                    <p className="text-[11px] text-muted-foreground font-normal">Suggested from schedule milestones.</p>
                   </div>
                   <div className="space-y-1">
-                    <label className="text-xs text-slate-400">Actual Progress (%)</label>
+                    <label className="text-xs text-muted-foreground">Actual Progress (%)</label>
                     <input
                       type="number"
                       value={formData.actual_progress}
                       onChange={e => setFormData({ ...formData, actual_progress: parseFloat(e.target.value) || 0 })}
-                      className="w-full bg-slate-950 border border-slate-800 rounded px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-gold"
+                      className="w-full bg-background border border-border rounded px-3 py-2 text-sm text-foreground focus:outline-none focus:border-gold"
                     />
-                    <p className="text-[10px] text-slate-500 font-normal">Suggested average from floor task progress.</p>
+                    <p className="text-[11px] text-muted-foreground font-normal">Suggested average from floor task progress.</p>
                   </div>
                   <div className="space-y-1">
-                    <label className="text-xs text-slate-400">Variance</label>
-                    <div className="bg-slate-950 border border-slate-800 rounded px-3 py-2 text-sm text-slate-300 font-semibold">
+                    <label className="text-xs text-muted-foreground">Variance</label>
+                    <div className="bg-background border border-border rounded px-3 py-2 text-sm text-foreground/80 font-semibold">
                       {variance > 0 ? `+${variance}` : variance}% 
                       <span className={`ml-2 text-xs font-normal ${variance < -5 ? 'text-red-400' : variance > 5 ? 'text-emerald-400' : 'text-blue-400'}`}>
                         ({variance < -5 ? 'Behind' : variance > 5 ? 'Ahead' : 'On Track'})
@@ -214,38 +214,38 @@ export default function WPRForm({ onNavigate }) {
             </Card>
 
             {/* Narrative summary */}
-            <Card className="bg-slate-900/40 border-slate-800">
+            <Card className="bg-card/40 border-border">
               <CardContent className="p-5 space-y-2">
-                <label className="text-xs font-semibold text-slate-300">Narrative Summary</label>
+                <label className="text-xs font-semibold text-foreground/80">Narrative Summary</label>
                 <textarea
                   placeholder="Explain weekly delays, milestones achieved, or specific requirements..."
                   value={formData.summary_text}
                   onChange={e => setFormData({ ...formData, summary_text: e.target.value })}
                   rows={4}
-                  className="w-full bg-slate-950 border border-slate-800 rounded px-3 py-2 text-sm text-slate-200 focus:border-gold outline-none"
+                  className="w-full bg-background border border-border rounded px-3 py-2 text-sm text-foreground focus:border-gold outline-none"
                 />
               </CardContent>
             </Card>
 
             {/* Photo Pairing (3D Render vs Site Photo) */}
-            <Card className="bg-slate-900/40 border-slate-800">
+            <Card className="bg-card/40 border-border">
               <CardContent className="p-5 space-y-4">
-                <h3 className="text-md font-semibold text-slate-200">Paired Media Preview</h3>
+                <h3 className="text-md font-semibold text-foreground">Paired Media Preview</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {/* 3D Render Image */}
                   <div className="space-y-2">
                     <div className="flex justify-between items-center">
-                      <span className="text-xs font-semibold text-slate-300">3D Design Render</span>
-                      <label className="text-[10px] text-primary cursor-pointer hover:underline">
+                      <span className="text-xs font-semibold text-foreground/80">3D Design Render</span>
+                      <label className="text-[11px] text-primary cursor-pointer hover:underline">
                         Upload Render
                         <input type="file" accept="image/*" onChange={e => handleImageUpload(e, 'render_image_url')} className="hidden" />
                       </label>
                     </div>
-                    <div className="bg-slate-950 border border-slate-800 rounded-lg p-2 h-48 flex justify-center items-center overflow-hidden relative">
+                    <div className="bg-background border border-border rounded-lg p-2 h-48 flex justify-center items-center overflow-hidden relative">
                       {formData.render_image_url ? (
                         <img src={formData.render_image_url} alt="3D Render" className="w-full h-full object-cover rounded" />
                       ) : (
-                        <span className="text-xs text-slate-500">No 3D Render Image selected or uploaded</span>
+                        <span className="text-xs text-muted-foreground">No 3D Render Image selected or uploaded</span>
                       )}
                     </div>
                   </div>
@@ -253,17 +253,17 @@ export default function WPRForm({ onNavigate }) {
                   {/* Actual Site Photo */}
                   <div className="space-y-2">
                     <div className="flex justify-between items-center">
-                      <span className="text-xs font-semibold text-slate-300">Actual Site Photo</span>
-                      <label className="text-[10px] text-primary cursor-pointer hover:underline">
+                      <span className="text-xs font-semibold text-foreground/80">Actual Site Photo</span>
+                      <label className="text-[11px] text-primary cursor-pointer hover:underline">
                         Upload Photo
                         <input type="file" accept="image/*" onChange={e => handleImageUpload(e, 'actual_image_url')} className="hidden" />
                       </label>
                     </div>
-                    <div className="bg-slate-950 border border-slate-800 rounded-lg p-2 h-48 flex justify-center items-center overflow-hidden relative">
+                    <div className="bg-background border border-border rounded-lg p-2 h-48 flex justify-center items-center overflow-hidden relative">
                       {formData.actual_image_url ? (
                         <img src={formData.actual_image_url} alt="Site Progress" className="w-full h-full object-cover rounded" />
                       ) : (
-                        <span className="text-xs text-slate-500">No Site Photo selected</span>
+                        <span className="text-xs text-muted-foreground">No Site Photo selected</span>
                       )}
                     </div>
                   </div>
@@ -271,8 +271,8 @@ export default function WPRForm({ onNavigate }) {
 
                 {/* DPR Photos list to choose from */}
                 {aggResult.photos && aggResult.photos.length > 0 && (
-                  <div className="space-y-2 pt-2 border-t border-slate-800/60">
-                    <span className="text-xs font-semibold text-slate-400 block">Select from this week's DPR photo uploads:</span>
+                  <div className="space-y-2 pt-2 border-t border-border">
+                    <span className="text-xs font-semibold text-muted-foreground block">Select from this week's DPR photo uploads:</span>
                     <div className="flex overflow-x-auto gap-3 py-2 hide-scrollbar">
                       {aggResult.photos.map((ph, pIdx) => (
                         <button
@@ -280,7 +280,7 @@ export default function WPRForm({ onNavigate }) {
                           type="button"
                           onClick={() => setFormData(prev => ({ ...prev, actual_image_url: ph.url }))}
                           className={`flex-shrink-0 w-24 h-24 rounded overflow-hidden border-2 relative ${
-                            formData.actual_image_url === ph.url ? 'border-gold' : 'border-slate-800'
+                            formData.actual_image_url === ph.url ? 'border-gold' : 'border-border'
                           }`}
                         >
                           <img src={ph.url} alt="DPR Log" className="w-full h-full object-cover" />
@@ -294,17 +294,17 @@ export default function WPRForm({ onNavigate }) {
           </div>
 
           <div className="space-y-6">
-            <Card className="bg-slate-900/40 border-slate-800">
+            <Card className="bg-card/40 border-border">
               <CardContent className="p-4 space-y-4">
-                <h3 className="text-md font-semibold text-slate-200 border-b border-slate-800 pb-2">Generate Report</h3>
-                <div className="space-y-2 text-xs text-slate-400">
+                <h3 className="text-md font-semibold text-foreground border-b border-border pb-2">Generate Report</h3>
+                <div className="space-y-2 text-xs text-muted-foreground">
                   <div>
-                    <span className="block text-slate-500">Underlying DPRs Fetched</span>
-                    <span className="text-slate-200 font-semibold text-sm">{aggResult.dprsCount} reports</span>
+                    <span className="block text-muted-foreground">Underlying DPRs Fetched</span>
+                    <span className="text-foreground font-semibold text-sm">{aggResult.dprsCount} reports</span>
                   </div>
                   <div>
-                    <span className="block text-slate-500">Target period</span>
-                    <span className="text-slate-200 font-medium">{formData.week_start} to {formData.week_end}</span>
+                    <span className="block text-muted-foreground">Target period</span>
+                    <span className="text-foreground font-medium">{formData.week_start} to {formData.week_end}</span>
                   </div>
                 </div>
                 <Button

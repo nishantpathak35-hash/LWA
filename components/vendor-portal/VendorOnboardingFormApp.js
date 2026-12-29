@@ -175,10 +175,10 @@ export default function VendorOnboardingFormApp({ token }) {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4">
+      <div className="min-h-screen bg-background text-foreground flex items-center justify-center p-4">
         <div className="text-center space-y-4">
           <Loader2 className="w-10 h-10 animate-spin text-amber-500 mx-auto" />
-          <p className="text-sm font-medium text-slate-400">Verifying secure onboarding link...</p>
+          <p className="text-sm font-medium text-muted-foreground">Verifying secure onboarding link...</p>
         </div>
       </div>
     );
@@ -186,22 +186,22 @@ export default function VendorOnboardingFormApp({ token }) {
 
   if (formSuccess) {
     return (
-      <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4 select-none">
-        <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-8 text-center space-y-6 shadow-2xl">
+      <div className="min-h-screen bg-background text-foreground flex items-center justify-center p-4 select-none">
+        <div className="w-full max-w-md bg-card border border-border rounded-2xl p-8 text-center space-y-6 shadow-2xl">
           <div className="w-16 h-16 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 rounded-full flex items-center justify-center mx-auto">
             <CheckCircle2 className="w-8 h-8" />
           </div>
           <div className="space-y-2">
-            <h2 className="text-xl font-bold text-slate-100">Onboarding Submitted!</h2>
-            <p className="text-xs text-slate-400 leading-relaxed">
+            <h2 className="text-xl font-bold text-foreground">Onboarding Submitted!</h2>
+            <p className="text-xs text-muted-foreground leading-relaxed">
               Thank you for completing your vendor onboarding registration with <strong className="text-amber-400">LUXEWORX ATELIER</strong>.
             </p>
           </div>
-          <div className="p-4 bg-slate-950/60 rounded-xl border border-slate-800 text-left text-xs text-slate-300 space-y-1">
-            <p><span className="text-slate-400">Company:</span> <strong>{formData.legalName}</strong></p>
-            <p><span className="text-slate-400">Status:</span> <span className="text-amber-400 font-semibold">Under Review</span></p>
+          <div className="p-4 bg-background/60 rounded-lg border border-border text-left text-xs text-foreground/80 space-y-1">
+            <p><span className="text-muted-foreground">Company:</span> <strong>{formData.legalName}</strong></p>
+            <p><span className="text-muted-foreground">Status:</span> <span className="text-amber-400 font-semibold">Under Review</span></p>
           </div>
-          <p className="text-[11px] text-slate-400">Our procurement team will review your registration and documentation. You will receive an update via email.</p>
+          <p className="text-[11px] text-muted-foreground">Our procurement team will review your registration and documentation. You will receive an update via email.</p>
         </div>
       </div>
     );
@@ -209,16 +209,16 @@ export default function VendorOnboardingFormApp({ token }) {
 
   if (!tokenStatus?.isValid) {
     return (
-      <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4 select-none">
-        <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-8 text-center space-y-6 shadow-2xl">
+      <div className="min-h-screen bg-background text-foreground flex items-center justify-center p-4 select-none">
+        <div className="w-full max-w-md bg-card border border-border rounded-2xl p-8 text-center space-y-6 shadow-2xl">
           <div className="w-16 h-16 bg-rose-500/10 border border-rose-500/20 text-rose-400 rounded-full flex items-center justify-center mx-auto">
             <AlertCircle className="w-8 h-8" />
           </div>
           <div className="space-y-2">
-            <h2 className="text-xl font-bold text-slate-100">
+            <h2 className="text-xl font-bold text-foreground">
               {tokenStatus?.isExpired ? 'Invitation Link Expired' : (tokenStatus?.isCompleted ? 'Registration Completed' : 'Invalid Link')}
             </h2>
-            <p className="text-xs text-slate-400 leading-relaxed">
+            <p className="text-xs text-muted-foreground leading-relaxed">
               {tokenStatus?.isExpired
                 ? 'This onboarding link has expired. Please contact procurement to request a new invitation link.'
                 : (tokenStatus?.isCompleted
@@ -240,13 +240,13 @@ export default function VendorOnboardingFormApp({ token }) {
   ];
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans select-none">
+    <div className="min-h-screen bg-background text-foreground flex flex-col font-sans select-none">
       {/* Top Header */}
-      <header className="bg-slate-900/80 border-b border-slate-800/80 px-6 py-4 flex items-center justify-between backdrop-blur">
+      <header className="bg-card/80 border-b border-border px-6 py-4 flex items-center justify-between ">
         <BrandIdentity title="LWA VENDOR ONBOARDING" subtitle="LUXEWORX ATELIER INTERIORS" size="sm" />
         <div className="text-right">
-          <p className="text-xs font-semibold text-slate-200">{tokenStatus.invitation?.email}</p>
-          <p className="text-[10px] text-amber-400 font-medium">Invited Partner Registration</p>
+          <p className="text-xs font-semibold text-foreground">{tokenStatus.invitation?.email}</p>
+          <p className="text-[11px] text-amber-400 font-medium">Invited Partner Registration</p>
         </div>
       </header>
 
@@ -254,24 +254,24 @@ export default function VendorOnboardingFormApp({ token }) {
       <div className="flex-1 max-w-4xl w-full mx-auto p-4 sm:p-6 space-y-6">
 
         {/* Step Indicator */}
-        <div className="bg-slate-900/40 border border-slate-800/80 rounded-2xl p-4 flex justify-between items-center overflow-x-auto custom-scrollbar">
+        <div className="bg-card/40 border border-border rounded-2xl p-4 flex justify-between items-center overflow-x-auto custom-scrollbar">
           {steps.map((s, idx) => {
             const Icon = s.icon;
             const isActive = currentStep === s.num;
             const isDone = currentStep > s.num;
             return (
               <div key={s.num} className="flex items-center gap-2 px-2 shrink-0">
-                <div className={`w-8 h-8 rounded-xl font-bold flex items-center justify-center text-xs transition-colors ${
+                <div className={`w-8 h-8 rounded-lg font-bold flex items-center justify-center text-xs transition-colors ${
                   isDone ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' :
                   isActive ? 'bg-amber-500 text-slate-950 border border-amber-400 shadow-md shadow-amber-500/20' :
-                  'bg-slate-800/50 text-slate-400 border border-slate-800'
+                  'bg-muted/50 text-muted-foreground border border-border'
                 }`}>
                   {isDone ? <CheckCircle2 className="w-4 h-4" /> : <Icon className="w-4 h-4" />}
                 </div>
-                <span className={`text-xs font-medium hidden sm:inline ${isActive ? 'text-slate-100 font-bold' : isDone ? 'text-emerald-400' : 'text-slate-400'}`}>
+                <span className={`text-xs font-medium hidden sm:inline ${isActive ? 'text-foreground font-bold' : isDone ? 'text-emerald-400' : 'text-muted-foreground'}`}>
                   {s.label}
                 </span>
-                {idx < steps.length - 1 && <div className="w-4 sm:w-8 h-px bg-slate-800 ml-2" />}
+                {idx < steps.length - 1 && <div className="w-4 sm:w-8 h-px bg-muted ml-2" />}
               </div>
             );
           })}
@@ -279,16 +279,16 @@ export default function VendorOnboardingFormApp({ token }) {
 
         {/* Error Banner */}
         {errorMessage && (
-          <div className="p-3 bg-rose-500/10 border border-rose-500/20 rounded-xl text-xs text-rose-400 flex items-center gap-2">
+          <div className="p-3 bg-rose-500/10 border border-rose-500/20 rounded-lg text-xs text-rose-400 flex items-center gap-2">
             <AlertCircle className="w-4 h-4 flex-shrink-0" />
             <span>{errorMessage}</span>
           </div>
         )}
 
         {/* Form Body */}
-        <Card className="bg-slate-900/60 border-slate-800 backdrop-blur shadow-2xl">
-          <CardHeader className="border-b border-slate-800/60 py-4 px-6">
-            <CardTitle className="text-base font-bold text-slate-100 flex items-center gap-2">
+        <Card className="bg-card/60 border-border shadow-2xl">
+          <CardHeader className="border-b border-border py-4 px-6">
+            <CardTitle className="text-base font-bold text-foreground flex items-center gap-2">
               {currentStep === 1 && <><Building2 className="w-5 h-5 text-amber-400" /> 1. Company & Tax Details</>}
               {currentStep === 2 && <><User className="w-5 h-5 text-amber-400" /> 2. Contact Information</>}
               {currentStep === 3 && <><Landmark className="w-5 h-5 text-amber-400" /> 3. Banking & Settlement Information</>}
@@ -303,32 +303,32 @@ export default function VendorOnboardingFormApp({ token }) {
               {currentStep === 1 && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="sm:col-span-2 space-y-1">
-                    <label className="text-xs font-semibold text-slate-300">Legal Company Name *</label>
+                    <label className="text-xs font-semibold text-foreground/80">Legal Company Name *</label>
                     <Input
                       value={formData.legalName}
                       onChange={e => handleInputChange('legalName', e.target.value)}
                       placeholder="e.g. Acme Building Materials Pvt Ltd"
-                      className="bg-slate-950 border-slate-800 text-xs"
+                      className="bg-background border-border text-xs"
                       required
                     />
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-300">Trade / Display Name</label>
+                    <label className="text-xs font-semibold text-foreground/80">Trade / Display Name</label>
                     <Input
                       value={formData.tradeName}
                       onChange={e => handleInputChange('tradeName', e.target.value)}
                       placeholder="e.g. Acme Supplies"
-                      className="bg-slate-950 border-slate-800 text-xs"
+                      className="bg-background border-border text-xs"
                     />
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-300">Business / Vendor Type</label>
+                    <label className="text-xs font-semibold text-foreground/80">Business / Vendor Type</label>
                     <Select
                       value={formData.vendorType}
                       onChange={e => handleInputChange('vendorType', e.target.value)}
-                      className="bg-slate-950 border-slate-800 text-xs"
+                      className="bg-background border-border text-xs"
                     >
                       <option value="Supplier">Material Supplier</option>
                       <option value="Contractor">Sub-Contractor / Works</option>
@@ -338,65 +338,65 @@ export default function VendorOnboardingFormApp({ token }) {
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-300">GSTIN (15 Digits)</label>
+                    <label className="text-xs font-semibold text-foreground/80">GSTIN (15 Digits)</label>
                     <Input
                       value={formData.gstin}
                       onChange={e => handleInputChange('gstin', e.target.value.toUpperCase())}
                       placeholder="07AAAAA0000A1Z5"
                       maxLength={15}
-                      className="bg-slate-950 border-slate-800 text-xs font-mono"
+                      className="bg-background border-border text-xs font-mono"
                     />
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-300">PAN (10 Digits)</label>
+                    <label className="text-xs font-semibold text-foreground/80">PAN (10 Digits)</label>
                     <Input
                       value={formData.pan}
                       onChange={e => handleInputChange('pan', e.target.value.toUpperCase())}
                       placeholder="AAAAA0000A"
                       maxLength={10}
-                      className="bg-slate-950 border-slate-800 text-xs font-mono"
+                      className="bg-background border-border text-xs font-mono"
                     />
                   </div>
 
                   <div className="sm:col-span-2 space-y-1">
-                    <label className="text-xs font-semibold text-slate-300">Registered Office Address</label>
+                    <label className="text-xs font-semibold text-foreground/80">Registered Office Address</label>
                     <Textarea
                       value={formData.address}
                       onChange={e => handleInputChange('address', e.target.value)}
                       placeholder="Street name, industrial area, plot number"
                       rows={2}
-                      className="bg-slate-950 border-slate-800 text-xs"
+                      className="bg-background border-border text-xs"
                     />
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-300">City</label>
+                    <label className="text-xs font-semibold text-foreground/80">City</label>
                     <Input
                       value={formData.city}
                       onChange={e => handleInputChange('city', e.target.value)}
                       placeholder="e.g. New Delhi"
-                      className="bg-slate-950 border-slate-800 text-xs"
+                      className="bg-background border-border text-xs"
                     />
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-300">State</label>
+                    <label className="text-xs font-semibold text-foreground/80">State</label>
                     <Input
                       value={formData.state}
                       onChange={e => handleInputChange('state', e.target.value)}
                       placeholder="e.g. Delhi"
-                      className="bg-slate-950 border-slate-800 text-xs"
+                      className="bg-background border-border text-xs"
                     />
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-300">Pincode</label>
+                    <label className="text-xs font-semibold text-foreground/80">Pincode</label>
                     <Input
                       value={formData.pincode}
                       onChange={e => handleInputChange('pincode', e.target.value)}
                       placeholder="110001"
-                      className="bg-slate-950 border-slate-800 text-xs"
+                      className="bg-background border-border text-xs"
                     />
                   </div>
                 </div>
@@ -406,44 +406,44 @@ export default function VendorOnboardingFormApp({ token }) {
               {currentStep === 2 && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-300">Primary Contact Name *</label>
+                    <label className="text-xs font-semibold text-foreground/80">Primary Contact Name *</label>
                     <Input
                       value={formData.primaryContactName}
                       onChange={e => handleInputChange('primaryContactName', e.target.value)}
                       placeholder="Full Name"
-                      className="bg-slate-950 border-slate-800 text-xs"
+                      className="bg-background border-border text-xs"
                       required
                     />
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-300">Primary Mobile / Phone *</label>
+                    <label className="text-xs font-semibold text-foreground/80">Primary Mobile / Phone *</label>
                     <Input
                       value={formData.primaryContactNo}
                       onChange={e => handleInputChange('primaryContactNo', e.target.value)}
                       placeholder="+91 9876543210"
-                      className="bg-slate-950 border-slate-800 text-xs font-mono"
+                      className="bg-background border-border text-xs font-mono"
                       required
                     />
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-300">Accounts Contact Name</label>
+                    <label className="text-xs font-semibold text-foreground/80">Accounts Contact Name</label>
                     <Input
                       value={formData.accountsContactName}
                       onChange={e => handleInputChange('accountsContactName', e.target.value)}
                       placeholder="Accounts Officer Name"
-                      className="bg-slate-950 border-slate-800 text-xs"
+                      className="bg-background border-border text-xs"
                     />
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-300">Accounts Phone / Extension</label>
+                    <label className="text-xs font-semibold text-foreground/80">Accounts Phone / Extension</label>
                     <Input
                       value={formData.accountsContactNo}
                       onChange={e => handleInputChange('accountsContactNo', e.target.value)}
                       placeholder="+91 9876543211"
-                      className="bg-slate-950 border-slate-800 text-xs font-mono"
+                      className="bg-background border-border text-xs font-mono"
                     />
                   </div>
                 </div>
@@ -453,43 +453,43 @@ export default function VendorOnboardingFormApp({ token }) {
               {currentStep === 3 && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-300">Bank Name *</label>
+                    <label className="text-xs font-semibold text-foreground/80">Bank Name *</label>
                     <Input
                       value={formData.bankName}
                       onChange={e => handleInputChange('bankName', e.target.value)}
                       placeholder="e.g. HDFC Bank Ltd"
-                      className="bg-slate-950 border-slate-800 text-xs"
+                      className="bg-background border-border text-xs"
                     />
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-300">Account Number *</label>
+                    <label className="text-xs font-semibold text-foreground/80">Account Number *</label>
                     <Input
                       value={formData.bankAccount}
                       onChange={e => handleInputChange('bankAccount', e.target.value)}
                       placeholder="Account Number"
-                      className="bg-slate-950 border-slate-800 text-xs font-mono"
+                      className="bg-background border-border text-xs font-mono"
                     />
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-300">IFSC Code *</label>
+                    <label className="text-xs font-semibold text-foreground/80">IFSC Code *</label>
                     <Input
                       value={formData.ifsc}
                       onChange={e => handleInputChange('ifsc', e.target.value.toUpperCase())}
                       placeholder="HDFC0001234"
                       maxLength={11}
-                      className="bg-slate-950 border-slate-800 text-xs font-mono"
+                      className="bg-background border-border text-xs font-mono"
                     />
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-300">Branch Name</label>
+                    <label className="text-xs font-semibold text-foreground/80">Branch Name</label>
                     <Input
                       value={formData.branch}
                       onChange={e => handleInputChange('branch', e.target.value)}
                       placeholder="Branch City / Area"
-                      className="bg-slate-950 border-slate-800 text-xs"
+                      className="bg-background border-border text-xs"
                     />
                   </div>
                 </div>
@@ -498,68 +498,68 @@ export default function VendorOnboardingFormApp({ token }) {
               {/* STEP 4: Documents Upload */}
               {currentStep === 4 && (
                 <div className="space-y-4">
-                  <p className="text-xs text-slate-400">Upload supporting documentation for verified onboarding approval. Documents are securely stored in the system.</p>
+                  <p className="text-xs text-muted-foreground">Upload supporting documentation for verified onboarding approval. Documents are securely stored in the system.</p>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     {/* GST Cert */}
-                    <div className="p-4 bg-slate-950/60 border border-slate-800 rounded-xl space-y-3">
+                    <div className="p-4 bg-background/60 border border-border rounded-lg space-y-3">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-slate-200">GST Certificate</span>
-                        <Badge variant="outline" className="text-[10px]">Recommended</Badge>
+                        <span className="text-xs font-bold text-foreground">GST Certificate</span>
+                        <Badge variant="outline" className="text-[11px]">Recommended</Badge>
                       </div>
                       <input
                         type="file"
                         accept="application/pdf,image/*"
                         onChange={e => handleFileChange('gstCert', e)}
-                        className="text-xs text-slate-400 file:mr-2 file:py-1 file:px-2 file:rounded-md file:border-0 file:text-[10px] file:font-semibold file:bg-amber-500/10 file:text-amber-400"
+                        className="text-xs text-muted-foreground file:mr-2 file:py-1 file:px-2 file:rounded-md file:border-0 file:text-[11px] file:font-semibold file:bg-amber-500/10 file:text-amber-400"
                       />
-                      {files.gstCert && <p className="text-[10px] text-emerald-400 font-mono truncate">✓ {files.gstCert.fileName}</p>}
+                      {files.gstCert && <p className="text-[11px] text-emerald-400 font-mono truncate">✓ {files.gstCert.fileName}</p>}
                     </div>
 
                     {/* PAN Cert */}
-                    <div className="p-4 bg-slate-950/60 border border-slate-800 rounded-xl space-y-3">
+                    <div className="p-4 bg-background/60 border border-border rounded-lg space-y-3">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-slate-200">PAN Card Copy</span>
-                        <Badge variant="outline" className="text-[10px]">Recommended</Badge>
+                        <span className="text-xs font-bold text-foreground">PAN Card Copy</span>
+                        <Badge variant="outline" className="text-[11px]">Recommended</Badge>
                       </div>
                       <input
                         type="file"
                         accept="application/pdf,image/*"
                         onChange={e => handleFileChange('panCert', e)}
-                        className="text-xs text-slate-400 file:mr-2 file:py-1 file:px-2 file:rounded-md file:border-0 file:text-[10px] file:font-semibold file:bg-amber-500/10 file:text-amber-400"
+                        className="text-xs text-muted-foreground file:mr-2 file:py-1 file:px-2 file:rounded-md file:border-0 file:text-[11px] file:font-semibold file:bg-amber-500/10 file:text-amber-400"
                       />
-                      {files.panCert && <p className="text-[10px] text-emerald-400 font-mono truncate">✓ {files.panCert.fileName}</p>}
+                      {files.panCert && <p className="text-[11px] text-emerald-400 font-mono truncate">✓ {files.panCert.fileName}</p>}
                     </div>
 
                     {/* Cancelled Cheque */}
-                    <div className="p-4 bg-slate-950/60 border border-slate-800 rounded-xl space-y-3">
+                    <div className="p-4 bg-background/60 border border-border rounded-lg space-y-3">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-slate-200">Cancelled Cheque / Bank Proof</span>
-                        <Badge variant="outline" className="text-[10px]">Recommended</Badge>
+                        <span className="text-xs font-bold text-foreground">Cancelled Cheque / Bank Proof</span>
+                        <Badge variant="outline" className="text-[11px]">Recommended</Badge>
                       </div>
                       <input
                         type="file"
                         accept="application/pdf,image/*"
                         onChange={e => handleFileChange('chequeCert', e)}
-                        className="text-xs text-slate-400 file:mr-2 file:py-1 file:px-2 file:rounded-md file:border-0 file:text-[10px] file:font-semibold file:bg-amber-500/10 file:text-amber-400"
+                        className="text-xs text-muted-foreground file:mr-2 file:py-1 file:px-2 file:rounded-md file:border-0 file:text-[11px] file:font-semibold file:bg-amber-500/10 file:text-amber-400"
                       />
-                      {files.chequeCert && <p className="text-[10px] text-emerald-400 font-mono truncate">✓ {files.chequeCert.fileName}</p>}
+                      {files.chequeCert && <p className="text-[11px] text-emerald-400 font-mono truncate">✓ {files.chequeCert.fileName}</p>}
                     </div>
 
                     {/* NDA */}
-                    <div className="p-4 bg-slate-950/60 border border-amber-500/20 rounded-xl space-y-3">
+                    <div className="p-4 bg-background/60 border border-amber-500/20 rounded-lg space-y-3">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-slate-200">Non-Disclosure Agreement (NDA)</span>
-                        <Badge variant="outline" className="text-[10px] border-amber-500/30 text-amber-400">Optional</Badge>
+                        <span className="text-xs font-bold text-foreground">Non-Disclosure Agreement (NDA)</span>
+                        <Badge variant="outline" className="text-[11px] border-amber-500/30 text-amber-400">Optional</Badge>
                       </div>
-                      <p className="text-[10px] text-slate-500 leading-relaxed">Upload a signed NDA or any confidentiality agreement required by your procurement team.</p>
+                      <p className="text-[11px] text-muted-foreground leading-relaxed">Upload a signed NDA or any confidentiality agreement required by your procurement team.</p>
                       <input
                         type="file"
                         accept="application/pdf,image/*"
                         onChange={e => handleFileChange('ndcCert', e)}
-                        className="text-xs text-slate-400 file:mr-2 file:py-1 file:px-2 file:rounded-md file:border-0 file:text-[10px] file:font-semibold file:bg-amber-500/10 file:text-amber-400"
+                        className="text-xs text-muted-foreground file:mr-2 file:py-1 file:px-2 file:rounded-md file:border-0 file:text-[11px] file:font-semibold file:bg-amber-500/10 file:text-amber-400"
                       />
-                      {files.ndcCert && <p className="text-[10px] text-emerald-400 font-mono truncate">✓ {files.ndcCert.fileName}</p>}
+                      {files.ndcCert && <p className="text-[11px] text-emerald-400 font-mono truncate">✓ {files.ndcCert.fileName}</p>}
                     </div>
                   </div>
                 </div>
@@ -568,27 +568,27 @@ export default function VendorOnboardingFormApp({ token }) {
               {/* STEP 5: Review & Submit */}
               {currentStep === 5 && (
                 <div className="space-y-6">
-                  <div className="p-4 bg-slate-950 border border-slate-800 rounded-xl space-y-4 text-xs">
-                    <h3 className="font-bold text-amber-400 text-sm border-b border-slate-800 pb-2">Summary Review</h3>
+                  <div className="p-4 bg-background border border-border rounded-lg space-y-4 text-xs">
+                    <h3 className="font-bold text-amber-400 text-sm border-b border-border pb-2">Summary Review</h3>
                     
                     <div className="grid grid-cols-2 gap-2">
-                      <div><span className="text-slate-400">Legal Name:</span> <strong className="text-slate-200">{formData.legalName}</strong></div>
-                      <div><span className="text-slate-400">Trade Name:</span> <strong className="text-slate-200">{formData.tradeName || '—'}</strong></div>
-                      <div><span className="text-slate-400">GSTIN:</span> <strong className="text-slate-200 font-mono">{formData.gstin || '—'}</strong></div>
-                      <div><span className="text-slate-400">PAN:</span> <strong className="text-slate-200 font-mono">{formData.pan || '—'}</strong></div>
-                      <div><span className="text-slate-400">Primary Contact:</span> <strong className="text-slate-200">{formData.primaryContactName} ({formData.primaryContactNo})</strong></div>
-                      <div><span className="text-slate-400">Bank Account:</span> <strong className="text-slate-200 font-mono">{formData.bankAccount || '—'} ({formData.ifsc || '—'})</strong></div>
+                      <div><span className="text-muted-foreground">Legal Name:</span> <strong className="text-foreground">{formData.legalName}</strong></div>
+                      <div><span className="text-muted-foreground">Trade Name:</span> <strong className="text-foreground">{formData.tradeName || '—'}</strong></div>
+                      <div><span className="text-muted-foreground">GSTIN:</span> <strong className="text-foreground font-mono">{formData.gstin || '—'}</strong></div>
+                      <div><span className="text-muted-foreground">PAN:</span> <strong className="text-foreground font-mono">{formData.pan || '—'}</strong></div>
+                      <div><span className="text-muted-foreground">Primary Contact:</span> <strong className="text-foreground">{formData.primaryContactName} ({formData.primaryContactNo})</strong></div>
+                      <div><span className="text-muted-foreground">Bank Account:</span> <strong className="text-foreground font-mono">{formData.bankAccount || '—'} ({formData.ifsc || '—'})</strong></div>
                     </div>
                   </div>
 
-                  <p className="text-[11px] text-slate-400">By submitting this onboarding form, you verify that all provided company details, tax identifiers, and banking proofs are accurate and authorized by your management.</p>
+                  <p className="text-[11px] text-muted-foreground">By submitting this onboarding form, you verify that all provided company details, tax identifiers, and banking proofs are accurate and authorized by your management.</p>
                 </div>
               )}
 
               {/* Buttons */}
-              <div className="flex justify-between pt-4 border-t border-slate-800">
+              <div className="flex justify-between pt-4 border-t border-border">
                 {currentStep > 1 ? (
-                  <Button type="button" variant="outline" onClick={handlePrev} className="text-xs border-slate-800 text-slate-300">
+                  <Button type="button" variant="outline" onClick={handlePrev} className="text-xs border-border text-foreground/80">
                     <ArrowLeft className="w-3.5 h-3.5 mr-1" /> Previous
                   </Button>
                 ) : <div />}

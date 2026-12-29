@@ -54,7 +54,7 @@ export default function DashboardProjectLedger({
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
             {/* View Switcher Tabs */}
-            <div className="flex items-center p-1 bg-muted/60 border border-border/70 rounded-xl overflow-x-auto no-scrollbar max-w-full">
+            <div className="flex items-center p-1 bg-muted/60 border border-border/70 rounded-lg overflow-x-auto no-scrollbar max-w-full">
               <button
                 type="button"
                 onClick={() => { setActiveTab('overview'); setCurrentPage(1); }}
@@ -97,7 +97,7 @@ export default function DashboardProjectLedger({
             <div className="relative">
               <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
               <Input
-                className="pl-8 pr-3 w-full sm:w-52 h-9 text-xs bg-background/80 border-border rounded-xl"
+                className="pl-8 pr-3 w-full sm:w-52 h-9 text-xs bg-background/80 border-border rounded-lg"
                 placeholder="Search projects or clients..."
                 value={searchQuery}
                 onChange={e => {
@@ -112,30 +112,30 @@ export default function DashboardProjectLedger({
         {/* Dynamic Contextual KPI Mini-Strip based on active view */}
         {activeTab === 'cashflow' && (
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-border">
-            <div className="p-3 rounded-xl bg-background/60 border border-border/70 flex items-center justify-between overflow-hidden">
+            <div className="p-3 rounded-lg bg-background/60 border border-border/70 flex items-center justify-between overflow-hidden">
               <div>
-                <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block">Contract Value</span>
+                <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider block">Contract Value</span>
                 <span className="text-base font-bold text-foreground font-mono tabular-nums">{fmtLakhs(totPV)}</span>
               </div>
               <div className="w-16 h-8 shrink-0 overflow-hidden relative"><Sparkline data={spPV} color="rgba(200,164,90,.95)" /></div>
             </div>
-            <div className="p-3 rounded-xl bg-background/60 border border-border/70 flex items-center justify-between overflow-hidden">
+            <div className="p-3 rounded-lg bg-background/60 border border-border/70 flex items-center justify-between overflow-hidden">
               <div>
-                <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider block">Inflow Received</span>
+                <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider block">Inflow Received</span>
                 <span className="text-base font-bold text-emerald-600 dark:text-emerald-400 font-mono tabular-nums">{fmtLakhs(totInflow)}</span>
               </div>
               <div className="w-16 h-8 shrink-0 overflow-hidden relative"><Sparkline data={spIn} color="rgba(61,214,140,.95)" /></div>
             </div>
-            <div className="p-3 rounded-xl bg-background/60 border border-border/70 flex items-center justify-between overflow-hidden">
+            <div className="p-3 rounded-lg bg-background/60 border border-border/70 flex items-center justify-between overflow-hidden">
               <div>
-                <span className="text-[10px] font-bold text-rose-600 dark:text-rose-400 uppercase tracking-wider block">Outflow (Paid)</span>
+                <span className="text-[11px] font-bold text-rose-600 dark:text-rose-400 uppercase tracking-wider block">Outflow (Paid)</span>
                 <span className="text-base font-bold text-rose-600 dark:text-rose-400 font-mono tabular-nums">{fmtLakhs(totOut)}</span>
               </div>
               <div className="w-16 h-8 shrink-0 overflow-hidden relative"><Sparkline data={spOutCF} color="rgba(239,68,68,.95)" /></div>
             </div>
-            <div className="p-3 rounded-xl bg-background/60 border border-border/70 flex items-center justify-between overflow-hidden">
+            <div className="p-3 rounded-lg bg-background/60 border border-border/70 flex items-center justify-between overflow-hidden">
               <div>
-                <span className="text-[10px] font-bold text-amber-600 dark:text-amber-500 uppercase tracking-wider block">Pending Inflow</span>
+                <span className="text-[11px] font-bold text-amber-600 dark:text-amber-500 uppercase tracking-wider block">Pending Inflow</span>
                 <span className="text-base font-bold text-amber-600 dark:text-amber-500 font-mono tabular-nums">{fmtLakhs(totPendInflow)}</span>
               </div>
               <div className="w-16 h-8 shrink-0 overflow-hidden relative"><Sparkline data={spPin} color="rgba(245,158,11,.95)" /></div>
@@ -145,32 +145,32 @@ export default function DashboardProjectLedger({
 
         {activeTab === 'financial' && (
           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 pt-3 border-t border-border">
-            <div className="p-2.5 rounded-xl bg-background/60 border border-border/70">
-              <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider block">BCS Budget</span>
+            <div className="p-2.5 rounded-lg bg-background/60 border border-border/70">
+              <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider block">BCS Budget</span>
               <span className="text-sm font-bold text-foreground font-mono tabular-nums">{fmtLakhs(totBCS)}</span>
             </div>
-            <div className="p-2.5 rounded-xl bg-background/60 border border-border/70">
-              <span className="text-[9px] font-bold text-violet-600 dark:text-violet-400 uppercase tracking-wider block">Planned GM</span>
+            <div className="p-2.5 rounded-lg bg-background/60 border border-border/70">
+              <span className="text-[11px] font-bold text-violet-600 dark:text-violet-400 uppercase tracking-wider block">Planned GM</span>
               <span className="text-sm font-bold text-violet-600 dark:text-violet-400 font-mono tabular-nums">{fmtLakhs(totPGM)}</span>
             </div>
-            <div className="p-2.5 rounded-xl bg-background/60 border border-border/70">
-              <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider block">PO Issued</span>
+            <div className="p-2.5 rounded-lg bg-background/60 border border-border/70">
+              <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider block">PO Issued</span>
               <span className="text-sm font-bold text-foreground font-mono tabular-nums">{fmtLakhs(totPO)}</span>
             </div>
-            <div className="p-2.5 rounded-xl bg-background/60 border border-border/70">
-              <span className="text-[9px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider block">Actual GM</span>
+            <div className="p-2.5 rounded-lg bg-background/60 border border-border/70">
+              <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider block">Actual GM</span>
               <span className="text-sm font-bold text-emerald-600 dark:text-emerald-400 font-mono tabular-nums">{fmtLakhs(totAGM)}</span>
             </div>
-            <div className="p-2.5 rounded-xl bg-background/60 border border-border/70">
-              <span className="text-[9px] font-bold text-rose-600 dark:text-rose-400 uppercase tracking-wider block">Outflow Paid</span>
+            <div className="p-2.5 rounded-lg bg-background/60 border border-border/70">
+              <span className="text-[11px] font-bold text-rose-600 dark:text-rose-400 uppercase tracking-wider block">Outflow Paid</span>
               <span className="text-sm font-bold text-rose-600 dark:text-rose-400 font-mono tabular-nums">{fmtLakhs(totOut)}</span>
             </div>
-            <div className="p-2.5 rounded-xl bg-background/60 border border-border/70">
-              <span className="text-[9px] font-bold text-amber-600 dark:text-amber-500 uppercase tracking-wider block">Pending Outflow</span>
+            <div className="p-2.5 rounded-lg bg-background/60 border border-border/70">
+              <span className="text-[11px] font-bold text-amber-600 dark:text-amber-500 uppercase tracking-wider block">Pending Outflow</span>
               <span className="text-sm font-bold text-amber-600 dark:text-amber-500 font-mono tabular-nums">{fmtLakhs(totPendOut)}</span>
             </div>
-            <div className="p-2.5 rounded-xl bg-background/60 border border-border/70">
-              <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider block">Net Balance</span>
+            <div className="p-2.5 rounded-lg bg-background/60 border border-border/70">
+              <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider block">Net Balance</span>
               <span className={cn("text-sm font-bold font-mono tabular-nums", totBal < 0 ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400")}>
                 {fmtLakhs(totBal)}
               </span>
@@ -251,25 +251,25 @@ export default function DashboardProjectLedger({
                   </div>
 
                   {/* 2x2 Metric Grid */}
-                  <div className="grid grid-cols-2 gap-2 bg-muted/30 p-2.5 rounded-xl border border-border/60 text-xs">
+                  <div className="grid grid-cols-2 gap-2 bg-muted/30 p-2.5 rounded-lg border border-border/60 text-xs">
                     <div>
-                      <span className="text-[10px] text-muted-foreground uppercase font-bold block">Contract (BOQ)</span>
+                      <span className="text-[11px] text-muted-foreground uppercase font-bold block">Contract (BOQ)</span>
                       <span className="font-semibold text-foreground font-mono">{fmtLakhs(boq)}</span>
                     </div>
                     <div>
-                      <span className="text-[10px] text-emerald-600 dark:text-emerald-400 uppercase font-bold block">Actual GM</span>
+                      <span className="text-[11px] text-emerald-600 dark:text-emerald-400 uppercase font-bold block">Actual GM</span>
                       <span className="font-semibold text-emerald-600 dark:text-emerald-400 font-mono">
-                        {fmtLakhs(actualGM)} <span className="text-[10px] font-normal">({fmtPct(pct100(r.actualGMPct))})</span>
+                        {fmtLakhs(actualGM)} <span className="text-[11px] font-normal">({fmtPct(pct100(r.actualGMPct))})</span>
                       </span>
                     </div>
                     <div>
-                      <span className="text-[10px] text-muted-foreground uppercase font-bold block">Cash Buffer</span>
+                      <span className="text-[11px] text-muted-foreground uppercase font-bold block">Cash Buffer</span>
                       <span className={cn("font-semibold font-mono", cashBuffer >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400")}>
                         {cashBuffer >= 0 ? `+${fmtLakhs(cashBuffer)}` : fmtLakhs(cashBuffer)}
                       </span>
                     </div>
                     <div>
-                      <span className="text-[10px] text-muted-foreground uppercase font-bold block">Available Bal</span>
+                      <span className="text-[11px] text-muted-foreground uppercase font-bold block">Available Bal</span>
                       <span className={cn("font-semibold font-mono", bal < 0 ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400")}>
                         {fmtLakhs(bal)}
                       </span>
@@ -278,27 +278,27 @@ export default function DashboardProjectLedger({
 
                   {/* Expanded Breakdown */}
                   {isExpanded && (
-                    <div className="p-3 bg-card border border-border/80 rounded-xl space-y-2 text-xs">
+                    <div className="p-3 bg-card border border-border/80 rounded-lg space-y-2 text-xs">
                       <div className="text-[11px] font-bold text-foreground">Detailed Breakdown</div>
                       <div className="grid grid-cols-2 gap-2">
                         <div>
-                          <span className="text-[10px] text-muted-foreground block">BCS Budget:</span>
+                          <span className="text-[11px] text-muted-foreground block">BCS Budget:</span>
                           <span className="font-medium font-mono">{fmtLakhs(bcs)}</span>
                         </div>
                         <div>
-                          <span className="text-[10px] text-muted-foreground block">Planned GM:</span>
+                          <span className="text-[11px] text-muted-foreground block">Planned GM:</span>
                           <span className="font-medium font-mono text-violet-600 dark:text-violet-400">{fmtLakhs(plannedGM)}</span>
                         </div>
                         <div>
-                          <span className="text-[10px] text-muted-foreground block">PO Issued:</span>
+                          <span className="text-[11px] text-muted-foreground block">PO Issued:</span>
                           <span className="font-medium font-mono">{fmtLakhs(poIssued)}</span>
                         </div>
                         <div>
-                          <span className="text-[10px] text-muted-foreground block">Pending Inflow:</span>
+                          <span className="text-[11px] text-muted-foreground block">Pending Inflow:</span>
                           <span className="font-medium font-mono text-amber-600 dark:text-amber-500">{fmtLakhs(pendingInflow)}</span>
                         </div>
                         <div>
-                          <span className="text-[10px] text-muted-foreground block">Pending Outflow:</span>
+                          <span className="text-[11px] text-muted-foreground block">Pending Outflow:</span>
                           <span className="font-medium font-mono text-amber-600 dark:text-amber-500">{fmtLakhs(pendingOutflow)}</span>
                         </div>
                       </div>
@@ -437,7 +437,7 @@ export default function DashboardProjectLedger({
 
                           <TableCell className="text-right font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
                             {fmtLakhs(actualGM)}
-                            <div className="text-[10px] text-muted-foreground font-medium">{fmtPct(pct100(r.actualGMPct))}</div>
+                            <div className="text-[11px] text-muted-foreground font-medium">{fmtPct(pct100(r.actualGMPct))}</div>
                           </TableCell>
 
                           <TableCell className={cn("text-right font-bold tabular-nums", bal < 0 ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400")}>
@@ -516,12 +516,12 @@ export default function DashboardProjectLedger({
                     {isExpanded && (
                       <TableRow className="bg-muted/15 hover:bg-muted/15 border-b border-border">
                         <TableCell colSpan={activeTab === 'financial' ? 12 : activeTab === 'overview' ? 8 : 7} className="p-4 sm:p-6">
-                          <div className="space-y-4 rounded-xl border border-border bg-card p-5 shadow-xs">
+                          <div className="space-y-4 rounded-lg border border-border bg-card p-5 shadow-xs">
                             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-border pb-3">
                               <div>
                                 <div className="flex items-center gap-2">
                                   <h4 className="font-bold text-foreground text-sm tracking-tight">{r.project} Financial Breakdown</h4>
-                                  <Badge variant="outline" className="text-[10px] font-bold uppercase">
+                                  <Badge variant="outline" className="text-[11px] font-bold uppercase">
                                     {cashBuffer >= 0 ? 'Cash Positive' : 'Deficit Watch'}
                                   </Badge>
                                 </div>
@@ -541,50 +541,50 @@ export default function DashboardProjectLedger({
 
                             {/* 4 Metric Cards */}
                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                              <div className="p-3 rounded-xl bg-muted/30 border border-border/70">
-                                <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block">Contract BOQ</span>
+                              <div className="p-3 rounded-lg bg-muted/30 border border-border/70">
+                                <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider block">Contract BOQ</span>
                                 <span className="text-base font-bold text-foreground font-mono tabular-nums">{fmtLakhs(boq)}</span>
-                                <span className="text-[10px] text-muted-foreground block mt-0.5">Base project scale</span>
+                                <span className="text-[11px] text-muted-foreground block mt-0.5">Base project scale</span>
                               </div>
-                              <div className="p-3 rounded-xl bg-emerald-500/5 border border-emerald-500/20">
-                                <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider block">Inflow Realized</span>
+                              <div className="p-3 rounded-lg bg-emerald-500/5 border border-emerald-500/20">
+                                <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider block">Inflow Realized</span>
                                 <span className="text-base font-bold text-emerald-600 dark:text-emerald-400 font-mono tabular-nums">{fmtLakhs(inflow)}</span>
-                                <span className="text-[10px] text-emerald-600/80 block mt-0.5">{collectionPct}% collected</span>
+                                <span className="text-[11px] text-emerald-600/80 block mt-0.5">{collectionPct}% collected</span>
                               </div>
-                              <div className="p-3 rounded-xl bg-rose-500/5 border border-rose-500/20">
-                                <span className="text-[10px] font-bold text-rose-600 dark:text-rose-400 uppercase tracking-wider block">Treasury Outflow</span>
+                              <div className="p-3 rounded-lg bg-rose-500/5 border border-rose-500/20">
+                                <span className="text-[11px] font-bold text-rose-600 dark:text-rose-400 uppercase tracking-wider block">Treasury Outflow</span>
                                 <span className="text-base font-bold text-rose-600 dark:text-rose-400 font-mono tabular-nums">{fmtLakhs(outflow)}</span>
-                                <span className="text-[10px] text-rose-600/80 block mt-0.5">{outflowPctOfInflow}% of received</span>
+                                <span className="text-[11px] text-rose-600/80 block mt-0.5">{outflowPctOfInflow}% of received</span>
                               </div>
-                              <div className="p-3 rounded-xl bg-amber-500/5 border border-amber-500/20">
-                                <span className="text-[10px] font-bold text-amber-600 dark:text-amber-500 uppercase tracking-wider block">Net Cash Buffer</span>
+                              <div className="p-3 rounded-lg bg-amber-500/5 border border-amber-500/20">
+                                <span className="text-[11px] font-bold text-amber-600 dark:text-amber-500 uppercase tracking-wider block">Net Cash Buffer</span>
                                 <span className={cn("text-base font-bold font-mono tabular-nums", cashBuffer >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400")}>
                                   {cashBuffer >= 0 ? `+${fmtLakhs(cashBuffer)}` : fmtLakhs(cashBuffer)}
                                 </span>
-                                <span className="text-[10px] text-muted-foreground block mt-0.5">Inflow minus outflow</span>
+                                <span className="text-[11px] text-muted-foreground block mt-0.5">Inflow minus outflow</span>
                               </div>
                             </div>
 
                             {/* Secondary Budget Row */}
                             <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-2 text-xs">
                               <div className="space-y-0.5">
-                                <span className="text-[10px] text-muted-foreground uppercase font-bold">BCS Budget</span>
+                                <span className="text-[11px] text-muted-foreground uppercase font-bold">BCS Budget</span>
                                 <div className="font-bold text-foreground font-mono">{fmtLakhs(bcs)}</div>
                               </div>
                               <div className="space-y-0.5">
-                                <span className="text-[10px] text-violet-600 dark:text-violet-400 uppercase font-bold">Planned GM</span>
+                                <span className="text-[11px] text-violet-600 dark:text-violet-400 uppercase font-bold">Planned GM</span>
                                 <div className="font-bold text-violet-600 dark:text-violet-400 font-mono">{fmtLakhs(plannedGM)}</div>
                               </div>
                               <div className="space-y-0.5">
-                                <span className="text-[10px] text-emerald-600 dark:text-emerald-400 uppercase font-bold">Actual GM</span>
+                                <span className="text-[11px] text-emerald-600 dark:text-emerald-400 uppercase font-bold">Actual GM</span>
                                 <div className="font-bold text-emerald-600 dark:text-emerald-400 font-mono">{fmtLakhs(actualGM)} ({fmtPct(pct100(r.actualGMPct))})</div>
                               </div>
                               <div className="space-y-0.5">
-                                <span className="text-[10px] text-muted-foreground uppercase font-bold">PO Issued</span>
+                                <span className="text-[11px] text-muted-foreground uppercase font-bold">PO Issued</span>
                                 <div className="font-bold text-foreground font-mono">{fmtLakhs(poIssued)}</div>
                               </div>
                               <div className="space-y-0.5">
-                                <span className="text-[10px] text-muted-foreground uppercase font-bold">Balance Available</span>
+                                <span className="text-[11px] text-muted-foreground uppercase font-bold">Balance Available</span>
                                 <div className={cn("font-bold font-mono", bal < 0 ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400")}>
                                   {fmtLakhs(bal)}
                                 </div>

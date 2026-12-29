@@ -910,7 +910,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
                 {employeeProfile?.employee_id || 'ID Pending'}
               </Badge>
               {employeeProfile?.status === 'active' && (
-                <Badge variant="success" className="bg-emerald-500/10 text-emerald-500 text-[10px] border-emerald-500/30">
+                <Badge variant="success" className="bg-emerald-500/10 text-emerald-500 text-[11px] border-emerald-500/30">
                   Active Staff
                 </Badge>
               )}
@@ -937,7 +937,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
             size="sm"
             onClick={loadAttendanceData}
             disabled={loading}
-            className="rounded-xl h-10 w-10 p-0 cursor-pointer"
+            className="rounded-lg h-10 w-10 p-0 cursor-pointer"
             title="Refresh Data"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-amber-500' : ''}`} />
@@ -947,7 +947,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
 
       {/* ── Success / Error Alert Toast ── */}
       {successToast && (
-        <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-medium flex items-center justify-between">
+        <div className="p-4 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-medium flex items-center justify-between">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-500" />
             <span>{successToast}</span>
@@ -958,7 +958,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
         </div>
       )}
       {errorToast && (
-        <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-600 dark:text-rose-400 text-xs font-medium flex items-center justify-between">
+        <div className="p-4 rounded-lg bg-rose-500/10 border border-rose-500/25 text-rose-600 dark:text-rose-400 text-xs font-medium flex items-center justify-between">
           <div className="flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0 text-rose-500" />
             <span>{errorToast}</span>
@@ -974,7 +974,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
         <div className="flex items-center gap-2 border-b border-border pb-3 flex-wrap">
           <button
             onClick={() => setActiveTab('my_dashboard')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+            className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
               activeTab === 'my_dashboard'
                 ? 'bg-amber-500 text-slate-950 shadow-sm'
                 : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
@@ -984,7 +984,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
           </button>
           <button
             onClick={() => setActiveTab('punch')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+          className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
             activeTab === 'punch'
               ? 'bg-amber-500 text-slate-950 shadow-sm'
               : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
@@ -994,7 +994,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
         </button>
         <button
           onClick={() => setActiveTab('history')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+          className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
             activeTab === 'history'
               ? 'bg-amber-500 text-slate-950 shadow-sm'
               : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
@@ -1004,7 +1004,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
         </button>
         <button
           onClick={() => setActiveTab('regularisations')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+          className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
             activeTab === 'regularisations'
               ? 'bg-amber-500 text-slate-950 shadow-sm'
               : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
@@ -1014,7 +1014,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
         </button>
         <button
           onClick={() => setActiveTab('leaves')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+          className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
             activeTab === 'leaves'
               ? 'bg-amber-500 text-slate-950 shadow-sm'
               : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
@@ -1024,7 +1024,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
         </button>
         <button
           onClick={() => setActiveTab('comp_off')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+          className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
             activeTab === 'comp_off'
               ? 'bg-amber-500 text-slate-950 shadow-sm'
               : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
@@ -1034,7 +1034,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
         </button>
         <button
           onClick={() => setActiveTab('holidays')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+          className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
             activeTab === 'holidays'
               ? 'bg-amber-500 text-slate-950 shadow-sm'
               : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
@@ -1044,7 +1044,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
         </button>
         <button
           onClick={() => setActiveTab('documents')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+          className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
             activeTab === 'documents'
               ? 'bg-amber-500 text-slate-950 shadow-sm'
               : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
@@ -1054,7 +1054,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
         </button>
         <button
           onClick={() => setActiveTab('payslips')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+          className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
             activeTab === 'payslips'
               ? 'bg-amber-500 text-slate-950 shadow-sm'
               : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
@@ -1065,7 +1065,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
         {teamApprovals.totalPending > 0 && (
           <button
             onClick={() => setActiveTab('team_approvals')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+            className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
               activeTab === 'team_approvals'
                 ? 'bg-amber-500 text-slate-950 shadow-sm'
                 : 'text-amber-500 hover:bg-amber-500/10'
@@ -1076,7 +1076,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
         )}
         <button
           onClick={() => setActiveTab('announcements')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+          className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
             activeTab === 'announcements'
               ? 'bg-amber-500 text-slate-950 shadow-sm'
               : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
@@ -1086,7 +1086,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
         </button>
         <button
           onClick={() => setActiveTab('tax')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+          className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
             activeTab === 'tax'
               ? 'bg-amber-500 text-slate-950 shadow-sm'
               : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
@@ -1096,7 +1096,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
         </button>
         <button
           onClick={() => setActiveTab('expenses_loans')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+          className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
             activeTab === 'expenses_loans'
               ? 'bg-amber-500 text-slate-950 shadow-sm'
               : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
@@ -1106,7 +1106,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
         </button>
         <button
           onClick={() => setActiveTab('pms')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+          className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
             activeTab === 'pms'
               ? 'bg-amber-500 text-slate-950 shadow-sm'
               : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
@@ -1116,7 +1116,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
         </button>
         <button
           onClick={() => setActiveTab('assets')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+          className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
             activeTab === 'assets'
               ? 'bg-amber-500 text-slate-950 shadow-sm'
               : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
@@ -1126,7 +1126,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
         </button>
         <button
           onClick={() => setActiveTab('letters')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+          className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
             activeTab === 'letters'
               ? 'bg-amber-500 text-slate-950 shadow-sm'
               : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
@@ -1136,7 +1136,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
         </button>
         <button
           onClick={() => setActiveTab('helpdesk')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+          className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
             activeTab === 'helpdesk'
               ? 'bg-amber-500 text-slate-950 shadow-sm'
               : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
@@ -1146,7 +1146,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
         </button>
         <button
           onClick={() => setActiveTab('org_chart')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+          className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
             activeTab === 'org_chart'
               ? 'bg-amber-500 text-slate-950 shadow-sm'
               : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
@@ -1164,7 +1164,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
           {(recentMissedPunch && !todayRecord?.punch_in_time) || teamApprovals.totalPending > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {recentMissedPunch && !todayRecord?.punch_in_time && (
-                <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-3">
+                <div className="p-4 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
                     <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />
                     <div>
@@ -1178,7 +1178,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
                 </div>
               )}
               {teamApprovals.totalPending > 0 && (
-                <div className="p-4 rounded-xl bg-primary/10 border border-primary/30 flex items-center justify-between gap-3">
+                <div className="p-4 rounded-lg bg-primary/10 border border-primary/30 flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
                     <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />
                     <div>
@@ -1403,7 +1403,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
                     <div key={h.id} className="flex items-center justify-between p-2 rounded-lg bg-muted/30">
                       <div>
                         <div className="font-semibold text-foreground">{h.title}</div>
-                        <div className="text-[10px] text-muted-foreground capitalize">{h.type || 'Holiday'}</div>
+                        <div className="text-[11px] text-muted-foreground capitalize">{h.type || 'Holiday'}</div>
                       </div>
                       <span className="font-mono font-bold text-primary">{h.date}</span>
                     </div>
@@ -1428,9 +1428,9 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
                     <div key={b.employee_id} className="flex items-center justify-between p-2 rounded-lg bg-muted/30">
                       <div>
                         <div className="font-semibold text-foreground">{b.name}</div>
-                        <div className="text-[10px] text-muted-foreground">{b.department} · {b.designation}</div>
+                        <div className="text-[11px] text-muted-foreground">{b.department} · {b.designation}</div>
                       </div>
-                      <Badge variant="outline" className={b.is_today ? 'text-pink-500 border-pink-500/40 font-bold' : 'text-[10px]'}>
+                      <Badge variant="outline" className={b.is_today ? 'text-pink-500 border-pink-500/40 font-bold' : 'text-[11px]'}>
                         {b.is_today ? 'Today!' : `In ${b.days_away}d (${b.birthday_mmdd})`}
                       </Badge>
                     </div>
@@ -1492,7 +1492,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
                 {recentMissedPunch && !todayRecord?.punch_in_time && (
                   <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-500 flex items-center justify-center shrink-0">
+                      <div className="w-8 h-8 rounded-lg bg-amber-500/20 text-amber-500 flex items-center justify-center shrink-0">
                         <AlertTriangle className="w-4 h-4" />
                       </div>
                       <div>
@@ -1572,7 +1572,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
                 {/* Time & Duration Grid */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   {/* Punch In Card */}
-                  <div className="p-4 rounded-xl bg-card border border-border flex flex-col justify-between">
+                  <div className="p-4 rounded-lg bg-card border border-border flex flex-col justify-between">
                     <div>
                       <div className="flex items-center justify-between mb-1">
                         <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block">
@@ -1616,7 +1616,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
                           {todayRecord.punch_in_address || (todayRecord.punch_in_latitude != null ? `${todayRecord.punch_in_latitude.toFixed(5)}, ${todayRecord.punch_in_longitude.toFixed(5)}` : 'GPS Verified')}
                         </p>
                         {todayRecord.punch_in_accuracy != null && (
-                          <div className="text-[10px] font-mono text-muted-foreground">
+                          <div className="text-[11px] font-mono text-muted-foreground">
                             Precision: ±{todayRecord.punch_in_accuracy}m
                           </div>
                         )}
@@ -1625,7 +1625,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
                   </div>
 
                   {/* Punch Out Card */}
-                  <div className="p-4 rounded-xl bg-card border border-border flex flex-col justify-between">
+                  <div className="p-4 rounded-lg bg-card border border-border flex flex-col justify-between">
                     <div>
                       <div className="flex items-center justify-between mb-1">
                         <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block">
@@ -1669,7 +1669,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
                           {todayRecord.punch_out_address || (todayRecord.punch_out_latitude != null ? `${todayRecord.punch_out_latitude.toFixed(5)}, ${todayRecord.punch_out_longitude.toFixed(5)}` : 'GPS Verified')}
                         </p>
                         {todayRecord.punch_out_accuracy != null && (
-                          <div className="text-[10px] font-mono text-muted-foreground">
+                          <div className="text-[11px] font-mono text-muted-foreground">
                             Precision: ±{todayRecord.punch_out_accuracy}m
                           </div>
                         )}
@@ -1678,7 +1678,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
                   </div>
 
                   {/* Shift Duration Card */}
-                  <div className="p-4 rounded-xl bg-card border border-border flex flex-col justify-between">
+                  <div className="p-4 rounded-lg bg-card border border-border flex flex-col justify-between">
                     <div>
                       <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block mb-1">
                         Shift Duration
@@ -1689,7 +1689,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
                         )}
                       </span>
                     </div>
-                    <p className="text-[10px] text-muted-foreground mt-3 pt-2.5 border-t border-border/60">
+                    <p className="text-[11px] text-muted-foreground mt-3 pt-2.5 border-t border-border/60">
                       Standard shift: 8.0 hrs • Real-time duration
                     </p>
                   </div>
@@ -1737,7 +1737,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
                         <Button
                           variant="outline"
                           onClick={() => handleOpenPunchModal('in')}
-                          className="w-full py-3 text-xs font-semibold border-amber-500/40 text-amber-500 hover:bg-amber-500/10 rounded-xl flex items-center justify-center gap-2"
+                          className="w-full py-3 text-xs font-semibold border-amber-500/40 text-amber-500 hover:bg-amber-500/10 rounded-lg flex items-center justify-center gap-2"
                         >
                           <Plus className="w-3.5 h-3.5" />
                           <span>Close Yesterday & Start Today's Shift (Punch In)</span>
@@ -1784,12 +1784,12 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-6 space-y-4">
-                <div className="p-3.5 rounded-xl bg-muted/40 border border-border">
+                <div className="p-3.5 rounded-lg bg-muted/40 border border-border">
                   <div className="flex items-center justify-between mb-1.5">
-                    <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
+                    <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
                       Allocated Site / Project
                     </span>
-                    <Badge variant="outline" className="text-emerald-600 bg-emerald-500/10 border-emerald-500/30 text-[10px] font-medium">
+                    <Badge variant="outline" className="text-emerald-600 bg-emerald-500/10 border-emerald-500/30 text-[11px] font-medium">
                       Auto-Assigned
                     </Badge>
                   </div>
@@ -1802,7 +1802,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
                   </p>
                 </div>
 
-                <div className="p-4 rounded-xl bg-muted/40 border border-border space-y-2">
+                <div className="p-4 rounded-lg bg-muted/40 border border-border space-y-2">
                   <div className="flex items-center gap-2 text-xs font-bold text-foreground">
                     <ShieldCheck className="w-4 h-4 text-emerald-500" />
                     Security Verification Rules
@@ -1838,34 +1838,34 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
           {/* KPI Summary for past 30 days */}
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
             <Card className="p-3 bg-emerald-500/5 border-emerald-500/20">
-              <span className="text-[10px] font-semibold text-muted-foreground uppercase">Present</span>
-              <div className="text-xl font-black text-emerald-600 dark:text-emerald-400 mt-1">{registerKpis.present}</div>
-              <span className="text-[10px] text-muted-foreground">Punched shifts</span>
+              <span className="text-[11px] font-semibold text-muted-foreground uppercase">Present</span>
+              <div className="text-xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">{registerKpis.present}</div>
+              <span className="text-[11px] text-muted-foreground">Punched shifts</span>
             </Card>
             <Card className="p-3 bg-rose-500/5 border-rose-500/20">
-              <span className="text-[10px] font-semibold text-muted-foreground uppercase">Absent</span>
-              <div className="text-xl font-black text-rose-600 dark:text-rose-400 mt-1">{registerKpis.absent}</div>
-              <span className="text-[10px] text-muted-foreground">No punch on duty</span>
+              <span className="text-[11px] font-semibold text-muted-foreground uppercase">Absent</span>
+              <div className="text-xl font-bold text-rose-600 dark:text-rose-400 mt-1">{registerKpis.absent}</div>
+              <span className="text-[11px] text-muted-foreground">No punch on duty</span>
             </Card>
             <Card className="p-3 bg-amber-500/5 border-amber-500/20">
-              <span className="text-[10px] font-semibold text-muted-foreground uppercase">Missed Out</span>
-              <div className="text-xl font-black text-amber-600 dark:text-amber-400 mt-1">{registerKpis.missedOut}</div>
-              <span className="text-[10px] text-muted-foreground">Incomplete shifts</span>
+              <span className="text-[11px] font-semibold text-muted-foreground uppercase">Missed Out</span>
+              <div className="text-xl font-bold text-amber-600 dark:text-amber-400 mt-1">{registerKpis.missedOut}</div>
+              <span className="text-[11px] text-muted-foreground">Incomplete shifts</span>
             </Card>
             <Card className="p-3 bg-blue-500/5 border-blue-500/20">
-              <span className="text-[10px] font-semibold text-muted-foreground uppercase">Weekly Off</span>
-              <div className="text-xl font-black text-blue-600 dark:text-blue-400 mt-1">{registerKpis.weeklyOffs}</div>
-              <span className="text-[10px] text-muted-foreground">{employeeProfile?.weekly_off || 'Sundays'}</span>
+              <span className="text-[11px] font-semibold text-muted-foreground uppercase">Weekly Off</span>
+              <div className="text-xl font-bold text-blue-600 dark:text-blue-400 mt-1">{registerKpis.weeklyOffs}</div>
+              <span className="text-[11px] text-muted-foreground">{employeeProfile?.weekly_off || 'Sundays'}</span>
             </Card>
             <Card className="p-3 bg-purple-500/5 border-purple-500/20">
-              <span className="text-[10px] font-semibold text-muted-foreground uppercase">Holidays</span>
-              <div className="text-xl font-black text-purple-600 dark:text-purple-400 mt-1">{registerKpis.holidays}</div>
-              <span className="text-[10px] text-muted-foreground">Company off</span>
+              <span className="text-[11px] font-semibold text-muted-foreground uppercase">Holidays</span>
+              <div className="text-xl font-bold text-purple-600 dark:text-purple-400 mt-1">{registerKpis.holidays}</div>
+              <span className="text-[11px] text-muted-foreground">Company off</span>
             </Card>
             <Card className="p-3 bg-teal-500/5 border-teal-500/20">
-              <span className="text-[10px] font-semibold text-muted-foreground uppercase">On Leave</span>
-              <div className="text-xl font-black text-teal-600 dark:text-teal-400 mt-1">{registerKpis.leaves}</div>
-              <span className="text-[10px] text-muted-foreground">Approved leaves</span>
+              <span className="text-[11px] font-semibold text-muted-foreground uppercase">On Leave</span>
+              <div className="text-xl font-bold text-teal-600 dark:text-teal-400 mt-1">{registerKpis.leaves}</div>
+              <span className="text-[11px] text-muted-foreground">Approved leaves</span>
             </Card>
           </div>
 
@@ -1935,9 +1935,9 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
                         <TableCell className="text-xs whitespace-nowrap">
                           <div className="flex items-center gap-1.5">
                             <span className="font-semibold text-foreground font-mono">{rec.date}</span>
-                            <span className="text-[10px] text-muted-foreground uppercase font-medium">({rec.dayName?.slice(0, 3)})</span>
+                            <span className="text-[11px] text-muted-foreground uppercase font-medium">({rec.dayName?.slice(0, 3)})</span>
                             {rec.type === 'today' && (
-                              <span className="text-[9px] bg-amber-500/20 text-amber-700 dark:text-amber-400 px-1 py-0.2 rounded font-bold">
+                              <span className="text-[11px] bg-amber-500/20 text-amber-700 dark:text-amber-400 px-1 py-0.2 rounded font-bold">
                                 Today
                               </span>
                             )}
@@ -2009,7 +2009,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
                                 className="px-1.5 py-1 rounded bg-muted hover:bg-muted/80 text-foreground cursor-pointer flex items-center gap-1 text-[11px]"
                               >
                                 <Camera className="w-3.5 h-3.5 text-emerald-500" />
-                                <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">In</span>
+                                <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">In</span>
                               </button>
                             )}
                             {rec.punch_out_selfie && !rec.isAutoClosed && (
@@ -2019,7 +2019,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
                                 className="px-1.5 py-1 rounded bg-muted hover:bg-muted/80 text-foreground cursor-pointer flex items-center gap-1 text-[11px]"
                               >
                                 <Camera className="w-3.5 h-3.5 text-indigo-500" />
-                                <span className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400">Out</span>
+                                <span className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400">Out</span>
                               </button>
                             )}
                             {rec.punch_in_latitude != null && (
@@ -2034,7 +2034,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
                                 className="px-1.5 py-1 rounded bg-muted hover:bg-muted/80 text-foreground cursor-pointer flex items-center gap-1 text-[11px]"
                               >
                                 <MapPin className="w-3.5 h-3.5 text-emerald-500" />
-                                <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">In Map</span>
+                                <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">In Map</span>
                               </button>
                             )}
                             {rec.punch_out_latitude != null && !rec.isAutoClosed && (
@@ -2049,7 +2049,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
                                 className="px-1.5 py-1 rounded bg-muted hover:bg-muted/80 text-foreground cursor-pointer flex items-center gap-1 text-[11px]"
                               >
                                 <MapPin className="w-3.5 h-3.5 text-indigo-500" />
-                                <span className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400">Out Map</span>
+                                <span className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400">Out Map</span>
                               </button>
                             )}
                             {!rec.punch_in_selfie && !rec.punch_in_latitude && '—'}
@@ -2060,44 +2060,44 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
                         <TableCell className="whitespace-nowrap">
                           {rec.isAutoClosed ? (
                             <div className="flex items-center gap-1.5">
-                              <Badge variant="destructive" className="bg-amber-500/10 text-amber-600 border border-amber-500/30 text-[10px]">
+                              <Badge variant="destructive" className="bg-amber-500/10 text-amber-600 border border-amber-500/30 text-[11px]">
                                 Missed Out
                               </Badge>
                               <Button
                                 size="xs"
                                 variant="outline"
                                 onClick={() => handleRequestCorrectionForDate(rec.date, rec.project, 'Missed punch out on site')}
-                                className="h-6 text-[10px] px-2 border-amber-500/40 text-amber-600 hover:bg-amber-500/10"
+                                className="h-6 text-[11px] px-2 border-amber-500/40 text-amber-600 hover:bg-amber-500/10"
                               >
                                 Regularise
                               </Button>
                             </div>
                           ) : rec.type === 'holiday' ? (
-                            <Badge className="bg-purple-500/10 text-purple-600 border border-purple-500/30 text-[10px]">
+                            <Badge className="bg-purple-500/10 text-purple-600 border border-purple-500/30 text-[11px]">
                               Holiday
                             </Badge>
                           ) : rec.type === 'weekly_off' ? (
-                            <Badge className="bg-blue-500/10 text-blue-600 border border-blue-500/30 text-[10px]">
+                            <Badge className="bg-blue-500/10 text-blue-600 border border-blue-500/30 text-[11px]">
                               Weekly Off
                             </Badge>
                           ) : rec.type === 'leave' ? (
-                            <Badge className="bg-teal-500/10 text-teal-600 border border-teal-500/30 text-[10px]">
+                            <Badge className="bg-teal-500/10 text-teal-600 border border-teal-500/30 text-[11px]">
                               On Leave
                             </Badge>
                           ) : rec.type === 'today' ? (
-                            <Badge variant="outline" className="border-amber-500/40 text-amber-500 text-[10px]">
+                            <Badge variant="outline" className="border-amber-500/40 text-amber-500 text-[11px]">
                               Pending Punch
                             </Badge>
                           ) : rec.type === 'absent' ? (
                             <div className="flex items-center gap-1.5">
-                              <Badge variant="destructive" className="bg-rose-500/10 text-rose-600 border border-rose-500/30 text-[10px]">
+                              <Badge variant="destructive" className="bg-rose-500/10 text-rose-600 border border-rose-500/30 text-[11px]">
                                 Absent
                               </Badge>
                               <Button
                                 size="xs"
                                 variant="outline"
                                 onClick={() => handleRequestCorrectionForDate(rec.date, activeProject, 'Absent on site / Missed punch')}
-                                className="h-6 text-[10px] px-2 border-amber-500/40 text-amber-600 hover:bg-amber-500/10"
+                                className="h-6 text-[11px] px-2 border-amber-500/40 text-amber-600 hover:bg-amber-500/10"
                               >
                                 Regularise
                               </Button>
@@ -2197,7 +2197,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
           {/* Balance Cards */}
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
             {leaveBalances.length === 0 ? (
-              <div className="col-span-full p-4 rounded-xl border border-border bg-card text-xs text-muted-foreground">
+              <div className="col-span-full p-4 rounded-lg border border-border bg-card text-xs text-muted-foreground">
                 Leave balances are allocated automatically upon profile confirmation.
               </div>
             ) : (
@@ -2274,7 +2274,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
                             ) : lv.status === 'rejected' ? (
                               <Badge variant="destructive">Rejected</Badge>
                             ) : lv.status === 'cancelled' ? (
-                              <Badge variant="outline" className="border-slate-500/40 text-slate-400">
+                              <Badge variant="outline" className="border-border text-muted-foreground">
                                 Cancelled
                               </Badge>
                             ) : (
@@ -2418,7 +2418,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
                             {h.description && <div className="text-[11px] text-muted-foreground">{h.description}</div>}
                           </TableCell>
                           <TableCell>
-                            <Badge variant="outline" className="text-[10px] capitalize">{h.type || 'national'}</Badge>
+                            <Badge variant="outline" className="text-[11px] capitalize">{h.type || 'national'}</Badge>
                           </TableCell>
                           <TableCell className="text-xs font-mono">{h.date}</TableCell>
                           <TableCell className="text-xs text-muted-foreground">
@@ -2500,7 +2500,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
                         <TableCell className="text-xs font-bold">{req.credit_days}d (Used: {req.used_days || 0}d)</TableCell>
                         <TableCell className="text-xs font-mono text-muted-foreground">{req.expires_at || '—'}</TableCell>
                         <TableCell>
-                          <Badge variant="outline" className={`text-[10px] font-bold uppercase ${
+                          <Badge variant="outline" className={`text-[11px] font-bold uppercase ${
                             req.status === 'approved' ? 'text-emerald-500 border-emerald-500/30' :
                             req.status === 'rejected' ? 'text-rose-500 border-rose-500/30' :
                             'text-amber-500 border-amber-500/30'
@@ -2765,7 +2765,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
                       <Bell className="w-4 h-4 text-primary" />
                       {ann.title}
                     </span>
-                    <Badge variant="outline" className="text-[10px] font-semibold uppercase">
+                    <Badge variant="outline" className="text-[11px] font-semibold uppercase">
                       {ann.category}
                     </Badge>
                   </CardHeader>
@@ -3044,7 +3044,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
       >
         <div className="space-y-4">
           {/* Target Project Display */}
-          <div className="p-3 bg-muted/40 rounded-xl border border-border flex items-center justify-between text-xs">
+          <div className="p-3 bg-muted/40 rounded-lg border border-border flex items-center justify-between text-xs">
             <span className="text-muted-foreground">Allocated Site:</span>
             <span className="font-bold text-foreground flex items-center gap-1.5">
               <Building2 className="w-3.5 h-3.5 text-amber-500" />
@@ -3075,7 +3075,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
 
             {/* Camera error banner */}
             {cameraError && (
-              <div className="absolute inset-x-4 bottom-4 p-3 bg-red-950/90 border border-red-500/50 rounded-xl text-xs text-red-200">
+              <div className="absolute inset-x-4 bottom-4 p-3 bg-red-950/90 border border-red-500/50 rounded-lg text-xs text-red-200">
                 <AlertTriangle className="w-4 h-4 inline mr-1 text-red-400" />
                 {cameraError}
               </div>
@@ -3084,7 +3084,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
 
           {/* Browser Permission Help Box if Blocked */}
           {(cameraError?.includes('denied') || gpsError?.includes('denied') || cameraError?.includes('permission') || gpsError?.includes('permission')) && (
-            <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs space-y-2">
+            <div className="p-3.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs space-y-2">
               <div className="flex items-start gap-2 text-amber-500 font-bold">
                 <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>Browser Permission Blocked</span>
@@ -3173,7 +3173,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
           </div>
 
           {/* GPS Telemetry Bar */}
-          <div className="p-3 bg-muted/30 border border-border rounded-xl space-y-2">
+          <div className="p-3 bg-muted/30 border border-border rounded-lg space-y-2">
             <div className="flex items-center justify-between text-xs">
               <span className="font-semibold text-muted-foreground flex items-center gap-1.5">
                 <MapPin className="w-3.5 h-3.5 text-amber-500" />
@@ -3225,7 +3225,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
               </div>
             )}
             {gpsCoords && gpsCoords.accuracy > 80 && (
-              <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs space-y-2">
+              <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs space-y-2">
                 <div className="font-bold text-amber-500 flex items-center gap-1.5">
                   <AlertTriangle className="w-4 h-4 shrink-0" />
                   <span>Mobile Location Door Kyu Dikh Rahi Hai? (Accuracy: ±{gpsCoords.accuracy > 1000 ? `${(gpsCoords.accuracy / 1000).toFixed(1)} km` : `${gpsCoords.accuracy}m`})</span>
@@ -3275,7 +3275,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
 
           {/* Out of Site Warning Box */}
           {outOfSiteWarning && (
-            <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs space-y-2">
+            <div className="p-3.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs space-y-2">
               <div className="font-bold text-amber-500 flex items-center gap-1.5">
                 <AlertTriangle className="w-4 h-4 shrink-0" />
                 <span>Outside Designated Site Radius</span>
@@ -3441,7 +3441,7 @@ export default function MyAttendanceView({ initialTab = 'my_dashboard', controll
                     src={`https://www.openstreetmap.org/export/embed.html?bbox=${minLng},${minLat},${maxLng},${maxLat}&layer=mapnik&marker=${numLat.toFixed(6)},${numLng.toFixed(6)}`}
                   />
                 </div>
-                <div className="p-3 bg-muted/40 rounded-xl border border-border text-xs space-y-1">
+                <div className="p-3 bg-muted/40 rounded-lg border border-border text-xs space-y-1">
                   <div className="font-semibold text-foreground">{viewMapModal.address}</div>
                   <div className="text-muted-foreground font-mono text-[11px]">
                     Coordinates: {numLat.toFixed(6)}, {numLng.toFixed(6)}

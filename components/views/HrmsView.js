@@ -1257,7 +1257,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                   >
                     <span>{g.label}</span>
                     {groupBadge > 0 && (
-                      <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-primary/15 text-primary">
+                      <span className="px-1.5 py-0.2 rounded-full text-[11px] font-bold bg-primary/15 text-primary">
                         {groupBadge}
                       </span>
                     )}
@@ -1285,7 +1285,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                     <Icon className={cn('w-3.5 h-3.5', isActive ? 'text-primary' : 'text-muted-foreground')} />
                     <span>{tab.label}</span>
                     {badgeCount > 0 && (
-                      <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-primary/15 text-primary">
+                      <span className="px-1.5 py-0.2 rounded-full text-[11px] font-bold bg-primary/15 text-primary">
                         {badgeCount}
                       </span>
                     )}
@@ -1314,7 +1314,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                 <CardContent className="p-4">
                   <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Total Workforce</span>
                   <div className="text-2xl font-bold mt-1 text-foreground">{dashboardData?.workforce?.total ?? 0}</div>
-                  <span className="text-[10px] text-emerald-500 font-medium block">
+                  <span className="text-[11px] text-emerald-500 font-medium block">
                     {dashboardData?.workforce?.active ?? 0} Active · {(dashboardData?.workforce?.inactive ?? 0) + (dashboardData?.workforce?.terminated ?? 0)} Inactive/Exit
                   </span>
                 </CardContent>
@@ -1369,7 +1369,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                 <CardContent className="p-4">
                   <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">On Leave Today</span>
                   <div className="text-2xl font-bold mt-1 text-amber-500">{dashboardData?.workforce?.onLeaveToday ?? 0}</div>
-                  <span className="text-[10px] text-muted-foreground block">
+                  <span className="text-[11px] text-muted-foreground block">
                     YTD: {dashboardData?.leaveStats?.approved ?? 0} Approved · {dashboardData?.leaveStats?.pending ?? 0} Pending
                   </span>
                 </CardContent>
@@ -1417,7 +1417,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                 <CardContent className="p-4">
                   <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Pending Approvals</span>
                   <div className="text-2xl font-bold mt-1 text-purple-400">{dashboardData?.pendingApprovals?.total ?? 0}</div>
-                  <span className="text-[10px] text-muted-foreground block">
+                  <span className="text-[11px] text-muted-foreground block">
                     {dashboardData?.pendingApprovals?.leave ?? 0} Lv · {dashboardData?.pendingApprovals?.compOff ?? 0} CO · {dashboardData?.pendingApprovals?.regularisation ?? 0} Reg
                   </span>
                 </CardContent>
@@ -1441,11 +1441,11 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                 <span className="font-bold text-purple-500">{dashboardData?.workforce?.onNotice ?? 0}</span>
               </div>
               <div
-                className="p-3 rounded-lg border border-border bg-card flex items-center justify-between cursor-pointer hover:border-slate-500/50 transition-colors"
+                className="p-3 rounded-lg border border-border bg-card flex items-center justify-between cursor-pointer hover:border-border transition-colors"
                 onClick={() => { setStatusFilter('inactive'); setDeptFilter('all'); setProjectFilter('all'); setActiveTab('directory'); }}
               >
                 <span className="text-muted-foreground">Inactive / Relieved</span>
-                <span className="font-bold text-slate-500">{dashboardData?.workforce?.inactive ?? 0}</span>
+                <span className="font-bold text-muted-foreground">{dashboardData?.workforce?.inactive ?? 0}</span>
               </div>
               <div
                 className="p-3 rounded-lg border border-border bg-card flex items-center justify-between cursor-pointer hover:border-rose-500/50 transition-colors"
@@ -1471,7 +1471,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                     <Cake className="w-4 h-4 text-pink-500" />
                     Upcoming Employee Birthdays (Next 30 Days)
                   </CardTitle>
-                  <Badge variant="outline" className="text-[10px]">
+                  <Badge variant="outline" className="text-[11px]">
                     {dashboardData?.upcomingBirthdays?.length ?? 0} Upcoming
                   </Badge>
                 </CardHeader>
@@ -1490,7 +1490,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                           </div>
                           <div className="text-right">
                             <Badge variant="outline" className={cn(
-                              'text-[10px] font-bold',
+                              'text-[11px] font-bold',
                               b.is_today ? 'text-pink-500 border-pink-500/40 bg-pink-500/10' : 'text-foreground'
                             )}>
                               {b.is_today ? 'Today!' : `In ${b.days_away}d (${b.date_of_birth})`}
@@ -1537,7 +1537,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
 
             {/* Quick Actions & Pinned Announcements */}
             {dashboardData?.recentAnnouncements && dashboardData.recentAnnouncements.length > 0 && (
-              <div className="p-4 rounded-xl border border-primary/20 bg-primary/5 flex items-start gap-3">
+              <div className="p-4 rounded-lg border border-primary/20 bg-primary/5 flex items-start gap-3">
                 <Bell className="w-5 h-5 text-primary shrink-0 mt-0.5" />
                 <div className="flex-1">
                   <div className="flex items-center gap-2">
@@ -1605,7 +1605,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                               <TableCell className="text-xs text-right text-emerald-500 font-semibold">{s.present}</TableCell>
                               <TableCell className="text-xs text-right">
                                 <Badge variant="outline" className={cn(
-                                  'text-[10px] font-bold',
+                                  'text-[11px] font-bold',
                                   pct >= 80 ? 'text-emerald-500 border-emerald-500/30' : 'text-amber-500 border-amber-500/30'
                                 )}>
                                   {pct}%
@@ -1683,7 +1683,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
         {activeTab === 'directory' && (
           <div className="space-y-4">
             {/* Filter Bar */}
-            <div className="p-4 rounded-xl border border-border bg-card flex flex-wrap items-center justify-between gap-3 shadow-xs">
+            <div className="p-4 rounded-lg border border-border bg-card flex flex-wrap items-center justify-between gap-3 shadow-xs">
               <div className="flex flex-wrap items-center gap-2 flex-1 max-w-3xl">
                 <div className="relative flex-1 min-w-[200px]">
                   <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
@@ -1795,7 +1795,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                             <div className="text-[11px] text-muted-foreground">{emp.department || 'Operations'}</div>
                           </TableCell>
                           <TableCell>
-                            <Badge variant="outline" className="text-[10px] font-semibold border-border">
+                            <Badge variant="outline" className="text-[11px] font-semibold border-border">
                               {emp.primary_project || 'General'}
                             </Badge>
                           </TableCell>
@@ -1805,10 +1805,10 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                           </TableCell>
                           <TableCell>
                             <Badge variant="outline" className={cn(
-                              'text-[10px] font-bold capitalize',
+                              'text-[11px] font-bold capitalize',
                               emp.status === 'active' ? 'text-emerald-500 border-emerald-500/30' :
                               emp.status === 'on_leave' ? 'text-amber-500 border-amber-500/30' :
-                              emp.status === 'on_notice' ? 'text-purple-500 border-purple-500/30' : 'text-slate-500 border-slate-500/30'
+                              emp.status === 'on_notice' ? 'text-purple-500 border-purple-500/30' : 'text-muted-foreground border-border'
                             )}>
                               {emp.status || 'active'}
                             </Badge>
@@ -1849,7 +1849,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
           <div className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {projectList.length === 0 ? (
-                <div className="col-span-full p-8 text-center rounded-xl border border-border bg-card text-xs text-muted-foreground">
+                <div className="col-span-full p-8 text-center rounded-lg border border-border bg-card text-xs text-muted-foreground">
                   No active projects found for site allocation.
                 </div>
               ) : (
@@ -1862,7 +1862,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                         <HardHat className="w-4 h-4 text-primary" />
                         {proj}
                       </CardTitle>
-                      <Badge variant="outline" className="text-[10px] font-bold">
+                      <Badge variant="outline" className="text-[11px] font-bold">
                         {count} Staff
                       </Badge>
                     </CardHeader>
@@ -1898,7 +1898,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
         {activeTab === 'attendance' && (
           <div className="space-y-4">
             {/* Filter Bar */}
-            <div className="p-4 rounded-xl border border-border bg-card flex flex-wrap items-center justify-between gap-3 shadow-xs">
+            <div className="p-4 rounded-lg border border-border bg-card flex flex-wrap items-center justify-between gap-3 shadow-xs">
               <div className="flex flex-wrap items-center gap-2 flex-1">
                 <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
                   <Calendar className="w-4 h-4 text-primary" />
@@ -1998,7 +1998,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                             <div className="text-[11px] text-muted-foreground font-mono">{rec.employee_id}</div>
                           </TableCell>
                           <TableCell>
-                            <Badge variant="outline" className="text-[10px] font-semibold border-border">
+                            <Badge variant="outline" className="text-[11px] font-semibold border-border">
                               {rec.project}
                             </Badge>
                           </TableCell>
@@ -2021,7 +2021,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                             <div className="text-[11px] text-foreground max-w-xs truncate" title={rec.punch_in_address}>
                               {rec.punch_in_address || '—'}
                             </div>
-                            <span className="text-[10px] text-emerald-500 font-medium">
+                            <span className="text-[11px] text-emerald-500 font-medium">
                               {rec.punch_in_geo_status || 'Verified'}
                             </span>
                           </TableCell>
@@ -2035,7 +2035,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                                   title="View Punch In Selfie"
                                 >
                                   <Camera className="w-3.5 h-3.5 text-emerald-500" />
-                                  <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">In</span>
+                                  <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">In</span>
                                 </button>
                               )}
                               {rec.punch_out_selfie && (
@@ -2046,7 +2046,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                                   title="View Punch Out Selfie"
                                 >
                                   <Camera className="w-3.5 h-3.5 text-indigo-500" />
-                                  <span className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400">Out</span>
+                                  <span className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400">Out</span>
                                 </button>
                               )}
                               {rec.punch_in_latitude != null && (
@@ -2062,7 +2062,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                                   title="View Punch In Location Map"
                                 >
                                   <MapPin className="w-3.5 h-3.5 text-emerald-500" />
-                                  <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">In Map</span>
+                                  <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">In Map</span>
                                 </button>
                               )}
                               {rec.punch_out_latitude != null && (
@@ -2078,7 +2078,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                                   title="View Punch Out Location Map"
                                 >
                                   <MapPin className="w-3.5 h-3.5 text-indigo-500" />
-                                  <span className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400">Out Map</span>
+                                  <span className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400">Out Map</span>
                                 </button>
                               )}
                               {!rec.punch_in_selfie && rec.punch_in_latitude == null && '—'}
@@ -2086,9 +2086,9 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                           </TableCell>
                           <TableCell>
                             <Badge variant="outline" className={cn(
-                              'text-[10px] font-bold capitalize',
+                              'text-[11px] font-bold capitalize',
                               rec.status === 'present' ? 'text-emerald-500 border-emerald-500/30' :
-                              rec.status === 'half_day' ? 'text-amber-500 border-amber-500/30' : 'text-slate-500 border-slate-500/30'
+                              rec.status === 'half_day' ? 'text-amber-500 border-amber-500/30' : 'text-muted-foreground border-border'
                             )}>
                               {rec.status}
                             </Badge>
@@ -2110,7 +2110,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
         {/* ───────────────────────────────────────────────────────── */}
         {activeTab === 'absent_report' && (
           <div className="space-y-4">
-            <div className="p-4 rounded-xl border border-border bg-card flex flex-wrap items-center justify-between gap-3 shadow-xs">
+            <div className="p-4 rounded-lg border border-border bg-card flex flex-wrap items-center justify-between gap-3 shadow-xs">
               <div className="flex flex-wrap items-center gap-2 flex-1">
                 <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
                   <UserX className="w-4 h-4 text-rose-500" />
@@ -2351,7 +2351,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                               <div className="text-[11px] text-muted-foreground">{row.designation}</div>
                             </TableCell>
                             <TableCell>
-                              <Badge variant="outline" className="text-[10px] font-semibold border-border">
+                              <Badge variant="outline" className="text-[11px] font-semibold border-border">
                                 {row.primary_project}
                               </Badge>
                             </TableCell>
@@ -2365,12 +2365,12 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                             <TableCell>
                               <div className="flex flex-wrap gap-1 max-w-xs">
                                 {(row.absent_dates || []).slice(0, 6).map(d => (
-                                  <span key={d} className="px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-600 dark:text-rose-400 font-mono text-[10px]">
+                                  <span key={d} className="px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-600 dark:text-rose-400 font-mono text-[11px]">
                                     {d}
                                   </span>
                                 ))}
                                 {(row.absent_dates || []).length > 6 && (
-                                  <span className="text-[10px] text-muted-foreground">+{row.absent_dates.length - 6} more</span>
+                                  <span className="text-[11px] text-muted-foreground">+{row.absent_dates.length - 6} more</span>
                                 )}
                               </div>
                             </TableCell>
@@ -2413,7 +2413,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                             </TableCell>
                             <TableCell className="text-xs text-foreground">{rec.department}</TableCell>
                             <TableCell>
-                              <Badge variant="outline" className="text-[10px] font-semibold border-border">
+                              <Badge variant="outline" className="text-[11px] font-semibold border-border">
                                 {rec.primary_project}
                               </Badge>
                             </TableCell>
@@ -2434,7 +2434,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
         {/* ───────────────────────────────────────────────────────── */}
         {activeTab === 'live_tracking' && (
           <div className="space-y-6">
-            <div className="p-4 rounded-xl border border-border bg-card flex flex-wrap items-center justify-between gap-3 shadow-xs">
+            <div className="p-4 rounded-lg border border-border bg-card flex flex-wrap items-center justify-between gap-3 shadow-xs">
               <div>
                 <h3 className="text-sm font-bold text-foreground">Live Site Deployment & Punch Activity</h3>
                 <p className="text-xs text-muted-foreground mt-0.5">
@@ -2456,7 +2456,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                       <div className="text-xs font-bold text-foreground">{live.employee_name}</div>
                       <div className="text-[11px] text-muted-foreground">{live.project}</div>
                     </div>
-                    <Badge variant="outline" className="text-[10px] font-bold text-emerald-500 border-emerald-500/30">
+                    <Badge variant="outline" className="text-[11px] font-bold text-emerald-500 border-emerald-500/30">
                       ON SITE
                     </Badge>
                   </CardHeader>
@@ -2577,7 +2577,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                               <div className="text-[11px] text-muted-foreground font-mono">{req.employee_id}</div>
                             </TableCell>
                             <TableCell>
-                              <Badge variant="outline" className="text-[10px] font-semibold">
+                              <Badge variant="outline" className="text-[11px] font-semibold">
                                 {req.leave_type_name || req.leave_type_code}
                               </Badge>
                             </TableCell>
@@ -2595,7 +2595,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                             </TableCell>
                             <TableCell>
                               <Badge variant="outline" className={cn(
-                                'text-[10px] font-bold capitalize',
+                                'text-[11px] font-bold capitalize',
                                 req.status === 'approved' ? 'text-emerald-500 border-emerald-500/30' :
                                 req.status === 'pending' ? 'text-amber-500 border-amber-500/30' : 'text-rose-500 border-rose-500/30'
                               )}>
@@ -2679,7 +2679,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {shifts.length === 0 ? (
-                <div className="col-span-full p-8 text-center rounded-xl border border-border bg-card text-xs text-muted-foreground">
+                <div className="col-span-full p-8 text-center rounded-lg border border-border bg-card text-xs text-muted-foreground">
                   No shifts configured yet.
                 </div>
               ) : (
@@ -2692,7 +2692,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                     </div>
                     <div className="flex items-center gap-1">
                       {s.is_default ? (
-                        <Badge variant="outline" className="text-[10px] font-bold text-primary border-primary/30">
+                        <Badge variant="outline" className="text-[11px] font-bold text-primary border-primary/30">
                           DEFAULT
                         </Badge>
                       ) : null}
@@ -2846,7 +2846,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                     <Card key={mIdx} className="bg-card border-border shadow-xs">
                       <CardHeader className="p-3 border-b border-border flex flex-row items-center justify-between">
                         <span className="text-xs font-bold text-foreground">{monthName}</span>
-                        <Badge variant="outline" className="text-[10px]">{monthHols.length}</Badge>
+                        <Badge variant="outline" className="text-[11px]">{monthHols.length}</Badge>
                       </CardHeader>
                       <CardContent className="p-3 space-y-2">
                         {monthHols.length === 0 ? (
@@ -2855,7 +2855,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                           monthHols.map(h => (
                             <div key={h.id} className="p-2 rounded bg-muted/40 border border-border text-xs">
                               <div className="font-bold text-foreground">{h.title}</div>
-                              <div className="flex items-center justify-between text-[10px] text-muted-foreground mt-0.5">
+                              <div className="flex items-center justify-between text-[11px] text-muted-foreground mt-0.5">
                                 <span>{h.date} ({h.day_of_week || new Date(`${h.date}T00:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' })})</span>
                                 <span className="uppercase font-semibold text-primary">{h.type}</span>
                               </div>
@@ -2898,7 +2898,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                               {h.day_of_week || new Date(`${h.date}T00:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })}
                             </TableCell>
                             <TableCell>
-                              <Badge variant="outline" className="text-[10px] font-semibold capitalize">
+                              <Badge variant="outline" className="text-[11px] font-semibold capitalize">
                                 {h.type}
                               </Badge>
                             </TableCell>
@@ -2961,7 +2961,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
         {/* ───────────────────────────────────────────────────────── */}
         {activeTab === 'approvals' && (
           <div className="space-y-6">
-            <div className="p-4 rounded-xl border border-border bg-card flex flex-wrap items-center justify-between gap-3 shadow-xs">
+            <div className="p-4 rounded-lg border border-border bg-card flex flex-wrap items-center justify-between gap-3 shadow-xs">
               <div>
                 <h3 className="text-sm font-bold text-foreground">Unified Approvals Center</h3>
                 <p className="text-xs text-muted-foreground">
@@ -3017,7 +3017,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                           </TableCell>
                           <TableCell className="text-xs text-muted-foreground max-w-xs truncate">{req.reason}</TableCell>
                           <TableCell>
-                            <Badge variant="outline" className="text-[10px] font-bold text-amber-500 border-amber-500/30 capitalize">
+                            <Badge variant="outline" className="text-[11px] font-bold text-amber-500 border-amber-500/30 capitalize">
                               {req.status}
                             </Badge>
                           </TableCell>
@@ -3275,7 +3275,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {announcements.length === 0 ? (
-                <div className="col-span-full p-8 text-center rounded-xl border border-border bg-card text-xs text-muted-foreground">
+                <div className="col-span-full p-8 text-center rounded-lg border border-border bg-card text-xs text-muted-foreground">
                   No HR notices or policy announcements published yet.
                 </div>
               ) : (
@@ -3287,7 +3287,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                       <span className="text-xs font-bold text-foreground">{ann.title}</span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <Badge variant="outline" className="text-[10px] font-semibold uppercase">
+                      <Badge variant="outline" className="text-[11px] font-semibold uppercase">
                         {ann.category}
                       </Badge>
                       {isHR && (
@@ -3429,7 +3429,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                               {emp.expected_exit_date || '—'}
                             </TableCell>
                             <TableCell>
-                              <Badge variant="outline" className="text-[10px] font-bold text-purple-400 border-purple-400/30">
+                              <Badge variant="outline" className="text-[11px] font-bold text-purple-400 border-purple-400/30">
                                 ON NOTICE
                               </Badge>
                             </TableCell>
@@ -3696,7 +3696,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
         {activeTab === 'payroll_export' && (
           <div className="space-y-4">
             {/* Header & Filter Controls */}
-            <div className="p-5 rounded-xl border border-border bg-card shadow-xs flex flex-wrap items-center justify-between gap-4">
+            <div className="p-5 rounded-lg border border-border bg-card shadow-xs flex flex-wrap items-center justify-between gap-4">
               <div className="flex flex-wrap items-center gap-3">
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-semibold text-muted-foreground">Month:</span>
@@ -3781,7 +3781,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                   </p>
                 </div>
                 {payrollData?.isLocked && (
-                  <Badge variant="outline" className="text-[10px] font-bold text-amber-500 border-amber-500/30 flex items-center gap-1">
+                  <Badge variant="outline" className="text-[11px] font-bold text-amber-500 border-amber-500/30 flex items-center gap-1">
                     <Lock className="w-3 h-3" />
                     Locked by {payrollData?.lockInfo?.locked_by}
                   </Badge>
@@ -3834,7 +3834,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                           <TableCell className="text-xs text-right font-mono">{row.overtime_hours}</TableCell>
                           <TableCell className="text-center">
                             {row.exceptions_count > 0 ? (
-                              <Badge variant="outline" className="text-[10px] font-bold text-amber-500 border-amber-500/30">
+                              <Badge variant="outline" className="text-[11px] font-bold text-amber-500 border-amber-500/30">
                                 {row.exceptions_count} Missing
                               </Badge>
                             ) : (
@@ -4142,7 +4142,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                             <TableCell className="text-xs text-muted-foreground">{log.recipient_email}</TableCell>
                             <TableCell>
                               <Badge variant="outline" className={cn(
-                                'text-[10px] font-bold uppercase',
+                                'text-[11px] font-bold uppercase',
                                 log.status === 'sent' ? 'text-emerald-500 border-emerald-500/30' : 'text-amber-500 border-amber-500/30'
                               )}>
                                 {log.status}
@@ -4168,7 +4168,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
         <Dialog open={employeeModalOpen} onClose={() => setEmployeeModalOpen(false)}>
           <form
             onSubmit={handleSaveEmployee}
-            className="max-w-2xl w-full bg-card border border-border rounded-xl shadow-2xl max-h-[88vh] flex flex-col overflow-hidden text-xs"
+            className="max-w-2xl w-full bg-card border border-border rounded-lg shadow-2xl max-h-[88vh] flex flex-col overflow-hidden text-xs"
           >
             {/* Sticky Modal Header & Tabs */}
             <div className="px-6 pt-5 pb-3 border-b border-border bg-card shrink-0 space-y-3">
@@ -4182,7 +4182,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                   </p>
                 </div>
                 {editingEmployee && (
-                  <Badge variant="outline" className="text-[10px] capitalize">
+                  <Badge variant="outline" className="text-[11px] capitalize">
                     {employeeFormData.status || 'active'}
                   </Badge>
                 )}
@@ -4266,7 +4266,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                         placeholder="e.g. LAIPL-035 or EMP-001"
                         className="mt-1 h-8 text-xs font-mono"
                       />
-                      <p className="text-[10px] text-muted-foreground mt-0.5">
+                      <p className="text-[11px] text-muted-foreground mt-0.5">
                         Enter any custom Employee ID/series. Default prefix can be set in HRMS Settings.
                       </p>
                     </div>
@@ -4565,7 +4565,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                         <Badge
                           variant="outline"
                           className={cn(
-                            'text-[10px] font-semibold',
+                            'text-[11px] font-semibold',
                             editingEmployee.portal_status === 'active'
                               ? 'text-emerald-500 border-emerald-500/30'
                               : editingEmployee.portal_status === 'invited'
@@ -4667,7 +4667,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
       {/* IN-APP CONFIRM DIALOG */}
       {confirmDialog && (
         <Dialog open={!!confirmDialog} onClose={() => setConfirmDialog(null)}>
-          <div className="p-6 max-w-md w-full bg-card border border-border rounded-xl shadow-2xl space-y-4">
+          <div className="p-6 max-w-md w-full bg-card border border-border rounded-lg shadow-2xl space-y-4">
             <div className="flex items-start gap-3">
               <div className="w-9 h-9 rounded-full bg-destructive/10 text-destructive flex items-center justify-center shrink-0">
                 <AlertTriangle className="w-5 h-5" />
@@ -4703,7 +4703,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
       {/* ───────────────────────────────────────────────────────── */}
       {leaveReviewModalOpen && selectedLeaveReq && (
         <Dialog open={leaveReviewModalOpen} onClose={() => setLeaveReviewModalOpen(false)}>
-          <div className="p-6 max-w-md w-full bg-card border border-border rounded-xl shadow-xl space-y-4">
+          <div className="p-6 max-w-md w-full bg-card border border-border rounded-lg shadow-xl space-y-4">
             <h2 className="text-base font-bold text-foreground">Review Leave Application</h2>
 
             <div className="text-xs space-y-1.5 p-3 rounded-lg bg-muted/30 border border-border">
@@ -4754,7 +4754,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
       {/* ───────────────────────────────────────────────────────── */}
       {applyLeaveModalOpen && (
         <Dialog open={applyLeaveModalOpen} onClose={() => setApplyLeaveModalOpen(false)}>
-          <div className="p-6 max-w-md w-full bg-card border border-border rounded-xl shadow-xl space-y-4">
+          <div className="p-6 max-w-md w-full bg-card border border-border rounded-lg shadow-xl space-y-4">
             <h2 className="text-base font-bold text-foreground">Apply for Leave</h2>
 
             <form onSubmit={handleApplyLeave} className="space-y-3 text-xs">
@@ -4866,7 +4866,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
       {/* ───────────────────────────────────────────────────────── */}
       {lockConfirmOpen && (
         <Dialog open={lockConfirmOpen} onClose={() => setLockConfirmOpen(false)}>
-          <div className="p-6 max-w-md w-full bg-card border border-border rounded-xl shadow-xl space-y-4">
+          <div className="p-6 max-w-md w-full bg-card border border-border rounded-lg shadow-xl space-y-4">
             <h2 className="text-base font-bold text-foreground">
               {lockAction === 'lock' ? 'Lock Monthly Attendance' : 'Unlock Monthly Attendance'}
             </h2>
@@ -4909,7 +4909,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
       {/* ───────────────────────────────────────────────────────── */}
       {lifecycleModalOpen && lifecycleTarget && (
         <Dialog open={lifecycleModalOpen} onClose={() => setLifecycleModalOpen(false)}>
-          <div className="p-6 max-w-md w-full bg-card border border-border rounded-xl shadow-xl space-y-4">
+          <div className="p-6 max-w-md w-full bg-card border border-border rounded-lg shadow-xl space-y-4">
             <h2 className="text-base font-bold text-foreground">
               Employee Lifecycle: {lifecycleTarget.name}
             </h2>
@@ -4969,7 +4969,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
       {/* ───────────────────────────────────────────────────────── */}
       {shiftModalOpen && (
         <Dialog open={shiftModalOpen} onClose={() => setShiftModalOpen(false)}>
-          <div className="p-6 max-w-md w-full bg-card border border-border rounded-xl shadow-xl space-y-4">
+          <div className="p-6 max-w-md w-full bg-card border border-border rounded-lg shadow-xl space-y-4">
             <h2 className="text-base font-bold text-foreground">{shiftFormData.id ? 'Edit Work Shift' : 'Add Work Shift'}</h2>
             <form
               onSubmit={async (e) => {
@@ -5079,7 +5079,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
       {/* ───────────────────────────────────────────────────────── */}
       {holidayModalOpen && (
         <Dialog open={holidayModalOpen} onClose={() => setHolidayModalOpen(false)}>
-          <div className="p-6 max-w-md w-full bg-card border border-border rounded-xl shadow-xl space-y-4">
+          <div className="p-6 max-w-md w-full bg-card border border-border rounded-lg shadow-xl space-y-4">
             <h2 className="text-base font-bold text-foreground">
               {holidayFormData.id ? 'Edit Company Holiday' : 'Add Company Holiday'}
             </h2>
@@ -5168,7 +5168,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
       {/* ───────────────────────────────────────────────────────── */}
       {announcementModalOpen && (
         <Dialog open={announcementModalOpen} onClose={() => setAnnouncementModalOpen(false)}>
-          <div className="p-6 max-w-md w-full bg-card border border-border rounded-xl shadow-xl space-y-4">
+          <div className="p-6 max-w-md w-full bg-card border border-border rounded-lg shadow-xl space-y-4">
             <h2 className="text-base font-bold text-foreground">New Notice / Policy Announcement</h2>
             <form
               onSubmit={async (e) => {
@@ -5270,7 +5270,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
       {/* ───────────────────────────────────────────────────────── */}
       {leaveTypeModalOpen && (
         <Dialog open={leaveTypeModalOpen} onClose={() => setLeaveTypeModalOpen(false)}>
-          <div className="p-6 max-w-2xl w-full max-h-[85vh] overflow-y-auto bg-card border border-border rounded-xl shadow-xl space-y-4">
+          <div className="p-6 max-w-2xl w-full max-h-[85vh] overflow-y-auto bg-card border border-border rounded-lg shadow-xl space-y-4">
             <div className="flex items-center justify-between border-b border-border pb-3">
               <div>
                 <h2 className="text-base font-bold text-foreground">Configure Leave Types &amp; Quotas</h2>
@@ -5300,7 +5300,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                       <TableCell className="text-xs text-right">{lt.carry_forward_max || 0}d</TableCell>
                       <TableCell className="text-xs">{lt.is_paid ? 'Paid' : 'Unpaid (LOP)'}</TableCell>
                       <TableCell>
-                        <Badge variant="outline" className={cn('text-[10px]', lt.is_active ? 'text-emerald-500 border-emerald-500/30' : 'text-slate-500')}>
+                        <Badge variant="outline" className={cn('text-[11px]', lt.is_active ? 'text-emerald-500 border-emerald-500/30' : 'text-muted-foreground')}>
                           {lt.is_active ? 'Active' : 'Inactive'}
                         </Badge>
                       </TableCell>
@@ -5463,7 +5463,7 @@ export default function HrmsView({ initialTab = 'dashboard', controlledTab, onTa
                     src={`https://www.openstreetmap.org/export/embed.html?bbox=${minLng},${minLat},${maxLng},${maxLat}&layer=mapnik&marker=${numLat.toFixed(6)},${numLng.toFixed(6)}`}
                   />
                 </div>
-                <div className="p-3 bg-muted/40 rounded-xl border border-border text-xs space-y-1">
+                <div className="p-3 bg-muted/40 rounded-lg border border-border text-xs space-y-1">
                   <div className="font-semibold text-foreground">{hrMapModal.address}</div>
                   <div className="text-muted-foreground font-mono text-[11px]">
                     Coordinates: {numLat.toFixed(6)}, {numLng.toFixed(6)}

@@ -98,7 +98,7 @@ export default function SettingsSystemTab({
         <div className="space-y-6 animate-fade-in">
 
           {/* 1. Google Drive Automated Daily Backup */}
-          <Card className="bg-card border-border shadow-xs rounded-xl overflow-hidden">
+          <Card className="bg-card border-border shadow-xs rounded-lg overflow-hidden">
             <CardHeader className="p-6 border-b border-border flex flex-row items-center justify-between gap-4">
               <div className="space-y-1">
                 <div className="flex items-center gap-3">
@@ -185,7 +185,7 @@ export default function SettingsSystemTab({
                           href="https://script.google.com/home/start"
                           target="_blank"
                           rel="noreferrer"
-                          className="text-[10px] text-primary hover:underline inline-flex items-center gap-1"
+                          className="text-[11px] text-primary hover:underline inline-flex items-center gap-1"
                         >
                           Open script.google.com <ExternalLink className="w-3 h-3" />
                         </a>
@@ -205,7 +205,7 @@ export default function SettingsSystemTab({
                         <button
                           type="button"
                           onClick={() => setGDriveForm?.(prev => ({ ...prev, appsScriptSecret: `lwa_${Math.random().toString(36).slice(2, 10)}` }))}
-                          className="text-[10px] text-primary hover:underline cursor-pointer"
+                          className="text-[11px] text-primary hover:underline cursor-pointer"
                         >
                           Generate Token
                         </button>
@@ -227,7 +227,7 @@ export default function SettingsSystemTab({
                             href={`https://drive.google.com/drive/folders/${gdriveForm.folderId}`}
                             target="_blank"
                             rel="noreferrer"
-                            className="text-[10px] text-primary hover:underline inline-flex items-center gap-1"
+                            className="text-[11px] text-primary hover:underline inline-flex items-center gap-1"
                           >
                             Open Folder <ExternalLink className="w-3 h-3" />
                           </a>
@@ -244,7 +244,7 @@ export default function SettingsSystemTab({
                   </div>
 
                   {/* Copyable Apps Script Code */}
-                  <div className="p-3.5 rounded-xl bg-muted/40 border border-border/80 space-y-2.5 text-xs">
+                  <div className="p-3.5 rounded-lg bg-muted/40 border border-border/80 space-y-2.5 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-semibold text-foreground">1-Minute Setup: Paste in script.google.com &rarr; Deploy &rarr; Web App (Anyone)</span>
                       <Button type="button" size="sm" variant="outline" onClick={handleCopyScript} className="h-7 text-[11px] gap-1">
@@ -252,7 +252,7 @@ export default function SettingsSystemTab({
                         {copiedScript ? 'Copied Script!' : 'Copy Script Code'}
                       </Button>
                     </div>
-                    <pre className="p-2.5 rounded-lg bg-background border border-border text-[10px] font-mono text-muted-foreground overflow-x-auto max-h-36">
+                    <pre className="p-2.5 rounded-lg bg-background border border-border text-[11px] font-mono text-muted-foreground overflow-x-auto max-h-36">
                       {appsScriptSnippet}
                     </pre>
                   </div>
@@ -262,7 +262,7 @@ export default function SettingsSystemTab({
                 <div className="space-y-1.5">
                   <label className="text-xs font-medium text-foreground flex items-center justify-between">
                     <span>Google Service Account Email</span>
-                    <span className="text-[10px] text-muted-foreground">Client Email</span>
+                    <span className="text-[11px] text-muted-foreground">Client Email</span>
                   </label>
                   <Input
                     type="email"
@@ -281,7 +281,7 @@ export default function SettingsSystemTab({
                         href={`https://drive.google.com/drive/folders/${gdriveForm.folderId}`}
                         target="_blank"
                         rel="noreferrer"
-                        className="text-[10px] text-primary hover:underline inline-flex items-center gap-1"
+                        className="text-[11px] text-primary hover:underline inline-flex items-center gap-1"
                       >
                         Open Folder <ExternalLink className="w-3 h-3" />
                       </a>
@@ -389,7 +389,7 @@ export default function SettingsSystemTab({
 
               {/* Setup Guide Accordion */}
               {showGuide && (
-                <div className="p-4 rounded-xl bg-muted/40 border border-border/80 space-y-3 text-xs animate-fade-in">
+                <div className="p-4 rounded-lg bg-muted/40 border border-border/80 space-y-3 text-xs animate-fade-in">
                   <div className="font-semibold text-foreground">3-Step Google Cloud & Drive Setup:</div>
                   <ol className="list-decimal list-inside space-y-2 text-muted-foreground leading-relaxed">
                     <li>
@@ -407,7 +407,7 @@ export default function SettingsSystemTab({
 
               {/* Last Google Drive Backup Audit Card */}
               {gdriveConfig?.lastBackup && (
-                <div className="p-4 rounded-xl bg-muted/20 border border-border space-y-3">
+                <div className="p-4 rounded-lg bg-muted/20 border border-border space-y-3">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
                       <CheckCircle2 className="w-4 h-4 text-emerald-500" />
@@ -420,21 +420,21 @@ export default function SettingsSystemTab({
 
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                     <div>
-                      <div className="text-[10px] uppercase text-muted-foreground">File Name</div>
+                      <div className="text-[11px] uppercase text-muted-foreground">File Name</div>
                       <div className="font-mono text-foreground truncate">{gdriveConfig.lastBackup.fileName}</div>
                     </div>
                     <div>
-                      <div className="text-[10px] uppercase text-muted-foreground">Total Records</div>
+                      <div className="text-[11px] uppercase text-muted-foreground">Total Records</div>
                       <div className="font-semibold text-foreground">
                         {Number(gdriveConfig.lastBackup.totalRecords || 0).toLocaleString()} across {gdriveConfig.lastBackup.totalTables || 17} tables
                       </div>
                     </div>
                     <div>
-                      <div className="text-[10px] uppercase text-muted-foreground">Trigger Source</div>
+                      <div className="text-[11px] uppercase text-muted-foreground">Trigger Source</div>
                       <div className="text-foreground capitalize">{gdriveConfig.lastBackup.source || 'cron'}</div>
                     </div>
                     <div>
-                      <div className="text-[10px] uppercase text-muted-foreground">Drive Link</div>
+                      <div className="text-[11px] uppercase text-muted-foreground">Drive Link</div>
                       {gdriveConfig.lastBackup.webViewLink ? (
                         <a
                           href={gdriveConfig.lastBackup.webViewLink}
@@ -455,7 +455,7 @@ export default function SettingsSystemTab({
           </Card>
 
           {/* 2. Database Snapshot & Local Download */}
-          <Card className="bg-card border-border shadow-xs rounded-xl">
+          <Card className="bg-card border-border shadow-xs rounded-lg">
             <CardHeader className="p-6 border-b border-border">
               <div className="flex items-center gap-3">
                 <div className="p-2 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400">
@@ -470,7 +470,7 @@ export default function SettingsSystemTab({
               </div>
             </CardHeader>
             <CardContent className="p-6 space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl bg-muted/30 border border-border">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-lg bg-muted/30 border border-border">
                 <div className="space-y-1">
                   <div className="font-semibold text-sm text-foreground">On-Demand Offline Backup</div>
                   <div className="text-xs text-muted-foreground">
@@ -507,7 +507,7 @@ export default function SettingsSystemTab({
               )}
 
               {/* Restore from Backup JSON */}
-              <div className="p-4 rounded-xl bg-muted/20 border border-border space-y-3">
+              <div className="p-4 rounded-lg bg-muted/20 border border-border space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="space-y-1">
                     <div className="font-semibold text-sm text-foreground">Restore Database from Snapshot (.json)</div>
@@ -562,7 +562,7 @@ export default function SettingsSystemTab({
           </Card>
 
           {/* 3. Database Health & Integrity Diagnostics */}
-          <Card className="bg-card border-border shadow-xs rounded-xl">
+          <Card className="bg-card border-border shadow-xs rounded-lg">
             <CardHeader className="p-6 border-b border-border flex flex-row items-center justify-between gap-4">
               <div className="flex items-center gap-3">
                 <div className="p-2 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400">
@@ -600,7 +600,7 @@ export default function SettingsSystemTab({
                 <div className="space-y-4">
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     <div className="p-3 rounded-lg bg-muted/30 border border-border">
-                      <div className="text-[10px] uppercase text-muted-foreground tracking-wider mb-1">Status</div>
+                      <div className="text-[11px] uppercase text-muted-foreground tracking-wider mb-1">Status</div>
                       <div className="flex items-center gap-1.5 font-semibold text-xs text-foreground">
                         {systemHealth.status === 'healthy' ? (
                           <>
@@ -617,21 +617,21 @@ export default function SettingsSystemTab({
                     </div>
 
                     <div className="p-3 rounded-lg bg-muted/30 border border-border">
-                      <div className="text-[10px] uppercase text-muted-foreground tracking-wider mb-1">Cloud Latency</div>
+                      <div className="text-[11px] uppercase text-muted-foreground tracking-wider mb-1">Cloud Latency</div>
                       <div className="font-mono text-xs font-semibold text-foreground">
                         {systemHealth.latencyMs} ms
                       </div>
                     </div>
 
                     <div className="p-3 rounded-lg bg-muted/30 border border-border">
-                      <div className="text-[10px] uppercase text-muted-foreground tracking-wider mb-1">Total Table Rows</div>
+                      <div className="text-[11px] uppercase text-muted-foreground tracking-wider mb-1">Total Table Rows</div>
                       <div className="font-mono text-xs font-semibold text-foreground">
                         {systemHealth.totalRows?.toLocaleString()}
                       </div>
                     </div>
 
                     <div className="p-3 rounded-lg bg-muted/30 border border-border">
-                      <div className="text-[10px] uppercase text-muted-foreground tracking-wider mb-1">Orphaned Records</div>
+                      <div className="text-[11px] uppercase text-muted-foreground tracking-wider mb-1">Orphaned Records</div>
                       <div className="font-mono text-xs font-semibold text-foreground">
                         {systemHealth.integrity?.orphanedPRs + systemHealth.integrity?.orphanedPOItems + systemHealth.integrity?.unmappedInvoices === 0 ? (
                           <span className="text-emerald-600 dark:text-emerald-400">0 (Clean)</span>
@@ -663,12 +663,12 @@ export default function SettingsSystemTab({
           </Card>
 
           {/* 4. General System Utilities */}
-          <Card className="bg-card border-border shadow-xs rounded-xl">
+          <Card className="bg-card border-border shadow-xs rounded-lg">
             <CardHeader className="p-6 border-b border-border">
               <CardTitle className="text-foreground font-semibold text-base">General System Utilities</CardTitle>
             </CardHeader>
             <CardContent className="p-6 space-y-6">
-              <div className="p-4 rounded-xl bg-muted/30 border border-border space-y-3">
+              <div className="p-4 rounded-lg bg-muted/30 border border-border space-y-3">
                 <div className="font-bold text-sm text-foreground">PO Number Series Prefix</div>
                 <div className="text-xs text-muted-foreground">
                   Specify a custom prefix series to generate PO numbers (e.g., <code className="bg-muted px-1 py-0.5 rounded text-foreground font-mono">LA/2627/</code>). Leave blank to use default Financial Year prefix.
@@ -686,7 +686,7 @@ export default function SettingsSystemTab({
                 </div>
               </div>
 
-              <div className="p-4 rounded-xl bg-muted/30 border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="p-4 rounded-lg bg-muted/30 border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-1">
                   <div className="font-bold text-sm text-foreground">Clear Server Cache</div>
                   <div className="text-xs text-muted-foreground">
@@ -698,7 +698,7 @@ export default function SettingsSystemTab({
                 </Button>
               </div>
 
-              <div className="p-4 rounded-xl bg-muted/30 border border-border space-y-4">
+              <div className="p-4 rounded-lg bg-muted/30 border border-border space-y-4">
                 <div>
                   <div className="font-bold text-sm text-foreground">ERP Control Policies</div>
                   <div className="text-xs text-muted-foreground">Control the safeguards used during payment processing and approvals.</div>
@@ -728,14 +728,14 @@ export default function SettingsSystemTab({
                 </div>
               </div>
 
-              <div className="p-4 rounded-xl bg-muted/30 border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="p-4 rounded-lg bg-muted/30 border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-1">
                   <div className="font-bold text-sm text-foreground">Reload All Data</div>
                   <div className="text-xs text-muted-foreground">
                     Clears cache and reloads vendors, projects, KPIs and master data from database.
                   </div>
                 </div>
-                <Button size="sm" variant="ghost" onClick={handleReloadAll} className="text-xs text-slate-700 dark:text-slate-300">
+                <Button size="sm" variant="ghost" onClick={handleReloadAll} className="text-xs text-foreground/85">
                   Reload All
                 </Button>
               </div>
@@ -747,7 +747,7 @@ export default function SettingsSystemTab({
       {/* Legacy Correction */}
       {activeTab === 'legacy_correction' && (
         <div className="space-y-6">
-          <Card className="bg-card border-amber-500/30 shadow-xs rounded-xl">
+          <Card className="bg-card border-amber-500/30 shadow-xs rounded-lg">
             <CardHeader className="p-6 border-b border-border">
               <CardTitle className="text-amber-700 dark:text-amber-400 font-bold text-sm uppercase tracking-wider flex items-center gap-2">
                 <ShieldAlert className="w-5 h-5 text-amber-600 dark:text-amber-400" /> Legacy PO Payment Correction
@@ -771,22 +771,22 @@ export default function SettingsSystemTab({
               </form>
 
               {legacyPO && (
-                <div className="p-5 bg-muted/30 border border-border rounded-xl space-y-5 animate-fade-in">
+                <div className="p-5 bg-muted/30 border border-border rounded-lg space-y-5 animate-fade-in">
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pb-4 border-b border-border">
                     <div>
-                      <div className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1">PO Number</div>
+                      <div className="text-[11px] text-muted-foreground uppercase tracking-wider mb-1">PO Number</div>
                       <div className="font-mono text-sm text-primary font-bold">{legacyPO.po_no}</div>
                     </div>
                     <div>
-                      <div className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1">Project</div>
+                      <div className="text-[11px] text-muted-foreground uppercase tracking-wider mb-1">Project</div>
                       <div className="text-xs font-semibold text-foreground">{legacyPO.project || '—'}</div>
                     </div>
                     <div>
-                      <div className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1">Vendor</div>
+                      <div className="text-[11px] text-muted-foreground uppercase tracking-wider mb-1">Vendor</div>
                       <div className="text-xs font-semibold text-foreground">{legacyPO.vendor_name || legacyPO.vendor || '—'}</div>
                     </div>
                     <div>
-                      <div className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1">Total PO Value</div>
+                      <div className="text-[11px] text-muted-foreground uppercase tracking-wider mb-1">Total PO Value</div>
                       <div className="text-xs text-foreground font-bold">
                         ₹{Number(legacyPO.revised_po_value || legacyPO.po_value || 0).toLocaleString()}
                       </div>
@@ -796,14 +796,14 @@ export default function SettingsSystemTab({
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div className="space-y-4">
                       <div>
-                        <div className="text-[10px] text-amber-700 dark:text-amber-500 uppercase tracking-wider mb-1 font-semibold">Current Logged Paid Amount</div>
+                        <div className="text-[11px] text-amber-700 dark:text-amber-500 uppercase tracking-wider mb-1 font-semibold">Current Logged Paid Amount</div>
                         <div className="text-2xl font-bold text-amber-700 dark:text-amber-400 font-serif">
                           ₹{Number(legacyPO.legacy_paid || 0).toLocaleString()}
                         </div>
                       </div>
                       
                       <div className="space-y-1.5">
-                        <label className="text-xs text-slate-700 dark:text-slate-300 font-medium">New Paid Amount Override (₹)</label>
+                        <label className="text-xs text-foreground/85 font-medium">New Paid Amount Override (₹)</label>
                         <Input
                           type="number"
                           value={legacyNewPaid}
@@ -812,7 +812,7 @@ export default function SettingsSystemTab({
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <label className="text-xs text-slate-700 dark:text-slate-300 font-medium">Reason for Correction (Required for Audit)</label>
+                        <label className="text-xs text-foreground/85 font-medium">Reason for Correction (Required for Audit)</label>
                         <Input
                           type="text"
                           required
@@ -852,7 +852,7 @@ export default function SettingsSystemTab({
 
       {/* Project Merger */}
       {activeTab === 'project_merger' && (
-        <Card className="bg-card border-border shadow-xs rounded-xl">
+        <Card className="bg-card border-border shadow-xs rounded-lg">
           <CardHeader className="p-6 border-b border-border">
             <CardTitle className="text-foreground font-bold text-sm uppercase tracking-wider">Project Merger Utility</CardTitle>
             <p className="text-xs text-muted-foreground mt-1">

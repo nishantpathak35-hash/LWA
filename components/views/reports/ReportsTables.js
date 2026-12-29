@@ -21,13 +21,13 @@ const getPaymentModeBadge = (mode, req) => {
 
   if (isCheque) {
     return (
-      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/25 tracking-wider uppercase shrink-0" title="Payment Mode: Cheque">
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/25 tracking-wider uppercase shrink-0" title="Payment Mode: Cheque">
         <FileText className="w-3 h-3 text-indigo-500" /> Cheque
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/25 tracking-wider uppercase shrink-0" title="Payment Mode: NEFT / Electronic Transfer">
+    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/25 tracking-wider uppercase shrink-0" title="Payment Mode: NEFT / Electronic Transfer">
       <Landmark className="w-3 h-3 text-sky-500" /> {m || 'NEFT'}
     </span>
   );
@@ -79,7 +79,7 @@ export default function ReportsTables({
           variant="outline"
           size="sm"
           onClick={() => scrollContainer(ref, 'left')}
-          className="h-6 px-2 text-[10px] font-semibold gap-1 rounded-md"
+          className="h-6 px-2 text-[11px] font-semibold gap-1 rounded-md"
           title="Scroll Left"
         >
           <ChevronLeft className="w-3 h-3" /> Left
@@ -89,7 +89,7 @@ export default function ReportsTables({
           variant="outline"
           size="sm"
           onClick={() => scrollContainer(ref, 'right')}
-          className="h-6 px-2 text-[10px] font-semibold gap-1 rounded-md"
+          className="h-6 px-2 text-[11px] font-semibold gap-1 rounded-md"
           title="Scroll Right"
         >
           Right <ChevronRight className="w-3 h-3" />
@@ -112,7 +112,7 @@ export default function ReportsTables({
       {(() => {
         if (loading) {
       return (
-        <div className="flex flex-col items-center justify-center py-20 text-slate-400 gap-3">
+        <div className="flex flex-col items-center justify-center py-20 text-muted-foreground gap-3">
           <Loader2 className="w-8 h-8 animate-spin text-primary" />
           <span className="text-sm font-light">Loading report data...</span>
         </div>
@@ -121,7 +121,7 @@ export default function ReportsTables({
 
     if (!data) {
       return (
-        <div className="text-center py-12 text-slate-500">
+        <div className="text-center py-12 text-muted-foreground">
           No data available or error loading report.
         </div>
       );
@@ -139,8 +139,8 @@ export default function ReportsTables({
           {renderScrollNavigator(tdsTableRef, "12 Columns")}
           <Table id="tblReports" containerRef={tdsTableRef} className="min-w-[1300px]">
             <TableHeader>
-              <TableRow className="border-b border-border bg-slate-50/70 dark:bg-slate-900/50">
-                <SortableHeader field="id" label="ID" currentSortField={sortField} currentSortDir={sortDir} onSort={handleSort} className="sticky left-0 z-20 bg-slate-50/95 dark:bg-slate-900/95 backdrop-blur-xs w-[60px] pl-3 shadow-[4px_0_8px_rgba(0,0,0,0.04)] border-r border-border/60" />
+              <TableRow className="border-b border-border bg-muted/40/70 /50">
+                <SortableHeader field="id" label="ID" currentSortField={sortField} currentSortDir={sortDir} onSort={handleSort} className="sticky left-0 z-20 bg-muted/40/95 /95 w-[60px] pl-3 shadow-[4px_0_8px_rgba(0,0,0,0.04)] border-r border-border/60" />
                 <SortableHeader field="transaction_date" label="Date" currentSortField={sortField} currentSortDir={sortDir} onSort={handleSort} />
                 <SortableHeader field="project_id" label="Project" currentSortField={sortField} currentSortDir={sortDir} onSort={handleSort} />
                 <SortableHeader field="po_id" label="PO" currentSortField={sortField} currentSortDir={sortDir} onSort={handleSort} />
@@ -158,7 +158,7 @@ export default function ReportsTables({
               {entries.length > 0 ? (
                 entries.map((e, idx) => (
                   <TableRow key={e.id || idx}>
-                    <TableCell className="sticky left-0 z-10 bg-card/95 backdrop-blur-xs font-bold text-amber-700 dark:text-primary pl-3 shadow-[4px_0_8px_rgba(0,0,0,0.04)] border-r border-border/40">#{e.id}</TableCell>
+                    <TableCell className="sticky left-0 z-10 bg-card/95 font-bold text-amber-700 dark:text-primary pl-3 shadow-[4px_0_8px_rgba(0,0,0,0.04)] border-r border-border/40">#{e.id}</TableCell>
                     <TableCell className="text-xs text-muted-foreground font-medium">
                       {e.transaction_date ? new Date(e.transaction_date).toLocaleDateString('en-IN') : '—'}
                     </TableCell>
@@ -200,7 +200,7 @@ export default function ReportsTables({
                 {summaryKeys.map(sec => {
                   const s = summary[sec];
                   return (
-                    <div key={sec} className="p-4 rounded-xl bg-muted/40 border border-border space-y-2">
+                    <div key={sec} className="p-4 rounded-lg bg-muted/40 border border-border space-y-2">
                       <div className="font-bold text-foreground text-sm">{s.section}</div>
                       <div className="text-xs text-muted-foreground">Count: <span className="font-bold text-foreground">{s.count}</span></div>
                       <div className="text-xs text-muted-foreground">Total TDS: <span className="text-violet-700 dark:text-violet-400 font-bold">{fmtLakhs(s.total_tds)}</span></div>
@@ -234,7 +234,7 @@ export default function ReportsTables({
             {vData.length > 0 ? (
               vData.map((v, idx) => (
                 <TableRow key={v.vendor_id || idx}>
-                  <TableCell className="font-bold text-slate-900 dark:text-slate-100">{v.vendor_id}</TableCell>
+                  <TableCell className="font-bold text-foreground">{v.vendor_id}</TableCell>
                   <TableCell className="text-right">{fmtLakhs(v.total_gross)}</TableCell>
                   <TableCell className="text-right text-violet-400 font-medium">{fmtLakhs(v.total_tds)}</TableCell>
                   <TableCell className="text-right text-emerald-400 font-medium">{fmtLakhs(v.total_paid)}</TableCell>
@@ -244,7 +244,7 @@ export default function ReportsTables({
               ))
             ) : (
               <TableRow>
-                <TableCell colSpan={6} className="text-center py-10 text-slate-500">
+                <TableCell colSpan={6} className="text-center py-10 text-muted-foreground">
                   No Vendor TDS data found.
                 </TableCell>
               </TableRow>
@@ -272,7 +272,7 @@ export default function ReportsTables({
             {pData.length > 0 ? (
               pData.map((p, idx) => (
                 <TableRow key={p.project_id || idx}>
-                  <TableCell className="font-bold text-slate-900 dark:text-slate-100">{p.project_id}</TableCell>
+                  <TableCell className="font-bold text-foreground">{p.project_id}</TableCell>
                   <TableCell className="text-right">{fmtLakhs(p.total_gross)}</TableCell>
                   <TableCell className="text-right text-violet-400 font-medium">{fmtLakhs(p.total_tds)}</TableCell>
                   <TableCell className="text-right text-emerald-400 font-medium">{fmtLakhs(p.total_paid)}</TableCell>
@@ -282,7 +282,7 @@ export default function ReportsTables({
               ))
             ) : (
               <TableRow>
-                <TableCell colSpan={6} className="text-center py-10 text-slate-500">
+                <TableCell colSpan={6} className="text-center py-10 text-muted-foreground">
                   No Project TDS data found.
                 </TableCell>
               </TableRow>
@@ -314,7 +314,7 @@ export default function ReportsTables({
             {entries.length > 0 ? (
               entries.map((e, idx) => (
                 <TableRow key={idx}>
-                  <TableCell className="text-xs text-slate-400">
+                  <TableCell className="text-xs text-muted-foreground">
                     {e.timestamp ? new Date(e.timestamp).toLocaleString() : '—'}
                   </TableCell>
                   <TableCell>
@@ -329,7 +329,7 @@ export default function ReportsTables({
                   <TableCell>{e.performed_by}</TableCell>
                   <TableCell>{e.project_id}</TableCell>
                   <TableCell>{e.vendor_id}</TableCell>
-                  <TableCell className="text-right text-slate-400 line-through">{fmtLakhs(e.amount_requested)}</TableCell>
+                  <TableCell className="text-right text-muted-foreground line-through">{fmtLakhs(e.amount_requested)}</TableCell>
                   <TableCell className="text-right text-emerald-400">{fmtLakhs(e.approved_amount ?? e.gross_amount)}</TableCell>
                   <TableCell className="text-right text-violet-400">{fmtLakhs(e.tds_amount)}</TableCell>
                   <TableCell className="text-right text-emerald-400 font-semibold">{fmtLakhs(e.net_amount)}</TableCell>
@@ -338,7 +338,7 @@ export default function ReportsTables({
               ))
             ) : (
               <TableRow>
-                <TableCell colSpan={9} className="text-center py-10 text-slate-500">
+                <TableCell colSpan={9} className="text-center py-10 text-muted-foreground">
                   No audit entries found.
                 </TableCell>
               </TableRow>
@@ -354,22 +354,22 @@ export default function ReportsTables({
       
       return (
         <div className="space-y-6">
-          <Card className="bg-slate-950/40 border-slate-900">
+          <Card className="bg-background/40 border-border">
             <CardContent className="grid grid-cols-2 md:grid-cols-4 gap-6">
               <div className="space-y-1">
-                <div className="text-xs text-slate-600 dark:text-slate-400 font-medium">Total Approved</div>
-                <div className="text-2xl font-semibold text-slate-900 dark:text-slate-100">{summary.total_count}</div>
+                <div className="text-xs text-muted-foreground font-medium">Total Approved</div>
+                <div className="text-2xl font-semibold text-foreground">{summary.total_count}</div>
               </div>
               <div className="space-y-1">
-                <div className="text-xs text-slate-600 dark:text-slate-400 font-medium">Total Gross</div>
-                <div className="text-2xl font-semibold text-slate-900 dark:text-slate-100">{fmtRupees(summary.total_gross)}</div>
+                <div className="text-xs text-muted-foreground font-medium">Total Gross</div>
+                <div className="text-2xl font-semibold text-foreground">{fmtRupees(summary.total_gross)}</div>
               </div>
               <div className="space-y-1">
-                <div className="text-xs text-slate-600 dark:text-slate-400 font-medium">Total TDS</div>
+                <div className="text-xs text-muted-foreground font-medium">Total TDS</div>
                 <div className="text-2xl font-semibold text-violet-600 dark:text-violet-400">{fmtRupees(summary.total_tds)}</div>
               </div>
               <div className="space-y-1">
-                <div className="text-xs text-slate-600 dark:text-slate-400 font-medium">Total Net Payable</div>
+                <div className="text-xs text-muted-foreground font-medium">Total Net Payable</div>
                 <div className="text-2xl font-semibold text-emerald-600 dark:text-emerald-400">{fmtRupees(summary.total_net)}</div>
               </div>
             </CardContent>
@@ -377,12 +377,12 @@ export default function ReportsTables({
 
           {dates.length > 0 ? (
             dates.map((day, idx) => (
-              <div key={idx} className="space-y-0 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-800 bg-card">
+              <div key={idx} className="space-y-0 rounded-lg overflow-hidden border border-border  bg-card">
                 <div className="flex flex-col sm:flex-row justify-between sm:items-center p-4 bg-muted/40 border-b border-border gap-2">
                   <div className="font-bold text-amber-700 dark:text-primary text-sm">{day.displayDate}</div>
                   <div className="flex gap-4 text-xs">
-                    <span className="text-slate-600 dark:text-slate-400 font-medium">{day.count} entries</span>
-                    <span className="text-slate-800 dark:text-slate-200 font-medium">Gross: {fmtRupees(day.gross)}</span>
+                    <span className="text-muted-foreground font-medium">{day.count} entries</span>
+                    <span className="text-foreground font-medium">Gross: {fmtRupees(day.gross)}</span>
                     <span className="text-violet-600 dark:text-violet-400 font-medium">TDS: {fmtRupees(day.tds)}</span>
                     <span className="text-emerald-600 dark:text-emerald-400 font-bold">Net: {fmtRupees(day.net)}</span>
                   </div>
@@ -406,15 +406,15 @@ export default function ReportsTables({
                     {day.entries.map((e, eIdx) => (
                       <TableRow key={e.sNo || eIdx}>
                         <TableCell className="font-bold text-amber-700 dark:text-primary text-xs">{e.sNo}</TableCell>
-                        <TableCell className="font-bold text-slate-900 dark:text-slate-100">{e.vendor}</TableCell>
-                        <TableCell className="text-slate-700 dark:text-slate-300">{e.project}</TableCell>
-                        <TableCell className="font-mono text-xs text-slate-800 dark:text-slate-300">{e.poNo}</TableCell>
+                        <TableCell className="font-bold text-foreground">{e.vendor}</TableCell>
+                        <TableCell className="text-foreground/85">{e.project}</TableCell>
+                        <TableCell className="font-mono text-xs text-foreground /80">{e.poNo}</TableCell>
                         <TableCell className="whitespace-nowrap">{getPaymentModeBadge(e.payment_mode || e.paymentMode, e)}</TableCell>
                         <TableCell className="text-right">{fmtRupees(e.grossAmount)}</TableCell>
                         <TableCell className="text-right text-violet-600 dark:text-violet-400">{fmtRupees(e.tdsAmount)}</TableCell>
                         <TableCell className="text-right text-emerald-600 dark:text-emerald-400 font-bold">{fmtRupees(e.netAmount)}</TableCell>
                         <TableCell className="text-xs font-medium">{e.approvedBy}</TableCell>
-                        <TableCell className="font-mono text-xs text-slate-700 dark:text-slate-400">{e.bankRef}</TableCell>
+                        <TableCell className="font-mono text-xs text-foreground/85 ">{e.bankRef}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
@@ -422,7 +422,7 @@ export default function ReportsTables({
               </div>
             ))
           ) : (
-            <div className="text-center py-10 text-slate-500">
+            <div className="text-center py-10 text-muted-foreground">
               No approved payments found in this range.
             </div>
           )}
@@ -447,7 +447,7 @@ export default function ReportsTables({
               return (
                 <div
                   key={p.rowNumber || idx}
-                  className="rounded-xl border border-border bg-card p-3.5 space-y-3 shadow-2xs hover:border-border-hover transition-all"
+                  className="rounded-lg border border-border bg-card p-3.5 space-y-3 shadow-2xs hover:border-border-hover transition-all"
                 >
                   {/* Top Bar: ID, Date, Mode, Status */}
                   <div className="flex items-center justify-between gap-2">
@@ -466,27 +466,27 @@ export default function ReportsTables({
                     <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
                       {p.project || 'General'} • PO: <span className="font-mono font-semibold text-foreground/80">{p.poNo || '—'}</span>
                     </p>
-                    <p className="text-[10px] text-muted-foreground/75 mt-0.5">
+                    <p className="text-[11px] text-muted-foreground/75 mt-0.5">
                       {p.created_at ? new Date(p.created_at).toLocaleDateString('en-IN') : '—'}
                     </p>
                   </div>
 
                   {/* 2x2 Financial Metrics Grid */}
-                  <div className="grid grid-cols-2 gap-2 bg-muted/40 p-2.5 rounded-xl border border-border/70 text-xs">
+                  <div className="grid grid-cols-2 gap-2 bg-muted/40 p-2.5 rounded-lg border border-border/70 text-xs">
                     <div className="space-y-0.5">
-                      <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider block">Gross Claim</span>
+                      <span className="text-[11px] uppercase font-bold text-muted-foreground tracking-wider block">Gross Claim</span>
                       <span className="font-semibold text-foreground font-mono tabular-nums text-xs block">{fmtRupees(gross)}</span>
                     </div>
                     <div className="space-y-0.5 text-right">
-                      <span className="text-[10px] uppercase font-bold text-violet-700 dark:text-violet-400 tracking-wider block">TDS</span>
+                      <span className="text-[11px] uppercase font-bold text-violet-700 dark:text-violet-400 tracking-wider block">TDS</span>
                       <span className="font-semibold text-violet-700 dark:text-violet-400 font-mono tabular-nums text-xs block">{fmtRupees(tds)}</span>
                     </div>
                     <div className="pt-1.5 border-t border-border/50 space-y-0.5">
-                      <span className="text-[10px] uppercase font-bold text-emerald-700 dark:text-emerald-400 tracking-wider block">Net Disbursed</span>
+                      <span className="text-[11px] uppercase font-bold text-emerald-700 dark:text-emerald-400 tracking-wider block">Net Disbursed</span>
                       <span className="font-bold text-emerald-700 dark:text-emerald-400 font-mono tabular-nums text-xs block">{fmtRupees(net)}</span>
                     </div>
                     <div className="pt-1.5 border-t border-border/50 space-y-0.5 text-right">
-                      <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider block">UTR / Ref</span>
+                      <span className="text-[11px] uppercase font-bold text-muted-foreground tracking-wider block">UTR / Ref</span>
                       <span className="font-mono font-semibold text-[11px] text-amber-700 dark:text-amber-300 truncate block" title={p.remittance_ref || p.utr}>
                         {p.remittance_ref || p.utr || '—'}
                       </span>
@@ -548,7 +548,7 @@ export default function ReportsTables({
               );
             })
           ) : (
-            <div className="text-center py-12 text-muted-foreground text-xs font-medium bg-card rounded-xl border border-border">
+            <div className="text-center py-12 text-muted-foreground text-xs font-medium bg-card rounded-lg border border-border">
               No payment records found matching this filter.
             </div>
           )}
@@ -560,7 +560,7 @@ export default function ReportsTables({
           <Table id="tblReports" containerRef={mainTableRef} className="min-w-[1450px]">
           <TableHeader>
             <TableRow className="bg-muted/40 hover:bg-muted/40">
-              <TableHead className="sticky left-0 z-20 bg-muted/95 backdrop-blur-xs w-[60px] pl-3 shadow-[4px_0_8px_rgba(0,0,0,0.04)] border-r border-border/60 text-xs font-bold text-muted-foreground uppercase tracking-wider">ID</TableHead>
+              <TableHead className="sticky left-0 z-20 bg-muted/95 w-[60px] pl-3 shadow-[4px_0_8px_rgba(0,0,0,0.04)] border-r border-border/60 text-xs font-bold text-muted-foreground uppercase tracking-wider">ID</TableHead>
               <TableHead className="w-[90px] text-xs font-bold text-muted-foreground uppercase tracking-wider">Date</TableHead>
               <TableHead className="min-w-[160px] text-xs font-bold text-muted-foreground uppercase tracking-wider">Vendor</TableHead>
               <TableHead className="min-w-[140px] text-xs font-bold text-muted-foreground uppercase tracking-wider">Project</TableHead>
@@ -573,7 +573,7 @@ export default function ReportsTables({
               <TableHead className="w-[110px] text-xs font-bold text-muted-foreground uppercase tracking-wider">Status</TableHead>
               <TableHead className="w-[80px] text-xs font-bold text-muted-foreground uppercase tracking-wider">Approval</TableHead>
               <TableHead className="w-[100px] text-xs font-bold text-muted-foreground uppercase tracking-wider">Rejected</TableHead>
-              <TableHead className="sticky right-0 z-20 bg-muted/95 backdrop-blur-xs w-[110px] text-right text-xs font-bold text-muted-foreground uppercase tracking-wider pr-4 shadow-[-4px_0_8px_rgba(0,0,0,0.04)] border-l border-border/60">Actions</TableHead>
+              <TableHead className="sticky right-0 z-20 bg-muted/95 w-[110px] text-right text-xs font-bold text-muted-foreground uppercase tracking-wider pr-4 shadow-[-4px_0_8px_rgba(0,0,0,0.04)] border-l border-border/60">Actions</TableHead>
             </TableRow>
           </TableHeader>
         <TableBody>
@@ -588,7 +588,7 @@ export default function ReportsTables({
 
               return (
                 <TableRow key={p.rowNumber || idx} className="hover:bg-muted/30 transition-colors">
-                  <TableCell className="sticky left-0 z-10 bg-card/95 dark:bg-card/95 backdrop-blur-xs font-bold text-amber-700 dark:text-primary text-xs pl-3 shadow-[4px_0_8px_rgba(0,0,0,0.04)] border-r border-border/40">#{p.sNo}</TableCell>
+                  <TableCell className="sticky left-0 z-10 bg-card/95 /95 font-bold text-amber-700 dark:text-primary text-xs pl-3 shadow-[4px_0_8px_rgba(0,0,0,0.04)] border-r border-border/40">#{p.sNo}</TableCell>
                   <TableCell className="text-xs text-muted-foreground font-medium whitespace-nowrap">
                     {p.created_at ? new Date(p.created_at).toLocaleDateString('en-IN') : '—'}
                   </TableCell>
@@ -621,7 +621,7 @@ export default function ReportsTables({
                   <TableCell className={`text-xs whitespace-nowrap ${p.rejectedBy ? 'text-red-600 dark:text-red-400 font-semibold' : 'text-muted-foreground'}`}>
                     {rejBy}
                   </TableCell>
-                  <TableCell className="sticky right-0 z-10 bg-card/95 dark:bg-card/95 backdrop-blur-xs text-right pr-4 whitespace-nowrap shadow-[-4px_0_8px_rgba(0,0,0,0.04)] border-l border-border/40">
+                  <TableCell className="sticky right-0 z-10 bg-card/95 /95 text-right pr-4 whitespace-nowrap shadow-[-4px_0_8px_rgba(0,0,0,0.04)] border-l border-border/40">
                     <div className="relative inline-block text-left" data-action-menu>
                       <button
                         type="button"
@@ -648,7 +648,7 @@ export default function ReportsTables({
                             idx >= rows.length - 2 && rows.length > 2 ? "bottom-full mb-1" : "top-full mt-1"
                           )}
                         >
-                          <div className="px-3 py-1 border-b border-border/60 text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
+                          <div className="px-3 py-1 border-b border-border/60 text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
                             Payment #{p.sNo || p.id}
                           </div>
 

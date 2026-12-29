@@ -357,8 +357,8 @@ export default function SettingsView() {
 
   if (!isDirector) {
     return (
-      <div className="p-10 text-center text-slate-400">
-        <div className="text-lg text-slate-200 mb-2 font-serif font-light">Director access required</div>
+      <div className="p-10 text-center text-muted-foreground">
+        <div className="text-lg text-foreground mb-2 font-serif font-light">Director access required</div>
         Only the director can manage users and system settings.
       </div>
     );
@@ -953,10 +953,10 @@ export default function SettingsView() {
               type="button"
               onClick={() => setActiveTab(cat.tabs[0].id)}
               className={cn(
-                "p-4 rounded-xl text-left transition-all duration-200 flex flex-col justify-between gap-3 group cursor-pointer border",
+                "p-4 rounded-lg text-left transition-all duration-200 flex flex-col justify-between gap-3 group cursor-pointer border",
                 isCatActive
-                  ? "bg-amber-500/10 dark:bg-gradient-to-br dark:from-amber-950/40 dark:to-slate-900/90 border-amber-600/60 dark:border-gold/60 shadow-md ring-1 ring-amber-500/30 dark:ring-gold/40 text-slate-950 dark:text-slate-100"
-                  : "bg-white dark:bg-slate-900/40 border-slate-200 dark:border-slate-800/80 hover:bg-amber-50/50 dark:hover:bg-slate-900/80 hover:border-slate-300 dark:hover:border-slate-700"
+                  ? "bg-amber-500/10 dark:bg-gradient-to-br dark:from-amber-950/40 dark:to-slate-900/90 border-amber-600/60 dark:border-gold/60 shadow-md ring-1 ring-amber-500/30 dark:ring-gold/40 text-slate-950 "
+                  : "bg-white /40 border-border  hover:bg-amber-50/50 dark:hover:bg-card/80 hover:border-border dark:hover:border-border"
               )}
             >
               <div className="flex items-center justify-between">
@@ -964,15 +964,15 @@ export default function SettingsView() {
                   "w-8 h-8 rounded-lg flex items-center justify-center transition-colors",
                   isCatActive
                     ? "bg-amber-600 dark:bg-gold text-white dark:text-slate-950 shadow-xs"
-                    : "bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-400 group-hover:text-amber-700 dark:group-hover:text-primary"
+                    : "bg-muted /80 text-muted-foreground group-hover:text-amber-700 dark:group-hover:text-primary"
                 )}>
                   <CatIcon className="w-4 h-4" />
                 </div>
                 <span className={cn(
-                  "text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border",
+                  "text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border",
                   isCatActive
                     ? "bg-amber-500/15 dark:bg-gold/15 text-amber-900 dark:text-primary border-amber-500/30 dark:border-gold/30"
-                    : "bg-slate-100 dark:bg-slate-800/50 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700/60"
+                    : "bg-muted /50 text-muted-foreground border-border "
                 )}>
                   {cat.tabs.length} module{cat.tabs.length > 1 ? 's' : ''}
                 </span>
@@ -981,12 +981,12 @@ export default function SettingsView() {
                 <div className={cn(
                   "text-xs font-bold tracking-tight transition-colors",
                   isCatActive
-                    ? "text-amber-950 dark:text-slate-100 font-extrabold"
-                    : "text-slate-900 dark:text-slate-200 group-hover:text-amber-900 dark:group-hover:text-slate-100"
+                    ? "text-amber-950  font-extrabold"
+                    : "text-foreground  group-hover:text-amber-900 dark:group-hover:text-foreground"
                 )}>
                   {cat.title}
                 </div>
-                <div className="text-[11px] text-slate-600 dark:text-slate-400 font-medium truncate mt-0.5">{cat.description}</div>
+                <div className="text-[11px] text-muted-foreground font-medium truncate mt-0.5">{cat.description}</div>
               </div>
             </button>
           );
@@ -994,7 +994,7 @@ export default function SettingsView() {
       </div>
 
       {/* Sub-Tab Navigation Bar */}
-      <div className="flex gap-2 border-b border-slate-200 dark:border-slate-800/80 pb-3 overflow-x-auto">
+      <div className="flex gap-2 border-b border-border  pb-3 overflow-x-auto">
         {activeCategory.tabs.map(tab => {
           const TabIcon = tab.icon;
           const isTabActive = activeTab === tab.id;
@@ -1007,14 +1007,14 @@ export default function SettingsView() {
               type="button"
               onClick={() => setActiveTab(tab.id)}
               className={cn(
-                "px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all duration-150 whitespace-nowrap border cursor-pointer select-none",
+                "px-4 py-2 rounded-lg text-xs font-bold flex items-center gap-2 transition-all duration-150 whitespace-nowrap border cursor-pointer select-none",
                 isTabActive
                   ? "bg-amber-600 text-white dark:bg-gold dark:text-slate-950 border-amber-600 dark:border-gold shadow-sm shadow-amber-600/20 dark:shadow-gold/20"
                   : isSpecialDanger
                   ? "bg-white text-rose-700 border-rose-200 dark:bg-rose-950/30 dark:text-rose-400 dark:border-rose-800/60 hover:bg-rose-50 dark:hover:bg-rose-900/40"
                   : isSpecialWarning
                   ? "bg-white text-amber-800 border-amber-200 dark:bg-amber-950/30 dark:text-amber-400 dark:border-amber-800/60 hover:bg-amber-50 dark:hover:bg-amber-900/40"
-                  : "bg-white text-slate-700 border-slate-200 hover:bg-amber-50/60 hover:text-amber-900 hover:border-amber-300 dark:bg-slate-900/60 dark:text-slate-300 dark:border-slate-800 dark:hover:text-primary dark:hover:border-gold/40"
+                  : "bg-white text-foreground/85 border-border hover:bg-amber-50/60 hover:text-amber-900 hover:border-amber-300 /60 /80  dark:hover:text-primary dark:hover:border-gold/40"
               )}
             >
               <TabIcon className="w-3.5 h-3.5" />
@@ -1100,20 +1100,20 @@ export default function SettingsView() {
 
       {/* Email Config Tab */}
       {activeTab === 'email_config' && (
-        <Card className="max-w-2xl border-slate-800">
+        <Card className="max-w-2xl border-border">
           <CardHeader>
-            <CardTitle className="text-slate-200">Email CC Configuration</CardTitle>
+            <CardTitle className="text-foreground">Email CC Configuration</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div>
-              <label className="text-xs font-medium text-slate-400 mb-1.5 block">Default CC Recipients</label>
+              <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Default CC Recipients</label>
               <Input 
                 value={ccEmails} 
                 onChange={e => setCcEmails(e.target.value)} 
                 placeholder="email1@example.com, email2@example.com"
                 className="font-mono text-sm"
               />
-              <p className="text-xs text-slate-500 mt-2 font-light">
+              <p className="text-xs text-muted-foreground mt-2 font-light">
                 Comma-separated list of email addresses that will be CC'd on all automated emails (e.g., PO and Payment Advices).
               </p>
             </div>
@@ -1165,12 +1165,12 @@ export default function SettingsView() {
               <span className="text-xl">✅</span>
               <div>
                 <div className="font-semibold">User Created Successfully</div>
-                <div className="text-xs text-slate-400">{targetEmail}</div>
+                <div className="text-xs text-muted-foreground">{targetEmail}</div>
               </div>
             </div>
             <div className="p-4 bg-amber-500/10 border border-amber-500/20 rounded-lg text-amber-400 space-y-3">
               <div className="font-semibold">⚠ Email not sent — share invite link manually</div>
-              <div className="text-xs text-slate-400">Copy this link and send it to the user:</div>
+              <div className="text-xs text-muted-foreground">Copy this link and send it to the user:</div>
               <div className="flex gap-2">
                 <Input readOnly value={inviteResult} id="inviteLinkBox" />
                 <Button
@@ -1196,7 +1196,7 @@ export default function SettingsView() {
         ) : (
           <form onSubmit={handleInviteUserSubmit} className="space-y-4">
             <div className="space-y-1.5">
-              <label className="text-xs text-slate-400 font-light">Email</label>
+              <label className="text-xs text-muted-foreground font-light">Email</label>
               <Input
                 type="email"
                 placeholder="user@company.com"
@@ -1206,7 +1206,7 @@ export default function SettingsView() {
               />
             </div>
             <div className="space-y-1.5">
-              <label className="text-xs text-slate-400 font-light">Name</label>
+              <label className="text-xs text-muted-foreground font-light">Name</label>
               <Input
                 type="text"
                 placeholder="Full name"
@@ -1216,23 +1216,23 @@ export default function SettingsView() {
               />
             </div>
             <div className="space-y-2">
-              <label className="text-[10px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">Access Roles</label>
+              <label className="text-[11px] font-bold text-foreground/85 uppercase tracking-wider block">Access Roles</label>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                 {roleKeys.map(r => (
-                  <label key={r} className="flex items-center gap-2 p-3 rounded-xl border border-border bg-card hover:bg-muted/40 cursor-pointer transition-colors select-none">
+                  <label key={r} className="flex items-center gap-2 p-3 rounded-lg border border-border bg-card hover:bg-muted/40 cursor-pointer transition-colors select-none">
                     <input
                       type="checkbox"
                       className="w-4 h-4 rounded border-input accent-amber-600 dark:accent-amber-400"
                       checked={Boolean(newUserRoles[r])}
                       onChange={e => setNewUserRoles({ ...newUserRoles, [r]: e.target.checked })}
                     />
-                    <span className="text-xs font-bold text-slate-900 dark:text-slate-100">{roleLabels[r] || r}</span>
+                    <span className="text-xs font-bold text-foreground">{roleLabels[r] || r}</span>
                   </label>
                 ))}
               </div>
             </div>
             <div className="space-y-1.5">
-              <label className="text-[10px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">Temporary Password</label>
+              <label className="text-[11px] font-bold text-foreground/85 uppercase tracking-wider block">Temporary Password</label>
               <Input
                 type="text"
                 required
@@ -1243,7 +1243,7 @@ export default function SettingsView() {
             </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">Employee ID</label>
+                  <label className="text-[11px] font-bold text-foreground/85 uppercase tracking-wider block">Employee ID</label>
                   <Input
                     type="text"
                     placeholder="e.g. EMP-101"
@@ -1253,7 +1253,7 @@ export default function SettingsView() {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">Mobile Number</label>
+                  <label className="text-[11px] font-bold text-foreground/85 uppercase tracking-wider block">Mobile Number</label>
                   <Input
                     type="text"
                     placeholder="e.g. +91 9876543210"
@@ -1266,7 +1266,7 @@ export default function SettingsView() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">Department</label>
+                  <label className="text-[11px] font-bold text-foreground/85 uppercase tracking-wider block">Department</label>
                   <select
                     value={standardDepartments.includes(newDepartment) ? newDepartment : (newDepartment ? '__custom__' : '')}
                     onChange={e => {
@@ -1276,7 +1276,7 @@ export default function SettingsView() {
                         setNewDepartment(e.target.value);
                       }
                     }}
-                    className="w-full text-xs p-2 rounded-xl bg-background border border-input text-foreground"
+                    className="w-full text-xs p-2 rounded-lg bg-background border border-input text-foreground"
                   >
                     <option value="">-- Select Department --</option>
                     {standardDepartments.map(d => (
@@ -1295,7 +1295,7 @@ export default function SettingsView() {
                   )}
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">Designation</label>
+                  <label className="text-[11px] font-bold text-foreground/85 uppercase tracking-wider block">Designation</label>
                   <Input
                     type="text"
                     list="desig-options-new"
@@ -1318,11 +1318,11 @@ export default function SettingsView() {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-[10px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">Assigned Site / Project</label>
+                <label className="text-[11px] font-bold text-foreground/85 uppercase tracking-wider block">Assigned Site / Project</label>
                 <select
                   value={newPrimaryProject}
                   onChange={e => setNewPrimaryProject(e.target.value)}
-                  className="w-full text-xs p-2 rounded-xl bg-card border border-border text-foreground"
+                  className="w-full text-xs p-2 rounded-lg bg-card border border-border text-foreground"
                 >
                   <option value="">-- No initial site allocation --</option>
                   {projectList.map(p => (
@@ -1350,7 +1350,7 @@ export default function SettingsView() {
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-border">
             <div className="text-xs text-muted-foreground">
-              User: <span className="text-slate-900 dark:text-slate-100 font-bold">{targetEmail}</span>
+              User: <span className="text-foreground font-bold">{targetEmail}</span>
             </div>
             <div className="inline-flex rounded-lg border border-border bg-muted/40 p-0.5 text-xs">
               {[
@@ -1376,7 +1376,7 @@ export default function SettingsView() {
           {editModalTab === 'profile' && (
             <div className="space-y-4">
           <div className="space-y-1.5">
-            <label className="text-[10px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">Full Name</label>
+            <label className="text-[11px] font-bold text-foreground/85 uppercase tracking-wider block">Full Name</label>
             <Input
               type="text"
               placeholder="User full name"
@@ -1386,24 +1386,24 @@ export default function SettingsView() {
             />
           </div>
           <div className="space-y-1.5 pt-2">
-            <label className="text-[10px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">Access Roles</label>
+            <label className="text-[11px] font-bold text-foreground/85 uppercase tracking-wider block">Access Roles</label>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
             {roleKeys.map(r => (
-              <label key={r} className="flex items-center gap-2.5 p-3 rounded-xl border border-border bg-card hover:bg-muted/40 cursor-pointer transition-colors select-none">
+              <label key={r} className="flex items-center gap-2.5 p-3 rounded-lg border border-border bg-card hover:bg-muted/40 cursor-pointer transition-colors select-none">
                 <input
                   type="checkbox"
                   className="w-4 h-4 rounded border-input accent-amber-600 dark:accent-amber-400"
                   checked={Boolean(editAccessRoles[r])}
                   onChange={e => setEditAccessRoles({ ...editAccessRoles, [r]: e.target.checked })}
                 />
-                <span className="text-xs font-bold text-slate-900 dark:text-slate-100">{roleLabels[r] || r}</span>
+                <span className="text-xs font-bold text-foreground">{roleLabels[r] || r}</span>
               </label>
             ))}
           </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-4 border-t border-border">
               <div className="space-y-1.5">
-                <label className="text-[10px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">Employee ID</label>
+                <label className="text-[11px] font-bold text-foreground/85 uppercase tracking-wider block">Employee ID</label>
                 <Input
                   type="text"
                   placeholder="e.g. EMP-101"
@@ -1413,7 +1413,7 @@ export default function SettingsView() {
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-[10px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">Mobile Number</label>
+                <label className="text-[11px] font-bold text-foreground/85 uppercase tracking-wider block">Mobile Number</label>
                 <Input
                   type="text"
                   placeholder="e.g. +91 9876543210"
@@ -1426,7 +1426,7 @@ export default function SettingsView() {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <label className="text-[10px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">Department</label>
+                <label className="text-[11px] font-bold text-foreground/85 uppercase tracking-wider block">Department</label>
                 <select
                   value={standardDepartments.includes(editDepartment) ? editDepartment : (editDepartment ? '__custom__' : '')}
                   onChange={e => {
@@ -1436,7 +1436,7 @@ export default function SettingsView() {
                       setEditDepartment(e.target.value);
                     }
                   }}
-                  className="w-full text-xs p-2 rounded-xl bg-background border border-input text-foreground"
+                  className="w-full text-xs p-2 rounded-lg bg-background border border-input text-foreground"
                 >
                   <option value="">-- Select Department --</option>
                   {standardDepartments.map(d => (
@@ -1455,7 +1455,7 @@ export default function SettingsView() {
                 )}
               </div>
               <div className="space-y-1.5">
-                <label className="text-[10px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">Designation</label>
+                <label className="text-[11px] font-bold text-foreground/85 uppercase tracking-wider block">Designation</label>
                 <Input
                   type="text"
                   list="desig-options-edit"
@@ -1478,11 +1478,11 @@ export default function SettingsView() {
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-[10px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">Assigned Site / Project</label>
+              <label className="text-[11px] font-bold text-foreground/85 uppercase tracking-wider block">Assigned Site / Project</label>
               <select
                 value={editPrimaryProject}
                 onChange={e => setEditPrimaryProject(e.target.value)}
-                className="w-full text-xs p-2 rounded-xl bg-card border border-border text-foreground"
+                className="w-full text-xs p-2 rounded-lg bg-card border border-border text-foreground"
               >
                 <option value="">-- No primary site allocation --</option>
                 {projectList.map(p => (
@@ -1508,10 +1508,10 @@ export default function SettingsView() {
                   const val = editUserPermissions?.[p.key];
                   const stateVal = val === true ? 'allow' : val === false ? 'deny' : 'default';
                   return (
-                    <div key={p.key} className="p-2.5 rounded-xl border border-border bg-card flex items-center justify-between gap-2">
+                    <div key={p.key} className="p-2.5 rounded-lg border border-border bg-card flex items-center justify-between gap-2">
                       <div className="min-w-0">
                         <div className="text-xs font-semibold text-foreground truncate">{p.label}</div>
-                        <div className="text-[10px] text-muted-foreground truncate">{p.group} · {p.desc}</div>
+                        <div className="text-[11px] text-muted-foreground truncate">{p.group} · {p.desc}</div>
                       </div>
                       <select
                         value={stateVal}
@@ -1551,10 +1551,10 @@ export default function SettingsView() {
                     const val = editUserPermissions?.[f.key];
                     const stateVal = val === true ? 'allow' : val === false ? 'deny' : 'default';
                     return (
-                      <div key={f.key} className="p-2.5 rounded-xl border border-border bg-card flex items-center justify-between gap-2">
+                      <div key={f.key} className="p-2.5 rounded-lg border border-border bg-card flex items-center justify-between gap-2">
                         <div className="min-w-0">
                           <div className="text-xs font-semibold text-foreground truncate">{f.label}</div>
-                          <div className="text-[10px] text-muted-foreground truncate">{f.desc}</div>
+                          <div className="text-[11px] text-muted-foreground truncate">{f.desc}</div>
                         </div>
                         <select
                           value={stateVal}
@@ -1606,7 +1606,7 @@ export default function SettingsView() {
                               return next;
                             });
                           }}
-                          className="w-full h-6 px-1.5 rounded border border-input bg-background text-[10px] font-medium"
+                          className="w-full h-6 px-1.5 rounded border border-input bg-background text-[11px] font-medium"
                         >
                           <option value="default">Default</option>
                           <option value="allow">Show</option>
@@ -1640,7 +1640,7 @@ export default function SettingsView() {
                               return next;
                             });
                           }}
-                          className="h-6 px-1 rounded border border-input bg-background text-[10px] font-medium shrink-0"
+                          className="h-6 px-1 rounded border border-input bg-background text-[11px] font-medium shrink-0"
                         >
                           <option value="default">Default</option>
                           <option value="allow">Show</option>
@@ -1668,18 +1668,18 @@ export default function SettingsView() {
       {/* Reset Password Modal */}
       <Dialog open={resetPwdModalOpen} onClose={() => setResetPwdModalOpen(false)} title="Reset User Password">
         <div className="space-y-4">
-          <div className="text-xs text-slate-400">
-            Reset password for: <span className="text-slate-200 font-semibold">{targetEmail}</span>
+          <div className="text-xs text-muted-foreground">
+            Reset password for: <span className="text-foreground font-semibold">{targetEmail}</span>
           </div>
           <div className="space-y-1.5">
-            <label className="text-xs text-slate-400 font-light">New Password (8+ chars)</label>
+            <label className="text-xs text-muted-foreground font-light">New Password (8+ chars)</label>
             <Input
               type="text"
               value={resetPasswordVal}
               onChange={e => setResetPasswordVal(e.target.value)}
             />
           </div>
-          <div className="flex justify-end gap-3 pt-4 border-t border-slate-900">
+          <div className="flex justify-end gap-3 pt-4 border-t border-border">
             <Button variant="ghost" onClick={() => setResetPwdModalOpen(false)}>
               Cancel
             </Button>

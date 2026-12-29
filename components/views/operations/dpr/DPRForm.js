@@ -298,15 +298,15 @@ export default function DPRForm({ onNavigate, editData = null }) {
     <form onSubmit={(e) => handleSubmit(e, 'Draft')} className="space-y-6 pb-20">
       
       {/* SECTION 1: Project Details */}
-      <Card className="bg-slate-900/50 border-slate-800">
-        <div className="p-4 border-b border-slate-800 bg-slate-900/80 flex justify-between items-center">
-          <h2 className="font-semibold text-slate-200">1. Project Details</h2>
+      <Card className="bg-card/50 border-border">
+        <div className="p-4 border-b border-border bg-card/80 flex justify-between items-center">
+          <h2 className="font-semibold text-foreground">1. Project Details</h2>
           {templates.length > 0 && (
             <div className="flex items-center gap-2">
-              <label className="text-xs text-slate-400">Load Template:</label>
+              <label className="text-xs text-muted-foreground">Load Template:</label>
               <select
                 onChange={e => handleLoadTemplate(e.target.value)}
-                className="bg-slate-950 border border-slate-800 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-gold"
+                className="bg-background border border-border rounded px-2 py-1 text-xs text-foreground focus:outline-none focus:border-gold"
                 defaultValue=""
               >
                 <option value="" disabled>Select Template</option>
@@ -317,11 +317,11 @@ export default function DPRForm({ onNavigate, editData = null }) {
         </div>
         <CardContent className="p-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           <div className="space-y-1">
-            <label className="text-xs text-slate-400">Project Name</label>
+            <label className="text-xs text-muted-foreground">Project Name</label>
             <select
               value={formData.project}
               onChange={e => setFormData({ ...formData, project: e.target.value })}
-              className="w-full bg-slate-950 border border-slate-800 rounded px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-gold"
+              className="w-full bg-background border border-border rounded px-3 py-2 text-sm text-foreground focus:outline-none focus:border-gold"
               required
             >
               <option value="">Select Project</option>
@@ -329,60 +329,60 @@ export default function DPRForm({ onNavigate, editData = null }) {
             </select>
           </div>
           <div className="space-y-1">
-            <label className="text-xs text-slate-400">Site / Location</label>
+            <label className="text-xs text-muted-foreground">Site / Location</label>
             <input
               type="text"
               value={formData.site}
               onChange={e => setFormData({ ...formData, site: e.target.value })}
-              className="w-full bg-slate-950 border border-slate-800 rounded px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-gold"
+              className="w-full bg-background border border-border rounded px-3 py-2 text-sm text-foreground focus:outline-none focus:border-gold"
               placeholder="e.g. Tower A"
             />
           </div>
           <div className="space-y-1">
-            <label className="text-xs text-slate-400">Client</label>
+            <label className="text-xs text-muted-foreground">Client</label>
             <input
               type="text"
               value={formData.client}
               onChange={e => setFormData({ ...formData, client: e.target.value })}
-              className="w-full bg-slate-950 border border-slate-800 rounded px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-gold"
+              className="w-full bg-background border border-border rounded px-3 py-2 text-sm text-foreground focus:outline-none focus:border-gold"
             />
           </div>
           <div className="space-y-1">
-            <label className="text-xs text-slate-400">Date</label>
+            <label className="text-xs text-muted-foreground">Date</label>
             <input
               type="date"
               value={formData.date}
               onChange={e => setFormData({ ...formData, date: e.target.value })}
-              className="w-full bg-slate-950 border border-slate-800 rounded px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-gold"
+              className="w-full bg-background border border-border rounded px-3 py-2 text-sm text-foreground focus:outline-none focus:border-gold"
               required
             />
           </div>
           <div className="space-y-1">
-            <label className="text-xs text-slate-400">Weather</label>
+            <label className="text-xs text-muted-foreground">Weather</label>
             <select
               value={formData.weather}
               onChange={e => setFormData({ ...formData, weather: e.target.value })}
-              className="w-full bg-slate-950 border border-slate-800 rounded px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-gold"
+              className="w-full bg-background border border-border rounded px-3 py-2 text-sm text-foreground focus:outline-none focus:border-gold"
             >
               {dropdownOptions.weather.map(w => <option key={w} value={w}>{w}</option>)}
             </select>
           </div>
           <div className="space-y-1">
-            <label className="text-xs text-slate-400">Shift</label>
+            <label className="text-xs text-muted-foreground">Shift</label>
             <select
               value={formData.shift}
               onChange={e => setFormData({ ...formData, shift: e.target.value })}
-              className="w-full bg-slate-950 border border-slate-800 rounded px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-gold"
+              className="w-full bg-background border border-border rounded px-3 py-2 text-sm text-foreground focus:outline-none focus:border-gold"
             >
               {dropdownOptions.shift.map(s => <option key={s} value={s}>{s}</option>)}
             </select>
           </div>
           <div className="space-y-1">
-            <label className="text-xs text-slate-400">Overall Site Status</label>
+            <label className="text-xs text-muted-foreground">Overall Site Status</label>
             <select
               value={formData.status}
               onChange={e => setFormData({ ...formData, status: e.target.value })}
-              className="w-full bg-slate-950 border border-slate-800 rounded px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-gold"
+              className="w-full bg-background border border-border rounded px-3 py-2 text-sm text-foreground focus:outline-none focus:border-gold"
             >
               {dropdownOptions.status.map(s => <option key={s} value={s}>{s}</option>)}
             </select>
@@ -399,24 +399,24 @@ export default function DPRForm({ onNavigate, editData = null }) {
       {/* SECTION 2 & 3 & 4: Floor-wise Progress */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-slate-200">Floor-wise Progress</h2>
+          <h2 className="text-lg font-semibold text-foreground">Floor-wise Progress</h2>
           <Button type="button" variant="outline" size="sm" onClick={addFloor}>
             <Plus className="w-4 h-4 mr-2" /> Add Floor
           </Button>
         </div>
 
         {(formData.data.floors || []).map((floor, fIdx) => (
-          <Card key={fIdx} className="bg-slate-900/30 border-slate-800">
-            <div className="p-4 border-b border-slate-800 bg-slate-800/30 flex justify-between items-center">
+          <Card key={fIdx} className="bg-card/30 border-border">
+            <div className="p-4 border-b border-border bg-muted/30 flex justify-between items-center">
               <input
                 type="text"
                 placeholder="Floor Name (e.g. 2nd Floor)"
                 value={floor.name}
                 onChange={e => updateFloorName(fIdx, e.target.value)}
-                className="bg-transparent border-none text-slate-200 font-medium focus:outline-none placeholder-slate-500"
+                className="bg-transparent border-none text-foreground font-medium focus:outline-none placeholder-slate-500"
               />
               <div className="flex items-center gap-4">
-                <span className="text-sm text-slate-400">Total: <strong className="text-slate-200">{calculateFloorManpower(floor)}</strong></span>
+                <span className="text-sm text-muted-foreground">Total: <strong className="text-foreground">{calculateFloorManpower(floor)}</strong></span>
                 <button type="button" onClick={() => removeFloor(fIdx)} className="text-red-400 hover:text-red-300">
                   <Trash2 className="w-4 h-4" />
                 </button>
@@ -426,7 +426,7 @@ export default function DPRForm({ onNavigate, editData = null }) {
               {/* Manpower */}
               <div>
                 <div className="flex justify-between mb-2">
-                  <h4 className="text-sm font-medium text-slate-300 text-primary/80">Manpower Details</h4>
+                  <h4 className="text-sm font-medium text-foreground/80 text-primary/80">Manpower Details</h4>
                   <button type="button" onClick={() => addManpower(fIdx)} className="text-xs text-primary hover:underline flex items-center gap-1">
                     <Plus className="w-3 h-3" /> Add Team
                   </button>
@@ -439,51 +439,51 @@ export default function DPRForm({ onNavigate, editData = null }) {
                         placeholder="Team Name (e.g. Electrician)"
                         value={mp.team}
                         onChange={e => updateManpower(fIdx, mpIdx, 'team', e.target.value)}
-                        className="flex-1 bg-slate-950 border border-slate-800 rounded px-3 py-1.5 text-sm text-slate-200"
+                        className="flex-1 bg-background border border-border rounded px-3 py-1.5 text-sm text-foreground"
                       />
                       <input
                         type="number"
                         placeholder="Count"
                         value={mp.count}
                         onChange={e => updateManpower(fIdx, mpIdx, 'count', e.target.value)}
-                        className="w-24 bg-slate-950 border border-slate-800 rounded px-3 py-1.5 text-sm text-slate-200"
+                        className="w-24 bg-background border border-border rounded px-3 py-1.5 text-sm text-foreground"
                       />
-                      <button type="button" onClick={() => removeManpower(fIdx, mpIdx)} className="p-1.5 text-slate-500 hover:text-red-400">
+                      <button type="button" onClick={() => removeManpower(fIdx, mpIdx)} className="p-1.5 text-muted-foreground hover:text-red-400">
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
                   ))}
-                  {floor.manpower.length === 0 && <p className="text-xs text-slate-500">No manpower added to this floor.</p>}
+                  {floor.manpower.length === 0 && <p className="text-xs text-muted-foreground">No manpower added to this floor.</p>}
                 </div>
               </div>
 
               <div className="space-y-4">
                 {/* Today Work */}
-                <div className="bg-slate-900/40 p-4 rounded-lg border border-slate-800">
+                <div className="bg-card/40 p-4 rounded-lg border border-border">
                   <div className="flex justify-between items-center mb-3">
-                    <h4 className="text-sm font-medium text-slate-300">Today's Work Progress</h4>
+                    <h4 className="text-sm font-medium text-foreground/80">Today's Work Progress</h4>
                     <button type="button" onClick={() => addWork(fIdx, 'workDone')} className="text-xs text-primary hover:underline flex items-center">
                       <Plus className="w-3 h-3 mr-1" /> Add Item
                     </button>
                   </div>
                   <div className="space-y-3">
                     {floor.workDone.map((w, wIdx) => (
-                      <div key={wIdx} className="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800 space-y-2">
+                      <div key={wIdx} className="p-2.5 rounded-lg bg-background/80 border border-border space-y-2">
                         <div className="flex gap-2 items-center">
                           <input
                             type="text"
                             placeholder="Task description (e.g. Tile work in progress)"
                             value={w.task}
                             onChange={e => updateWork(fIdx, 'workDone', wIdx, 'task', e.target.value)}
-                            className="flex-1 bg-slate-900 border border-slate-800 rounded px-3 py-1.5 text-sm text-slate-200 focus:border-gold"
+                            className="flex-1 bg-card border border-border rounded px-3 py-1.5 text-sm text-foreground focus:border-gold"
                           />
-                          <button type="button" onClick={() => removeWork(fIdx, 'workDone', wIdx)} className="text-slate-500 hover:text-red-400 p-1">
+                          <button type="button" onClick={() => removeWork(fIdx, 'workDone', wIdx)} className="text-muted-foreground hover:text-red-400 p-1">
                             <Trash2 className="w-4 h-4" />
                           </button>
                         </div>
 
                         {/* Scheduled Task Linkage Controls */}
-                        <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 pt-1 border-t border-slate-800/60 text-xs">
+                        <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 pt-1 border-t border-border text-xs">
                           <div className="sm:col-span-2">
                             <select
                               value={w.schedule_task_id || ''}
@@ -495,7 +495,7 @@ export default function DPRForm({ onNavigate, editData = null }) {
                                   updateWork(fIdx, 'workDone', wIdx, 'task', t.title);
                                 }
                               }}
-                              className="w-full bg-slate-900 border border-slate-800 rounded px-2 py-1 text-[11px] text-slate-300"
+                              className="w-full bg-card border border-border rounded px-2 py-1 text-[11px] text-foreground/80"
                             >
                               <option value="">Link to Scheduled Task (Optional)</option>
                               {scheduleTasks.map(t => (
@@ -514,7 +514,7 @@ export default function DPRForm({ onNavigate, editData = null }) {
                               placeholder="Executed Qty"
                               value={w.executed_qty || ''}
                               onChange={e => updateWork(fIdx, 'workDone', wIdx, 'executed_qty', e.target.value)}
-                              className="w-full bg-slate-900 border border-slate-800 rounded px-2 py-1 text-[11px] text-slate-300 font-mono"
+                              className="w-full bg-card border border-border rounded px-2 py-1 text-[11px] text-foreground/80 font-mono"
                             />
                           </div>
 
@@ -529,9 +529,9 @@ export default function DPRForm({ onNavigate, editData = null }) {
                                   updateWork(fIdx, 'workDone', wIdx, 'progress_pct', 100);
                                 }
                               }}
-                              className="rounded border-slate-700 text-gold focus:ring-gold"
+                              className="rounded border-border text-gold focus:ring-gold"
                             />
-                            <label htmlFor={`complete-${fIdx}-${wIdx}`} className="text-[11px] text-slate-300 cursor-pointer whitespace-nowrap">
+                            <label htmlFor={`complete-${fIdx}-${wIdx}`} className="text-[11px] text-foreground/80 cursor-pointer whitespace-nowrap">
                               Task Completed
                             </label>
                           </div>
@@ -544,31 +544,31 @@ export default function DPRForm({ onNavigate, editData = null }) {
                               placeholder="Delay reason (if delayed)"
                               value={w.delay_reason || ''}
                               onChange={e => updateWork(fIdx, 'workDone', wIdx, 'delay_reason', e.target.value)}
-                              className="bg-slate-900 border border-slate-800 rounded px-2 py-1 text-slate-300"
+                              className="bg-card border border-border rounded px-2 py-1 text-foreground/80"
                             />
                             <input
                               type="text"
                               placeholder="Site blockers (optional)"
                               value={w.blockers || ''}
                               onChange={e => updateWork(fIdx, 'workDone', wIdx, 'blockers', e.target.value)}
-                              className="bg-slate-900 border border-slate-800 rounded px-2 py-1 text-slate-300"
+                              className="bg-card border border-border rounded px-2 py-1 text-foreground/80"
                             />
                           </div>
                         )}
                       </div>
                     ))}
                     {floor.workDone.length === 0 && (
-                      <div className="text-center py-4 border border-dashed border-slate-700 rounded-lg">
-                        <p className="text-xs text-slate-500">No work progress added.</p>
+                      <div className="text-center py-4 border border-dashed border-border rounded-lg">
+                        <p className="text-xs text-muted-foreground">No work progress added.</p>
                       </div>
                     )}
                   </div>
                 </div>
               </div>
                 {/* Tomorrow's Plan */}
-                <div className="bg-slate-900/40 p-4 rounded-lg border border-slate-800 mt-4">
+                <div className="bg-card/40 p-4 rounded-lg border border-border mt-4">
                   <div className="flex justify-between items-center mb-3">
-                    <h4 className="text-sm font-medium text-slate-300">Tomorrow's Plan</h4>
+                    <h4 className="text-sm font-medium text-foreground/80">Tomorrow's Plan</h4>
                     <button type="button" onClick={() => addWork(fIdx, 'tomorrowPlan')} className="text-xs text-primary hover:underline flex items-center">
                       <Plus className="w-3 h-3 mr-1" /> Add Item
                     </button>
@@ -581,16 +581,16 @@ export default function DPRForm({ onNavigate, editData = null }) {
                           placeholder="Task description (e.g. Start painting)"
                           value={w.task}
                           onChange={e => updateWork(fIdx, 'tomorrowPlan', wIdx, 'task', e.target.value)}
-                          className="flex-1 bg-slate-950 border border-slate-800 rounded px-3 py-1.5 text-sm text-slate-200 focus:border-gold"
+                          className="flex-1 bg-background border border-border rounded px-3 py-1.5 text-sm text-foreground focus:border-gold"
                         />
-                        <button type="button" onClick={() => removeWork(fIdx, 'tomorrowPlan', wIdx)} className="text-slate-500 hover:text-red-400 p-1">
+                        <button type="button" onClick={() => removeWork(fIdx, 'tomorrowPlan', wIdx)} className="text-muted-foreground hover:text-red-400 p-1">
                           <Trash2 className="w-4 h-4" />
                         </button>
                       </div>
                     ))}
                     {(!floor.tomorrowPlan || floor.tomorrowPlan.length === 0) && (
-                      <div className="text-center py-4 border border-dashed border-slate-700 rounded-lg">
-                        <p className="text-xs text-slate-500">No plan added for tomorrow.</p>
+                      <div className="text-center py-4 border border-dashed border-border rounded-lg">
+                        <p className="text-xs text-muted-foreground">No plan added for tomorrow.</p>
                       </div>
                     )}
                   </div>
@@ -604,10 +604,10 @@ export default function DPRForm({ onNavigate, editData = null }) {
 
 
       {/* Site Photos Section */}
-      <Card className="bg-slate-900/50 border-slate-800 mb-24">
+      <Card className="bg-card/50 border-border mb-24">
         <CardContent className="p-4">
           <div className="flex justify-between items-center mb-4">
-            <h3 className="text-md font-medium text-slate-200">Site Photos</h3>
+            <h3 className="text-md font-medium text-foreground">Site Photos</h3>
             <label className="text-xs bg-gold hover:bg-gold/80 text-black font-semibold px-3 py-1.5 rounded cursor-pointer flex items-center">
               <Plus className="w-3 h-3 mr-1" /> Upload Photo
               <input type="file" accept="image/*" multiple onChange={handlePhotoUpload} className="hidden" />
@@ -615,11 +615,11 @@ export default function DPRForm({ onNavigate, editData = null }) {
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {(formData.data.photos || []).map((photo, idx) => (
-              <div key={idx} className="bg-slate-950 p-3 rounded border border-slate-800 flex flex-col gap-2 relative">
-                <img src={photo.url} alt="Site" className="w-full h-40 object-cover rounded border border-slate-800" />
+              <div key={idx} className="bg-background p-3 rounded border border-border flex flex-col gap-2 relative">
+                <img src={photo.url} alt="Site" className="w-full h-40 object-cover rounded border border-border" />
                 <button type="button" onClick={() => removePhoto(idx)} className="absolute top-4 right-4 bg-red-600 hover:bg-red-700 text-white p-1 rounded-full"><Trash2 className="w-4 h-4" /></button>
-                <input type="text" placeholder="Caption" value={photo.caption} onChange={e => updatePhotoField(idx, 'caption', e.target.value)} className="w-full bg-slate-900 text-xs text-slate-200 border border-slate-800 rounded px-2 py-1" />
-                <select value={photo.floor || ''} onChange={e => updatePhotoField(idx, 'floor', e.target.value)} className="w-full bg-slate-900 text-xs text-slate-200 border border-slate-800 rounded px-2 py-1">
+                <input type="text" placeholder="Caption" value={photo.caption} onChange={e => updatePhotoField(idx, 'caption', e.target.value)} className="w-full bg-card text-xs text-foreground border border-border rounded px-2 py-1" />
+                <select value={photo.floor || ''} onChange={e => updatePhotoField(idx, 'floor', e.target.value)} className="w-full bg-card text-xs text-foreground border border-border rounded px-2 py-1">
                   <option value="">Select Floor (Optional)</option>
                   {(formData.data.floors || []).map((f, fIdx) => (
                     <option key={fIdx} value={f.name}>{f.name || `Floor ${fIdx + 1}`}</option>
@@ -628,80 +628,80 @@ export default function DPRForm({ onNavigate, editData = null }) {
               </div>
             ))}
           </div>
-          {(!formData.data.photos || formData.data.photos.length === 0) && <p className="text-xs text-slate-500 text-center py-4 border border-dashed border-slate-700 rounded-lg">No site photos uploaded.</p>}
+          {(!formData.data.photos || formData.data.photos.length === 0) && <p className="text-xs text-muted-foreground text-center py-4 border border-dashed border-border rounded-lg">No site photos uploaded.</p>}
         </CardContent>
       </Card>
 
       {/* Global Sections */}
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-24 mt-8">
         {/* Materials */}
-        <Card className="bg-slate-900/50 border-slate-800">
+        <Card className="bg-card/50 border-border">
           <CardContent className="p-4">
             <div className="flex justify-between items-center mb-4">
-              <h3 className="text-md font-medium text-slate-200">Materials</h3>
+              <h3 className="text-md font-medium text-foreground">Materials</h3>
               <button type="button" onClick={() => addDynamicRow('materials', { item: '', quantity: '', unit: '' })} className="text-xs text-primary hover:underline flex items-center">
                 <Plus className="w-3 h-3 mr-1" /> Add
               </button>
             </div>
             <div className="space-y-3">
               {(formData.data.materials || []).map((mat, idx) => (
-                <div key={idx} className="flex flex-col gap-2 p-3 bg-slate-950 rounded border border-slate-800">
+                <div key={idx} className="flex flex-col gap-2 p-3 bg-background rounded border border-border">
                   <div className="flex justify-between">
-                    <input type="text" placeholder="Item Name" value={mat.item} onChange={e => updateDynamicRow('materials', idx, 'item', e.target.value)} className="flex-1 bg-transparent text-sm text-slate-200 border-b border-slate-800 px-1 py-1 focus:border-gold outline-none" />
-                    <button type="button" onClick={() => removeDynamicRow('materials', idx)} className="text-slate-500 hover:text-red-400 p-1"><Trash2 className="w-4 h-4" /></button>
+                    <input type="text" placeholder="Item Name" value={mat.item} onChange={e => updateDynamicRow('materials', idx, 'item', e.target.value)} className="flex-1 bg-transparent text-sm text-foreground border-b border-border px-1 py-1 focus:border-gold outline-none" />
+                    <button type="button" onClick={() => removeDynamicRow('materials', idx)} className="text-muted-foreground hover:text-red-400 p-1"><Trash2 className="w-4 h-4" /></button>
                   </div>
                   <div className="flex gap-2">
-                    <input type="number" placeholder="Qty" value={mat.quantity} onChange={e => updateDynamicRow('materials', idx, 'quantity', e.target.value)} className="w-20 bg-slate-900 text-sm text-slate-200 border border-slate-800 rounded px-2 py-1" />
-                    <input type="text" placeholder="Unit" value={mat.unit} onChange={e => updateDynamicRow('materials', idx, 'unit', e.target.value)} className="flex-1 bg-slate-900 text-sm text-slate-200 border border-slate-800 rounded px-2 py-1" />
+                    <input type="number" placeholder="Qty" value={mat.quantity} onChange={e => updateDynamicRow('materials', idx, 'quantity', e.target.value)} className="w-20 bg-card text-sm text-foreground border border-border rounded px-2 py-1" />
+                    <input type="text" placeholder="Unit" value={mat.unit} onChange={e => updateDynamicRow('materials', idx, 'unit', e.target.value)} className="flex-1 bg-card text-sm text-foreground border border-border rounded px-2 py-1" />
                   </div>
                 </div>
               ))}
-              {(!formData.data.materials || formData.data.materials.length === 0) && <p className="text-xs text-slate-500 text-center py-2">No materials recorded.</p>}
+              {(!formData.data.materials || formData.data.materials.length === 0) && <p className="text-xs text-muted-foreground text-center py-2">No materials recorded.</p>}
             </div>
           </CardContent>
         </Card>
 
         {/* Issues */}
-        <Card className="bg-slate-900/50 border-slate-800">
+        <Card className="bg-card/50 border-border">
           <CardContent className="p-4">
             <div className="flex justify-between items-center mb-4">
-              <h3 className="text-md font-medium text-slate-200">Site Issues</h3>
+              <h3 className="text-md font-medium text-foreground">Site Issues</h3>
               <button type="button" onClick={() => addDynamicRow('issues', { issue: '' })} className="text-xs text-primary hover:underline flex items-center">
                 <Plus className="w-3 h-3 mr-1" /> Add
               </button>
             </div>
             <div className="space-y-3">
               {(formData.data.issues || []).map((issue, idx) => (
-                <div key={idx} className="flex gap-2 items-center bg-slate-950 p-2 rounded border border-slate-800">
-                  <input type="text" placeholder="Describe issue" value={issue.issue} onChange={e => updateDynamicRow('issues', idx, 'issue', e.target.value)} className="flex-1 bg-transparent text-sm text-slate-200 px-2 py-1 outline-none" />
-                  <button type="button" onClick={() => removeDynamicRow('issues', idx)} className="text-slate-500 hover:text-red-400 p-1"><Trash2 className="w-4 h-4" /></button>
+                <div key={idx} className="flex gap-2 items-center bg-background p-2 rounded border border-border">
+                  <input type="text" placeholder="Describe issue" value={issue.issue} onChange={e => updateDynamicRow('issues', idx, 'issue', e.target.value)} className="flex-1 bg-transparent text-sm text-foreground px-2 py-1 outline-none" />
+                  <button type="button" onClick={() => removeDynamicRow('issues', idx)} className="text-muted-foreground hover:text-red-400 p-1"><Trash2 className="w-4 h-4" /></button>
                 </div>
               ))}
-              {(!formData.data.issues || formData.data.issues.length === 0) && <p className="text-xs text-slate-500 text-center py-2">No issues recorded.</p>}
+              {(!formData.data.issues || formData.data.issues.length === 0) && <p className="text-xs text-muted-foreground text-center py-2">No issues recorded.</p>}
             </div>
           </CardContent>
         </Card>
 
         {/* Visitors */}
-        <Card className="bg-slate-900/50 border-slate-800">
+        <Card className="bg-card/50 border-border">
           <CardContent className="p-4">
             <div className="flex justify-between items-center mb-4">
-              <h3 className="text-md font-medium text-slate-200">Visitors</h3>
+              <h3 className="text-md font-medium text-foreground">Visitors</h3>
               <button type="button" onClick={() => addDynamicRow('visitors', { visitor: '', purpose: '' })} className="text-xs text-primary hover:underline flex items-center">
                 <Plus className="w-3 h-3 mr-1" /> Add
               </button>
             </div>
             <div className="space-y-3">
               {(formData.data.visitors || []).map((visitor, idx) => (
-                <div key={idx} className="flex flex-col gap-2 p-3 bg-slate-950 rounded border border-slate-800">
+                <div key={idx} className="flex flex-col gap-2 p-3 bg-background rounded border border-border">
                   <div className="flex justify-between">
-                    <input type="text" placeholder="Visitor Name" value={visitor.visitor} onChange={e => updateDynamicRow('visitors', idx, 'visitor', e.target.value)} className="flex-1 bg-transparent text-sm text-slate-200 border-b border-slate-800 px-1 py-1 outline-none focus:border-gold" />
-                    <button type="button" onClick={() => removeDynamicRow('visitors', idx)} className="text-slate-500 hover:text-red-400 p-1"><Trash2 className="w-4 h-4" /></button>
+                    <input type="text" placeholder="Visitor Name" value={visitor.visitor} onChange={e => updateDynamicRow('visitors', idx, 'visitor', e.target.value)} className="flex-1 bg-transparent text-sm text-foreground border-b border-border px-1 py-1 outline-none focus:border-gold" />
+                    <button type="button" onClick={() => removeDynamicRow('visitors', idx)} className="text-muted-foreground hover:text-red-400 p-1"><Trash2 className="w-4 h-4" /></button>
                   </div>
-                  <input type="text" placeholder="Purpose" value={visitor.purpose} onChange={e => updateDynamicRow('visitors', idx, 'purpose', e.target.value)} className="w-full bg-slate-900 text-sm text-slate-200 border border-slate-800 rounded px-2 py-1 mt-1" />
+                  <input type="text" placeholder="Purpose" value={visitor.purpose} onChange={e => updateDynamicRow('visitors', idx, 'purpose', e.target.value)} className="w-full bg-card text-sm text-foreground border border-border rounded px-2 py-1 mt-1" />
                 </div>
               ))}
-              {(!formData.data.visitors || formData.data.visitors.length === 0) && <p className="text-xs text-slate-500 text-center py-2">No visitors recorded.</p>}
+              {(!formData.data.visitors || formData.data.visitors.length === 0) && <p className="text-xs text-muted-foreground text-center py-2">No visitors recorded.</p>}
             </div>
           </CardContent>
         </Card>
@@ -709,7 +709,7 @@ export default function DPRForm({ onNavigate, editData = null }) {
 
       {/* Actions (Floating bottom) */}
 
-      <div className="fixed bottom-0 left-0 right-0 p-4 bg-slate-950/80 backdrop-blur border-t border-slate-800 flex justify-end gap-3 z-30 ml-0 md:ml-64">
+      <div className="fixed bottom-0 left-0 right-0 p-4 bg-background/80 border-t border-border flex justify-end gap-3 z-30 ml-0 md:ml-64">
         <Button 
           type="button" 
           variant="outline" 

@@ -513,48 +513,48 @@ export default function ProjectSchedule({ project }) {
       {/* KPI Cards / Schedule Intelligence */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
         <Card className="bg-card border-border p-3.5 shadow-xs">
-          <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block mb-1">
+          <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider block mb-1">
             Total Activities
           </span>
-          <div className="text-2xl font-black text-foreground">{metrics.total}</div>
-          <span className="text-[10px] text-muted-foreground mt-0.5 block">
+          <div className="text-2xl font-bold text-foreground">{metrics.total}</div>
+          <span className="text-[11px] text-muted-foreground mt-0.5 block">
             Across {allWorkPackages.length} Fit-out Phases
           </span>
         </Card>
 
         <Card className="bg-card border-border p-3.5 shadow-xs">
-          <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block mb-1">
+          <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider block mb-1">
             In Execution
           </span>
-          <div className="text-2xl font-black text-blue-500">{metrics.inProgress}</div>
-          <span className="text-[10px] text-blue-500 font-semibold mt-0.5 block">Active on site</span>
+          <div className="text-2xl font-bold text-blue-500">{metrics.inProgress}</div>
+          <span className="text-[11px] text-blue-500 font-semibold mt-0.5 block">Active on site</span>
         </Card>
 
         <Card className="bg-card border-border p-3.5 shadow-xs">
-          <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block mb-1">
+          <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider block mb-1">
             Completed Works
           </span>
-          <div className="text-2xl font-black text-emerald-500">{metrics.completed}</div>
-          <span className="text-[10px] text-muted-foreground mt-0.5 block">
+          <div className="text-2xl font-bold text-emerald-500">{metrics.completed}</div>
+          <span className="text-[11px] text-muted-foreground mt-0.5 block">
             {metrics.total > 0 ? Math.round((metrics.completed / metrics.total) * 100) : 0}% Phase Closure
           </span>
         </Card>
 
         <Card className="bg-card border-border p-3.5 shadow-xs">
-          <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block mb-1">
+          <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider block mb-1">
             Overdue / Critical
           </span>
-          <div className="text-2xl font-black text-rose-500">{metrics.overdue}</div>
-          <span className="text-[10px] text-rose-500 font-semibold mt-0.5 block">
+          <div className="text-2xl font-bold text-rose-500">{metrics.overdue}</div>
+          <span className="text-[11px] text-rose-500 font-semibold mt-0.5 block">
             {metrics.overdue > 0 ? 'Delayed Site Milestone' : 'All on track'}
           </span>
         </Card>
 
         <Card className="bg-card border-border p-3.5 shadow-xs col-span-2 md:col-span-1">
-          <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block mb-1">
+          <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider block mb-1">
             Physical Progress
           </span>
-          <div className="text-2xl font-black text-amber-600 dark:text-amber-400">
+          <div className="text-2xl font-bold text-amber-600 dark:text-amber-400">
             {metrics.progressAvg}%
           </div>
           <div className="w-full bg-muted rounded-full h-1.5 mt-2 overflow-hidden">
@@ -697,11 +697,11 @@ export default function ProjectSchedule({ project }) {
                     <div>
                       <h3 className="text-xs font-bold text-foreground flex items-center gap-2">
                         {wp}
-                        <Badge variant="outline" className="text-[10px] font-mono py-0 px-1.5 bg-background">
+                        <Badge variant="outline" className="text-[11px] font-mono py-0 px-1.5 bg-background">
                           {phaseTotal} {phaseTotal === 1 ? 'task' : 'tasks'}
                         </Badge>
                         {phaseOverdue > 0 && (
-                          <Badge className="text-[9px] bg-rose-500/20 text-rose-600 border-rose-500/30 font-semibold">
+                          <Badge className="text-[11px] bg-rose-500/20 text-rose-600 border-rose-500/30 font-semibold">
                             {phaseOverdue} Delayed
                           </Badge>
                         )}
@@ -773,14 +773,14 @@ export default function ProjectSchedule({ project }) {
                                     <div className="text-[11px] text-muted-foreground line-clamp-1">{t.description}</div>
                                   )}
                                   {t.delay_reason && (
-                                    <span className="text-[10px] text-rose-500 font-medium inline-block mt-0.5">
+                                    <span className="text-[11px] text-rose-500 font-medium inline-block mt-0.5">
                                       ⚠️ {t.delay_reason}
                                     </span>
                                   )}
                                 </TableCell>
                                 <TableCell className="text-xs">
                                   <div className="flex items-center gap-1.5">
-                                    <div className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${
+                                    <div className={`w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-bold ${
                                       isAssigned ? 'bg-amber-500/20 text-amber-700 dark:text-amber-300' : 'bg-muted text-muted-foreground'
                                     }`}>
                                       {t.assigned_to_name ? t.assigned_to_name.charAt(0).toUpperCase() : '?'}
@@ -818,12 +818,12 @@ export default function ProjectSchedule({ project }) {
                                         style={{ width: `${t.progress_pct || 0}%` }}
                                       />
                                     </div>
-                                    <span className="text-[10px] font-mono font-semibold">{t.progress_pct || 0}%</span>
+                                    <span className="text-[11px] font-mono font-semibold">{t.progress_pct || 0}%</span>
                                   </div>
                                 </TableCell>
                                 <TableCell className="text-center">
                                   <Badge
-                                    className={`text-[9px] ${
+                                    className={`text-[11px] ${
                                       t.status === 'Completed'
                                         ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
                                         : t.status === 'In Progress'
@@ -842,7 +842,7 @@ export default function ProjectSchedule({ project }) {
                                       size="sm"
                                       variant="outline"
                                       onClick={(e) => handleOpenProgress(t, e)}
-                                      className="h-6 px-1.5 text-[10px] text-amber-600 border-amber-500/30 hover:bg-amber-500/10"
+                                      className="h-6 px-1.5 text-[11px] text-amber-600 border-amber-500/30 hover:bg-amber-500/10"
                                       title="Update progress"
                                     >
                                       Progress
@@ -910,7 +910,7 @@ export default function ProjectSchedule({ project }) {
                   </div>
                   <div className="flex-1 relative flex">
                     {ganttMeta.weeks.map(w => (
-                      <div key={w.time} className="flex-1 p-2.5 text-center border-r border-border/60 text-[10px] font-mono whitespace-nowrap">
+                      <div key={w.time} className="flex-1 p-2.5 text-center border-r border-border/60 text-[11px] font-mono whitespace-nowrap">
                         {w.label}
                       </div>
                     ))}
@@ -958,13 +958,13 @@ export default function ProjectSchedule({ project }) {
                           <div className="w-[320px] p-2.5 border-r border-border shrink-0 flex items-center justify-between gap-2">
                             <div className="min-w-0 flex-1">
                               <div className="text-xs font-semibold text-foreground truncate">{t.title}</div>
-                              <div className="flex items-center gap-1.5 mt-0.5 text-[10px] text-muted-foreground">
+                              <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-muted-foreground">
                                 <span className="font-mono text-amber-600">{t.task_no}</span>
                                 <span>•</span>
                                 <span className="truncate">{t.assigned_to_name || 'Unassigned'}</span>
                               </div>
                             </div>
-                            <Badge variant="outline" className="text-[9px] shrink-0 font-mono">
+                            <Badge variant="outline" className="text-[11px] shrink-0 font-mono">
                               {t.planned_start_date.slice(5)} → {t.planned_end_date.slice(5)}
                             </Badge>
                           </div>
@@ -973,7 +973,7 @@ export default function ProjectSchedule({ project }) {
                           <div className="flex-1 relative h-10 flex items-center px-2">
                             <div
                               onClick={(e) => handleOpenProgress(t, e)}
-                              className={`absolute h-6 rounded-md shadow-xs cursor-pointer transition-all flex items-center px-2 text-[10px] text-white font-medium select-none overflow-hidden group/bar ${barColor}`}
+                              className={`absolute h-6 rounded-md shadow-xs cursor-pointer transition-all flex items-center px-2 text-[11px] text-white font-medium select-none overflow-hidden group/bar ${barColor}`}
                               style={{
                                 left: `${leftPct}%`,
                                 width: `${widthPct}%`
@@ -985,7 +985,7 @@ export default function ProjectSchedule({ project }) {
                                 className="absolute left-0 top-0 bottom-0 bg-black/20 pointer-events-none"
                                 style={{ width: `${t.progress_pct || 0}%` }}
                               />
-                              <span className="relative z-10 truncate font-mono text-[9px] drop-shadow-xs">
+                              <span className="relative z-10 truncate font-mono text-[11px] drop-shadow-xs">
                                 {t.progress_pct || 0}% {t.assigned_to_name ? `• ${t.assigned_to_name}` : ''}
                               </span>
                             </div>
@@ -1030,7 +1030,7 @@ export default function ProjectSchedule({ project }) {
                         <CardTitle className="text-xs font-bold text-foreground truncate">
                           {empName}
                         </CardTitle>
-                        <span className="text-[10px] text-muted-foreground block font-mono">
+                        <span className="text-[11px] text-muted-foreground block font-mono">
                           {empTasks.length} {empTasks.length === 1 ? 'task' : 'tasks'} allocated
                         </span>
                       </div>
@@ -1038,11 +1038,11 @@ export default function ProjectSchedule({ project }) {
 
                     <div className="flex items-center gap-1.5 shrink-0">
                       {overdueCount > 0 ? (
-                        <Badge className="text-[9px] bg-rose-500/20 text-rose-600 border-rose-500/30">
+                        <Badge className="text-[11px] bg-rose-500/20 text-rose-600 border-rose-500/30">
                           {overdueCount} Overdue
                         </Badge>
                       ) : (
-                        <Badge variant="outline" className="text-[9px] text-emerald-600 bg-emerald-500/10">
+                        <Badge variant="outline" className="text-[11px] text-emerald-600 bg-emerald-500/10">
                           On Track
                         </Badge>
                       )}
@@ -1052,7 +1052,7 @@ export default function ProjectSchedule({ project }) {
                   <CardContent className="p-3 space-y-2 flex-1">
                     {/* Workload Progress Bar */}
                     <div className="space-y-1 pb-1">
-                      <div className="flex items-center justify-between text-[10px] text-muted-foreground font-mono">
+                      <div className="flex items-center justify-between text-[11px] text-muted-foreground font-mono">
                         <span>Completion Rate</span>
                         <strong className="text-foreground">{empCompletionPct}%</strong>
                       </div>
@@ -1074,12 +1074,12 @@ export default function ProjectSchedule({ project }) {
                         >
                           <div className="min-w-0 flex-1 pr-2">
                             <div className="font-semibold text-[11px] text-foreground truncate">{t.title}</div>
-                            <div className="text-[10px] text-muted-foreground font-mono">
+                            <div className="text-[11px] text-muted-foreground font-mono">
                               Due: <span className={t.is_overdue ? 'text-rose-500 font-bold' : ''}>{t.planned_end_date}</span>
                             </div>
                           </div>
                           <Badge
-                            className={`text-[9px] shrink-0 font-mono ${
+                            className={`text-[11px] shrink-0 font-mono ${
                               t.status === 'Completed'
                                 ? 'bg-emerald-500/15 text-emerald-600'
                                 : t.is_overdue
@@ -1104,8 +1104,8 @@ export default function ProjectSchedule({ project }) {
       {/* MODAL 1: IMPORT FROM PROJECT BOQ */}
       {/* ────────────────────────────────────────────────────────────────────────── */}
       {boqModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-fade-in">
-          <div className="bg-card border border-border rounded-xl shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[85vh] animate-in zoom-in-95">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 animate-fade-in">
+          <div className="bg-card border border-border rounded-lg shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[85vh] animate-in zoom-in-95">
             <div className="p-4 border-b border-border bg-muted/40 flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
@@ -1124,7 +1124,7 @@ export default function ProjectSchedule({ project }) {
             {/* Default Settings for Import */}
             <div className="p-3 bg-muted/20 border-b border-border grid grid-cols-3 gap-3 text-xs">
               <div>
-                <label className="text-[10px] font-semibold text-muted-foreground uppercase block mb-1">
+                <label className="text-[11px] font-semibold text-muted-foreground uppercase block mb-1">
                   Start Date
                 </label>
                 <Input
@@ -1136,7 +1136,7 @@ export default function ProjectSchedule({ project }) {
               </div>
 
               <div>
-                <label className="text-[10px] font-semibold text-muted-foreground uppercase block mb-1">
+                <label className="text-[11px] font-semibold text-muted-foreground uppercase block mb-1">
                   Default Duration (Days)
                 </label>
                 <Input
@@ -1149,7 +1149,7 @@ export default function ProjectSchedule({ project }) {
               </div>
 
               <div>
-                <label className="text-[10px] font-semibold text-muted-foreground uppercase block mb-1">
+                <label className="text-[11px] font-semibold text-muted-foreground uppercase block mb-1">
                   Assignee (Banda Map)
                 </label>
                 <select
@@ -1278,14 +1278,14 @@ export default function ProjectSchedule({ project }) {
                               {b.description || b.name}
                             </span>
                             <div className="flex items-center gap-2 mt-0.5">
-                              <span className="text-[10px] text-amber-600 dark:text-amber-400 font-medium">
+                              <span className="text-[11px] text-amber-600 dark:text-amber-400 font-medium">
                                 {b.section_name || 'General Fit-out'}
                               </span>
-                              <span className="text-[10px] text-muted-foreground font-mono">
+                              <span className="text-[11px] text-muted-foreground font-mono">
                                 • Qty: {b.quantity} {b.unit}
                               </span>
                               {b.selling_rate ? (
-                                <span className="text-[10px] text-muted-foreground font-mono">
+                                <span className="text-[11px] text-muted-foreground font-mono">
                                   • ₹{Number(b.selling_rate).toLocaleString('en-IN')}
                                 </span>
                               ) : null}
@@ -1293,7 +1293,7 @@ export default function ProjectSchedule({ project }) {
                           </div>
                         </div>
 
-                        <Badge variant="outline" className="text-[10px] font-mono shrink-0">
+                        <Badge variant="outline" className="text-[11px] font-mono shrink-0">
                           {b.quantity} {b.unit}
                         </Badge>
                       </div>
@@ -1331,8 +1331,8 @@ export default function ProjectSchedule({ project }) {
       {/* MODAL 2: ADD / EDIT SCHEDULE TASK (LIVE DURATION & BANDE MAPPING) */}
       {/* ────────────────────────────────────────────────────────────────────────── */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-fade-in">
-          <div className="bg-card border border-border rounded-xl shadow-2xl w-full max-w-xl overflow-hidden animate-in zoom-in-95">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 animate-fade-in">
+          <div className="bg-card border border-border rounded-lg shadow-2xl w-full max-w-xl overflow-hidden animate-in zoom-in-95">
             <div className="px-5 py-3.5 border-b border-border bg-muted/40 flex items-center justify-between">
               <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
                 <Clock className="w-4 h-4 text-amber-500" />
@@ -1534,15 +1534,15 @@ export default function ProjectSchedule({ project }) {
       {/* MODAL 3: QUICK PROGRESS UPDATE (DPR & SITE EXECUTION) */}
       {/* ────────────────────────────────────────────────────────────────────────── */}
       {progressModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-fade-in">
-          <div className="bg-card border border-border rounded-xl shadow-2xl w-full max-w-md overflow-hidden animate-in zoom-in-95">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 animate-fade-in">
+          <div className="bg-card border border-border rounded-lg shadow-2xl w-full max-w-md overflow-hidden animate-in zoom-in-95">
             <div className="px-5 py-3.5 border-b border-border bg-muted/40 flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-emerald-500" />
                   Update Execution Progress
                 </h3>
-                <span className="text-[10px] text-muted-foreground font-mono">
+                <span className="text-[11px] text-muted-foreground font-mono">
                   {progressTask?.task_no} • {progressTask?.title}
                 </span>
               </div>
@@ -1635,8 +1635,8 @@ export default function ProjectSchedule({ project }) {
       {/* MODAL 4: CREATE CUSTOM PHASE */}
       {/* ────────────────────────────────────────────────────────────────────────── */}
       {showAddPhaseModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-fade-in">
-          <div className="bg-card border border-border rounded-xl shadow-2xl w-full max-w-sm overflow-hidden animate-in zoom-in-95 p-5 space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 animate-fade-in">
+          <div className="bg-card border border-border rounded-lg shadow-2xl w-full max-w-sm overflow-hidden animate-in zoom-in-95 p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-foreground">Create Custom Execution Phase</h3>
               <button onClick={() => setShowAddPhaseModal(false)} className="text-muted-foreground hover:text-foreground">

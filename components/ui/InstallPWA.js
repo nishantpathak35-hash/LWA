@@ -93,14 +93,14 @@ export default function InstallPWA() {
       {/* ── Optional Bottom Floating Banner for First-Time Mobile Users ── */}
       {showBottomBanner && (
         <div className="fixed bottom-20 inset-x-4 z-40 md:hidden animate-slide-up">
-          <div className="bg-slate-900/95 backdrop-blur-xl border border-amber-500/40 rounded-2xl p-3.5 shadow-2xl flex items-center justify-between gap-3 text-slate-100">
+          <div className="bg-card/95 border border-amber-500/40 rounded-2xl p-3.5 shadow-2xl flex items-center justify-between gap-3 text-foreground">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-primary shrink-0">
+              <div className="w-10 h-10 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-primary shrink-0">
                 <Smartphone className="w-5 h-5" />
               </div>
               <div className="min-w-0">
-                <p className="text-xs font-bold text-slate-100 truncate">Install LuxeWorx App</p>
-                <p className="text-[10px] text-slate-400 truncate">1-Tap Fast Mobile Access</p>
+                <p className="text-xs font-bold text-foreground truncate">Install LuxeWorx App</p>
+                <p className="text-[11px] text-muted-foreground truncate">1-Tap Fast Mobile Access</p>
               </div>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
@@ -114,7 +114,7 @@ export default function InstallPWA() {
               </Button>
               <button
                 onClick={dismissBanner}
-                className="p-1 text-slate-400 hover:text-slate-200 rounded"
+                className="p-1 text-muted-foreground hover:text-foreground rounded"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -125,53 +125,53 @@ export default function InstallPWA() {
 
       {/* ── Step-by-Step Install Guide Modal ── */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in" onClick={() => setModalOpen(false)}>
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 max-w-sm w-full space-y-5 shadow-2xl animate-scale-in text-slate-100" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 animate-fade-in" onClick={() => setModalOpen(false)}>
+          <div className="bg-card border border-border rounded-3xl p-6 max-w-sm w-full space-y-5 shadow-2xl animate-scale-in text-foreground" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between border-b border-border pb-3">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-lg bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-primary">
                   <Smartphone className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-slate-100">Install Mobile App</h3>
-                  <p className="text-[10px] text-slate-400">LuxeWorx Atelier ERP</p>
+                  <h3 className="text-sm font-bold text-foreground">Install Mobile App</h3>
+                  <p className="text-[11px] text-muted-foreground">LuxeWorx Atelier ERP</p>
                 </div>
               </div>
-              <button onClick={() => setModalOpen(false)} className="p-1 text-slate-400 hover:text-slate-200">
+              <button onClick={() => setModalOpen(false)} className="p-1 text-muted-foreground hover:text-foreground">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {isIOS ? (
               /* iOS Safari Instructions */
-              <div className="space-y-3.5 text-xs text-slate-300">
+              <div className="space-y-3.5 text-xs text-foreground/80">
                 <p className="text-[11px] text-amber-400 font-medium">To install on iPhone / iPad (Safari):</p>
                 
-                <div className="flex items-start gap-3 bg-slate-950/60 p-3 rounded-xl border border-slate-800">
+                <div className="flex items-start gap-3 bg-background/60 p-3 rounded-lg border border-border">
                   <div className="w-6 h-6 rounded-full bg-amber-500/20 text-primary flex items-center justify-center font-bold text-[11px] shrink-0">1</div>
                   <div>
-                    <p className="font-semibold text-slate-100">Tap the Share button</p>
-                    <p className="text-[11px] text-slate-400 flex items-center gap-1 mt-0.5">
+                    <p className="font-semibold text-foreground">Tap the Share button</p>
+                    <p className="text-[11px] text-muted-foreground flex items-center gap-1 mt-0.5">
                       Press <Share2 className="w-3.5 h-3.5 text-blue-400 inline" /> at the bottom of Safari
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-start gap-3 bg-slate-950/60 p-3 rounded-xl border border-slate-800">
+                <div className="flex items-start gap-3 bg-background/60 p-3 rounded-lg border border-border">
                   <div className="w-6 h-6 rounded-full bg-amber-500/20 text-primary flex items-center justify-center font-bold text-[11px] shrink-0">2</div>
                   <div>
-                    <p className="font-semibold text-slate-100">Add to Home Screen</p>
-                    <p className="text-[11px] text-slate-400 flex items-center gap-1 mt-0.5">
+                    <p className="font-semibold text-foreground">Add to Home Screen</p>
+                    <p className="text-[11px] text-muted-foreground flex items-center gap-1 mt-0.5">
                       Scroll down and tap <PlusSquare className="w-3.5 h-3.5 text-amber-400 inline" /> <strong>Add to Home Screen</strong>
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-start gap-3 bg-slate-950/60 p-3 rounded-xl border border-slate-800">
+                <div className="flex items-start gap-3 bg-background/60 p-3 rounded-lg border border-border">
                   <div className="w-6 h-6 rounded-full bg-amber-500/20 text-primary flex items-center justify-center font-bold text-[11px] shrink-0">3</div>
                   <div>
-                    <p className="font-semibold text-slate-100">Tap &apos;Add&apos;</p>
-                    <p className="text-[11px] text-slate-400 mt-0.5">
+                    <p className="font-semibold text-foreground">Tap &apos;Add&apos;</p>
+                    <p className="text-[11px] text-muted-foreground mt-0.5">
                       Tap <strong>Add</strong> in the top-right corner to save app to your home screen.
                     </p>
                   </div>
@@ -179,22 +179,22 @@ export default function InstallPWA() {
               </div>
             ) : (
               /* Android / Chrome Instructions */
-              <div className="space-y-4 text-xs text-slate-300">
-                <p className="text-[11px] text-slate-400">Install the app directly on your device for full screen experience, faster loading and instant offline access.</p>
+              <div className="space-y-4 text-xs text-foreground/80">
+                <p className="text-[11px] text-muted-foreground">Install the app directly on your device for full screen experience, faster loading and instant offline access.</p>
                 
                 {deferredPrompt ? (
                   <Button
                     variant="primary"
                     size="lg"
                     onClick={triggerInstall}
-                    className="w-full bg-gradient-to-r from-amber-500 to-gold text-slate-950 font-bold py-2.5 rounded-xl hover:opacity-95"
+                    className="w-full bg-gradient-to-r from-amber-500 to-gold text-slate-950 font-bold py-2.5 rounded-lg hover:opacity-95"
                   >
                     <Download className="w-4 h-4 mr-2" /> Tap to Install Now
                   </Button>
                 ) : (
-                  <div className="space-y-2.5 bg-slate-950/60 p-3.5 rounded-xl border border-slate-800 text-[11px]">
-                    <p className="font-semibold text-slate-200">How to install from Chrome / Edge:</p>
-                    <ol className="list-decimal list-inside space-y-1.5 text-slate-400">
+                  <div className="space-y-2.5 bg-background/60 p-3.5 rounded-lg border border-border text-[11px]">
+                    <p className="font-semibold text-foreground">How to install from Chrome / Edge:</p>
+                    <ol className="list-decimal list-inside space-y-1.5 text-muted-foreground">
                       <li>Tap the <strong>three dots (⋮)</strong> menu in browser top-right.</li>
                       <li>Select <strong>Install app</strong> or <strong>Add to Home screen</strong>.</li>
                       <li>Confirm to add the app icon to your phone screen.</li>
@@ -208,7 +208,7 @@ export default function InstallPWA() {
               variant="outline"
               size="sm"
               onClick={() => setModalOpen(false)}
-              className="w-full text-xs text-slate-400 border-slate-800 hover:bg-slate-800/60"
+              className="w-full text-xs text-muted-foreground border-border hover:bg-muted/60"
             >
               Got it
             </Button>

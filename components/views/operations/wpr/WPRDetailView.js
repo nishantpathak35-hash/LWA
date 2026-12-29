@@ -14,8 +14,8 @@ export default function WPRDetailView({ wpr, onNavigate }) {
   return (
     <div className="space-y-6">
       {/* Action Bar */}
-      <div className="flex justify-between items-center bg-slate-900/50 p-4 rounded-xl border border-slate-800">
-        <button onClick={() => onNavigate('history')} className="flex items-center gap-2 text-slate-400 hover:text-slate-200 transition-colors">
+      <div className="flex justify-between items-center bg-card/50 p-4 rounded-lg border border-border">
+        <button onClick={() => onNavigate('history')} className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors">
           <ArrowLeft className="w-4 h-4" /> Back to History
         </button>
       </div>
@@ -25,30 +25,30 @@ export default function WPRDetailView({ wpr, onNavigate }) {
         <div className="lg:col-span-2 space-y-6">
           {/* Side-by-Side Images */}
           {(wpr.render_image_url || wpr.actual_image_url) && (
-            <Card className="bg-slate-900/40 border-slate-800">
+            <Card className="bg-card/40 border-border">
               <CardContent className="p-5 space-y-4">
-                <h3 className="text-md font-semibold text-slate-200">Paired Media Comparison</h3>
+                <h3 className="text-md font-semibold text-foreground">Paired Media Comparison</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {/* 3D Design Render */}
-                  <div className="bg-slate-950 p-3 rounded border border-slate-800/80 space-y-2">
-                    <span className="text-xs text-slate-400 block font-semibold">3D Design Render</span>
-                    <div className="h-56 rounded overflow-hidden flex justify-center items-center bg-slate-900 border border-slate-800">
+                  <div className="bg-background p-3 rounded border border-border space-y-2">
+                    <span className="text-xs text-muted-foreground block font-semibold">3D Design Render</span>
+                    <div className="h-56 rounded overflow-hidden flex justify-center items-center bg-card border border-border">
                       {wpr.render_image_url ? (
                         <img src={wpr.render_image_url} alt="3D Design Render" className="w-full h-full object-cover" />
                       ) : (
-                        <span className="text-xs text-slate-600">No 3D Render Image</span>
+                        <span className="text-xs text-muted-foreground">No 3D Render Image</span>
                       )}
                     </div>
                   </div>
 
                   {/* Actual Site Photo */}
-                  <div className="bg-slate-950 p-3 rounded border border-slate-800/80 space-y-2">
-                    <span className="text-xs text-slate-400 block font-semibold">Actual Site Photo</span>
-                    <div className="h-56 rounded overflow-hidden flex justify-center items-center bg-slate-900 border border-slate-800">
+                  <div className="bg-background p-3 rounded border border-border space-y-2">
+                    <span className="text-xs text-muted-foreground block font-semibold">Actual Site Photo</span>
+                    <div className="h-56 rounded overflow-hidden flex justify-center items-center bg-card border border-border">
                       {wpr.actual_image_url ? (
                         <img src={wpr.actual_image_url} alt="Site Photo" className="w-full h-full object-cover" />
                       ) : (
-                        <span className="text-xs text-slate-600">No Site Photo</span>
+                        <span className="text-xs text-muted-foreground">No Site Photo</span>
                       )}
                     </div>
                   </div>
@@ -58,10 +58,10 @@ export default function WPRDetailView({ wpr, onNavigate }) {
           )}
 
           {/* Summary Narrative */}
-          <Card className="bg-slate-900/40 border-slate-800">
+          <Card className="bg-card/40 border-border">
             <CardContent className="p-5 space-y-3">
-              <h3 className="text-md font-semibold text-slate-200">Summary Narrative</h3>
-              <p className="text-slate-300 text-sm whitespace-pre-line leading-relaxed">
+              <h3 className="text-md font-semibold text-foreground">Summary Narrative</h3>
+              <p className="text-foreground/80 text-sm whitespace-pre-line leading-relaxed">
                 {wpr.summary_text || "No summary text provided for this weekly report."}
               </p>
             </CardContent>
@@ -70,34 +70,34 @@ export default function WPRDetailView({ wpr, onNavigate }) {
 
         {/* Sidebar Status Info */}
         <div className="space-y-6">
-          <Card className="bg-slate-900/40 border-slate-800">
+          <Card className="bg-card/40 border-border">
             <CardContent className="p-4 space-y-4">
-              <h3 className="text-md font-semibold text-slate-200 border-b border-slate-800 pb-2">WPR Meta</h3>
+              <h3 className="text-md font-semibold text-foreground border-b border-border pb-2">WPR Meta</h3>
               <div className="space-y-3 text-sm">
                 <div>
-                  <span className="text-xs text-slate-500 block">Project</span>
-                  <span className="text-slate-200 font-semibold">{wpr.project}</span>
+                  <span className="text-xs text-muted-foreground block">Project</span>
+                  <span className="text-foreground font-semibold">{wpr.project}</span>
                 </div>
                 <div>
-                  <span className="text-xs text-slate-500 block">Target Week</span>
-                  <span className="text-slate-300 font-medium text-xs">{wpr.week_start} to {wpr.week_end}</span>
+                  <span className="text-xs text-muted-foreground block">Target Week</span>
+                  <span className="text-foreground/80 font-medium text-xs">{wpr.week_start} to {wpr.week_end}</span>
                 </div>
                 <div>
-                  <span className="text-xs text-slate-500 block">Generated By</span>
-                  <span className="text-slate-300">{wpr.generated_by || "System"}</span>
+                  <span className="text-xs text-muted-foreground block">Generated By</span>
+                  <span className="text-foreground/80">{wpr.generated_by || "System"}</span>
                 </div>
-                <div className="grid grid-cols-2 gap-2 border-t border-slate-800/60 pt-3">
+                <div className="grid grid-cols-2 gap-2 border-t border-border pt-3">
                   <div>
-                    <span className="text-xs text-slate-500 block">Planned</span>
-                    <span className="text-slate-200 font-bold">{wpr.planned_progress}%</span>
+                    <span className="text-xs text-muted-foreground block">Planned</span>
+                    <span className="text-foreground font-bold">{wpr.planned_progress}%</span>
                   </div>
                   <div>
-                    <span className="text-xs text-slate-500 block">Actual</span>
-                    <span className="text-slate-200 font-bold">{wpr.actual_progress}%</span>
+                    <span className="text-xs text-muted-foreground block">Actual</span>
+                    <span className="text-foreground font-bold">{wpr.actual_progress}%</span>
                   </div>
                 </div>
-                <div className="border-t border-slate-800/60 pt-3">
-                  <span className="text-xs text-slate-500 block mb-1">Status Variance</span>
+                <div className="border-t border-border pt-3">
+                  <span className="text-xs text-muted-foreground block mb-1">Status Variance</span>
                   <div>{getVarianceBadge(wpr.variance)}</div>
                 </div>
               </div>

@@ -127,10 +127,10 @@ export default function WPRSchedules() {
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center bg-slate-900/50 p-4 rounded-xl border border-slate-800">
+      <div className="flex justify-between items-center bg-card/50 p-4 rounded-lg border border-border">
         <div>
-          <h2 className="text-md font-semibold text-slate-200">Project Schedules & Milestones</h2>
-          <p className="text-xs text-slate-400 mt-0.5">Define target project progress and upload 3D renders to reconcile in WPR.</p>
+          <h2 className="text-md font-semibold text-foreground">Project Schedules & Milestones</h2>
+          <p className="text-xs text-muted-foreground mt-0.5">Define target project progress and upload 3D renders to reconcile in WPR.</p>
         </div>
         {!showAddForm && (
           <Button variant="primary" size="sm" onClick={() => setShowAddForm(true)}>
@@ -140,17 +140,17 @@ export default function WPRSchedules() {
       </div>
 
       {showAddForm && (
-        <Card className="bg-slate-900/50 border-slate-800">
+        <Card className="bg-card/50 border-border">
           <CardContent className="p-6 space-y-4">
-            <h3 className="text-md font-semibold text-slate-200">Create Milestone Schedule</h3>
+            <h3 className="text-md font-semibold text-foreground">Create Milestone Schedule</h3>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="space-y-1">
-                  <label className="text-xs text-slate-400">Select Project</label>
+                  <label className="text-xs text-muted-foreground">Select Project</label>
                   <select
                     value={formData.project}
                     onChange={e => setFormData({ ...formData, project: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-gold"
+                    className="w-full bg-background border border-border rounded px-3 py-2 text-sm text-foreground focus:outline-none focus:border-gold"
                     required
                   >
                     <option value="">Select Project</option>
@@ -158,23 +158,23 @@ export default function WPRSchedules() {
                   </select>
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs text-slate-400">Milestone Name</label>
+                  <label className="text-xs text-muted-foreground">Milestone Name</label>
                   <input
                     type="text"
                     value={formData.milestone_name}
                     onChange={e => setFormData({ ...formData, milestone_name: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-gold"
+                    className="w-full bg-background border border-border rounded px-3 py-2 text-sm text-foreground focus:outline-none focus:border-gold"
                     placeholder="e.g. Civil and Structure"
                     required
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs text-slate-400">Floor / Zone (Optional)</label>
+                  <label className="text-xs text-muted-foreground">Floor / Zone (Optional)</label>
                   <input
                     type="text"
                     value={formData.floor_zone}
                     onChange={e => setFormData({ ...formData, floor_zone: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-gold"
+                    className="w-full bg-background border border-border rounded px-3 py-2 text-sm text-foreground focus:outline-none focus:border-gold"
                     placeholder="e.g. Floor 1-5"
                   />
                 </div>
@@ -182,27 +182,27 @@ export default function WPRSchedules() {
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="space-y-1">
-                  <label className="text-xs text-slate-400">Planned Start Date</label>
+                  <label className="text-xs text-muted-foreground">Planned Start Date</label>
                   <input
                     type="date"
                     value={formData.planned_start}
                     onChange={e => setFormData({ ...formData, planned_start: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-gold"
+                    className="w-full bg-background border border-border rounded px-3 py-2 text-sm text-foreground focus:outline-none focus:border-gold"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs text-slate-400">Planned End Date</label>
+                  <label className="text-xs text-muted-foreground">Planned End Date</label>
                   <input
                     type="date"
                     value={formData.planned_end}
                     onChange={e => setFormData({ ...formData, planned_end: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-gold"
+                    className="w-full bg-background border border-border rounded px-3 py-2 text-sm text-foreground focus:outline-none focus:border-gold"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs text-slate-400">3D Design Render Image</label>
+                  <label className="text-xs text-muted-foreground">3D Design Render Image</label>
                   <div className="flex items-center gap-2">
-                    <label className="w-full text-center bg-slate-950 hover:bg-slate-800 border border-slate-800 rounded px-3 py-2 text-xs text-slate-400 cursor-pointer">
+                    <label className="w-full text-center bg-background hover:bg-muted border border-border rounded px-3 py-2 text-xs text-muted-foreground cursor-pointer">
                       {formData.render_image_url ? "Image Uploaded" : "Select & Upload Render"}
                       <input type="file" accept="image/*" onChange={handleImageUpload} className="hidden" />
                     </label>
@@ -211,16 +211,16 @@ export default function WPRSchedules() {
               </div>
 
               {/* Planned Curve */}
-              <div className="border-t border-slate-800/60 pt-4 space-y-3">
-                <h4 className="text-xs font-semibold text-slate-300">Planned Progress Curve (Milestone Targets)</h4>
+              <div className="border-t border-border pt-4 space-y-3">
+                <h4 className="text-xs font-semibold text-foreground/80">Planned Progress Curve (Milestone Targets)</h4>
                 <div className="flex gap-2 items-end max-w-md">
                   <div className="flex-1 space-y-1">
-                    <span className="text-[10px] text-slate-500">Target Date</span>
-                    <input type="date" value={curveDate} onChange={e => setCurveDate(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded px-2 py-1 text-xs text-slate-200" />
+                    <span className="text-[11px] text-muted-foreground">Target Date</span>
+                    <input type="date" value={curveDate} onChange={e => setCurveDate(e.target.value)} className="w-full bg-background border border-border rounded px-2 py-1 text-xs text-foreground" />
                   </div>
                   <div className="w-28 space-y-1">
-                    <span className="text-[10px] text-slate-500">Progress (%)</span>
-                    <input type="number" min="0" max="100" value={curvePct} onChange={e => setCurvePct(e.target.value)} className="w-full bg-slate-950 border border-slate-800 rounded px-2 py-1 text-xs text-slate-200" />
+                    <span className="text-[11px] text-muted-foreground">Progress (%)</span>
+                    <input type="number" min="0" max="100" value={curvePct} onChange={e => setCurvePct(e.target.value)} className="w-full bg-background border border-border rounded px-2 py-1 text-xs text-foreground" />
                   </div>
                   <Button type="button" size="sm" onClick={handleAddCurvePoint}>Add Point</Button>
                 </div>
@@ -228,7 +228,7 @@ export default function WPRSchedules() {
                 {Object.keys(formData.planned_progress_curve).length > 0 && (
                   <div className="flex flex-wrap gap-2 pt-2">
                     {Object.entries(formData.planned_progress_curve).map(([date, pct]) => (
-                      <span key={date} className="bg-slate-950 border border-slate-800 text-xs text-slate-300 px-3 py-1 rounded-full flex items-center gap-2">
+                      <span key={date} className="bg-background border border-border text-xs text-foreground/80 px-3 py-1 rounded-full flex items-center gap-2">
                         {date} :- {pct}%
                         <button type="button" onClick={() => handleRemoveCurvePoint(date)} className="text-red-400 hover:text-red-500 font-bold">×</button>
                       </span>
@@ -237,7 +237,7 @@ export default function WPRSchedules() {
                 )}
               </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-800/60">
+              <div className="flex justify-end gap-2 pt-3 border-t border-border">
                 <Button type="button" variant="outline" onClick={() => setShowAddForm(false)}>Cancel</Button>
                 <Button type="submit" variant="primary" disabled={saving}>
                   <Save className="w-4 h-4 mr-2" /> Save Schedule
@@ -249,34 +249,34 @@ export default function WPRSchedules() {
       )}
 
       {/* Schedules List */}
-      <Card className="bg-slate-900/50 border-slate-800">
+      <Card className="bg-card/50 border-border">
         <CardContent className="p-6">
           {loading ? (
-            <div className="text-center py-6 text-slate-400 flex justify-center items-center gap-2">
+            <div className="text-center py-6 text-muted-foreground flex justify-center items-center gap-2">
               <RefreshCw className="w-4 h-4 animate-spin" /> Loading schedules...
             </div>
           ) : schedules.length === 0 ? (
-            <p className="text-sm text-slate-500 text-center py-8">No milestone schedules configured. Click "Add Milestone Schedule" to configure target curves.</p>
+            <p className="text-sm text-muted-foreground text-center py-8">No milestone schedules configured. Click "Add Milestone Schedule" to configure target curves.</p>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {schedules.map((s) => (
-                <div key={s.id} className="bg-slate-950 rounded-xl p-4 border border-slate-800 flex gap-4">
+                <div key={s.id} className="bg-background rounded-lg p-4 border border-border flex gap-4">
                   {s.render_image_url && (
-                    <div className="w-24 h-24 bg-slate-900 border border-slate-800 rounded overflow-hidden flex-shrink-0">
+                    <div className="w-24 h-24 bg-card border border-border rounded overflow-hidden flex-shrink-0">
                       <img src={s.render_image_url} alt="Render" className="w-full h-full object-cover" />
                     </div>
                   )}
                   <div className="space-y-1.5 flex-1 min-w-0">
-                    <span className="text-[10px] text-primary font-semibold uppercase">{s.project}</span>
-                    <h3 className="text-sm font-bold text-slate-200 truncate">{s.milestone_name}</h3>
-                    {s.floor_zone && <p className="text-xs text-slate-400 font-normal">Zone: {s.floor_zone}</p>}
-                    <p className="text-[10px] text-slate-500 font-normal">Period: {s.planned_start || "N/A"} to {s.planned_end || "N/A"}</p>
+                    <span className="text-[11px] text-primary font-semibold uppercase">{s.project}</span>
+                    <h3 className="text-sm font-bold text-foreground truncate">{s.milestone_name}</h3>
+                    {s.floor_zone && <p className="text-xs text-muted-foreground font-normal">Zone: {s.floor_zone}</p>}
+                    <p className="text-[11px] text-muted-foreground font-normal">Period: {s.planned_start || "N/A"} to {s.planned_end || "N/A"}</p>
                     {s.planned_progress_curve && Object.keys(s.planned_progress_curve).length > 0 && (
                       <div className="pt-2">
-                        <span className="text-[9px] text-slate-500 font-bold block">Milestone Target Points:</span>
+                        <span className="text-[11px] text-muted-foreground font-bold block">Milestone Target Points:</span>
                         <div className="flex flex-wrap gap-1 mt-1">
                           {Object.entries(s.planned_progress_curve).map(([date, pct]) => (
-                            <span key={date} className="bg-slate-900 border border-slate-800/80 rounded px-1.5 py-0.5 text-[9px] text-slate-400">
+                            <span key={date} className="bg-card border border-border rounded px-1.5 py-0.5 text-[11px] text-muted-foreground">
                               {date}: {pct}%
                             </span>
                           ))}
