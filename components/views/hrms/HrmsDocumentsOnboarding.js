@@ -11,6 +11,7 @@ import {
   ClipboardCheck, UserCheck, AlertCircle, Search, RefreshCw, Eye
 } from 'lucide-react';
 import { cn } from '../../../app/lib/utils';
+import { useConfirm } from '../../ui/ConfirmDialog';
 
 export const DOC_CATEGORIES = [
   { value: 'aadhaar', label: 'Aadhaar Card' },
@@ -53,6 +54,7 @@ export async function downloadProtectedFile(fileUrl, fallbackName = 'document') 
 }
 
 export function HrmsDocumentsSection({ employees = [], callRpc, isHR, showToast, selfEmployeeId = null }) {
+  const confirmDialog = useConfirm();
   const [docs, setDocs] = useState([]);
   const [loading, setLoading] = useState(false);
   const [selectedEmp, setSelectedEmp] = useState(selfEmployeeId || 'all');
@@ -203,15 +205,15 @@ export function HrmsDocumentsSection({ employees = [], callRpc, isHR, showToast,
     e.preventDefault();
     const targetEmp = selfEmployeeId || form.employee_id;
     if (!targetEmp) {
-      alert('Please select an employee');
+      showToast('Please select an employee.', 'error');
       return;
     }
     if (!form.file) {
-      alert('Please choose a PDF, JPG, JPEG, or PNG file');
+      showToast('Please choose a PDF, JPG, JPEG, or PNG file.', 'error');
       return;
     }
     if (form.file.size > 3.5 * 1024 * 1024) {
-      alert('File exceeds 3.5MB limit');
+      showToast('File exceeds 3.5 MB limit.', 'error');
       return;
     }
 
@@ -240,7 +242,7 @@ export function HrmsDocumentsSection({ employees = [], callRpc, isHR, showToast,
       setForm({ employee_id: selfEmployeeId || '', doc_type: 'aadhaar', title: '', expiry_date: '', notes: '', file: null });
       await loadDocs();
     } catch (err) {
-      alert(err.message || 'Upload failed');
+      showToast(err.message || 'Upload failed', 'error');
     } finally {
       setUploading(false);
     }
@@ -255,19 +257,25 @@ export function HrmsDocumentsSection({ employees = [], callRpc, isHR, showToast,
       }
       await loadDocs();
     } catch (err) {
-      alert(err.message || 'Verification failed');
+      showToast(err.message || 'Verification failed', 'error');
     }
   };
 
   const handleDelete = async (doc) => {
-    if (!window.confirm(`Delete "${doc.title}"?`)) return;
+    const ok = await confirmDialog({
+      title: 'Delete document',
+      message: `Delete "${doc.title}"? This action cannot be undone.`,
+      confirmLabel: 'Delete',
+      variant: 'destructive'
+    });
+    if (!ok) return;
     try {
       await callRpc('deleteEmployeeDocument', { document_id: doc.id });
       showToast('Document deleted.');
       if (previewDoc && previewDoc.id === doc.id) closePreview();
       await loadDocs();
     } catch (err) {
-      alert(err.message || 'Delete failed');
+      showToast(err.message || 'Delete failed', 'error');
     }
   };
 
@@ -550,7 +558,7 @@ export function HrmsDocumentsSection({ employees = [], callRpc, isHR, showToast,
                           <Button
                             variant="ghost"
                             size="sm"
-                            onClick={() => downloadProtectedFile(doc.file_url, doc.file_name || doc.title).catch(e => alert(e.message))}
+                            onClick={() => downloadProtectedFile(doc.file_url, doc.file_name || doc.title).catch(e => showToast(e.message || 'Download failed', 'error'))}
                             className="h-7 px-2 text-[11px] text-muted-foreground hover:text-foreground"
                             title="Download Document"
                           >
@@ -636,7 +644,7 @@ export function HrmsDocumentsSection({ employees = [], callRpc, isHR, showToast,
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => downloadProtectedFile(previewDoc.file_url, previewDoc.file_name || previewDoc.title).catch(e => alert(e.message))}
+                  onClick={() => downloadProtectedFile(previewDoc.file_url, previewDoc.file_name || previewDoc.title).catch(e => showToast(e.message || 'Download failed', 'error'))}
                   className="h-8 text-xs gap-1"
                 >
                   <Download className="w-3.5 h-3.5" /> Download
@@ -659,7 +667,7 @@ export function HrmsDocumentsSection({ employees = [], callRpc, isHR, showToast,
                   <Button
                     size="sm"
                     variant="outline"
-                    onClick={() => downloadProtectedFile(previewDoc.file_url, previewDoc.file_name || previewDoc.title).catch(e => alert(e.message))}
+                    onClick={() => downloadProtectedFile(previewDoc.file_url, previewDoc.file_name || previewDoc.title).catch(e => showToast(e.message || 'Download failed', 'error'))}
                     className="text-xs gap-1"
                   >
                     <Download className="w-3.5 h-3.5" /> Download Instead
@@ -683,7 +691,7 @@ export function HrmsDocumentsSection({ employees = [], callRpc, isHR, showToast,
                   <div className="text-xs text-muted-foreground">Inline preview is not supported for this file format.</div>
                   <Button
                     size="sm"
-                    onClick={() => downloadProtectedFile(previewDoc.file_url, previewDoc.file_name || previewDoc.title).catch(e => alert(e.message))}
+                    onClick={() => downloadProtectedFile(previewDoc.file_url, previewDoc.file_name || previewDoc.title).catch(e => showToast(e.message || 'Download failed', 'error'))}
                     className="text-xs gap-1"
                   >
                     <Download className="w-3.5 h-3.5" /> Download File
@@ -829,7 +837,7 @@ export function HrmsOnboardingChecklistSection({ employees = [], callRpc, isHR, 
       showToast(`Updated "${task.title}" to ${nextStatus}`);
       await Promise.all([loadEmpChecklist(selectedEmpId), loadOverview()]);
     } catch (err) {
-      alert(err.message || 'Failed to update checklist task');
+      showToast(err.message || 'Failed to update checklist task', 'error');
     }
   };
 

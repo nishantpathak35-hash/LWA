@@ -11,6 +11,7 @@ import {
   Download, History, Send, FileText, Edit3, Trash2
 } from 'lucide-react';
 import { cn } from '../../../app/lib/utils';
+import { useConfirm } from '../../ui/ConfirmDialog';
 import { exportToCSV } from '../../../app/lib/exportUtils';
 import { generatePayslipPdf } from '../../../app/lib/payslipPdfGenerator';
 
@@ -248,6 +249,7 @@ export function HrmsCompOffSection({ employees = [], callRpc, isHR, showToast })
 }
 
 export function HrmsSalaryPayslipsSection({ callRpc, isHR, showToast, companyDetails }) {
+  const confirmDialog = useConfirm();
   const [subTab, setSubTab] = useState('structures'); // 'structures' | 'payslips'
   const [structures, setStructures] = useState([]);
   const [payslips, setPayslips] = useState([]);
@@ -510,7 +512,13 @@ export function HrmsSalaryPayslipsSection({ callRpc, isHR, showToast, companyDet
   };
 
   const handleDeleteAdjustment = async (id) => {
-    if (!window.confirm('Remove this monthly adjustment?')) return;
+    const ok = await confirmDialog({
+      title: 'Remove adjustment',
+      message: 'Remove this monthly payroll adjustment?',
+      confirmLabel: 'Remove',
+      variant: 'destructive'
+    });
+    if (!ok) return;
     try {
       await callRpc('deletePayrollAdjustment', { id });
       showToast('Adjustment removed.');
@@ -521,7 +529,12 @@ export function HrmsSalaryPayslipsSection({ callRpc, isHR, showToast, companyDet
   };
 
   const handleLockPayrollHere = async () => {
-    if (!window.confirm(`Finalize and lock Payroll Attendance for ${new Date(year, month - 1).toLocaleString('en-US', { month: 'long' })} ${year}? Once locked, you can generate payslips.`)) return;
+    const ok = await confirmDialog({
+      title: 'Lock payroll attendance',
+      message: `Finalize and lock payroll attendance for ${new Date(year, month - 1).toLocaleString('en-US', { month: 'long' })} ${year}? Once locked, you can generate payslips.`,
+      confirmLabel: 'Lock payroll'
+    });
+    if (!ok) return;
     setLockingPayroll(true);
     try {
       await callRpc('lockMonthlyAttendance', { month, year, cutoff_type: cutoffType, action: 'lock', notes: 'Locked before payslip generation' });
@@ -552,18 +565,23 @@ export function HrmsSalaryPayslipsSection({ callRpc, isHR, showToast, companyDet
       setSubTab('payslips');
       await loadAll();
     } catch (err) {
-      alert(err.message || 'Payslip generation failed');
+      showToast(err.message || 'Payslip generation failed', 'error');
     }
   };
 
   const handlePublishAll = async () => {
-    if (!window.confirm(`Publish all draft payslips for ${month}/${year}? Employees will be able to download them.`)) return;
+    const ok = await confirmDialog({
+      title: 'Publish draft payslips',
+      message: `Publish all draft payslips for ${month}/${year}? Employees will be able to download them.`,
+      confirmLabel: 'Publish all'
+    });
+    if (!ok) return;
     try {
       const res = await callRpc('updatePayslip', { action: 'publish_all', month, year });
       showToast(`Published ${res.published || 0} payslip(s).`);
       await loadAll();
     } catch (err) {
-      alert(err.message || 'Publish failed');
+      showToast(err.message || 'Publish failed', 'error');
     }
   };
 
@@ -873,7 +891,7 @@ export function HrmsSalaryPayslipsSection({ callRpc, isHR, showToast, companyDet
                                   showToast('Payslip published to employee portal.');
                                   loadAll();
                                 } catch (err) {
-                                  alert(err.message || 'Failed to publish payslip');
+                                  showToast(err.message || 'Failed to publish payslip', 'error');
                                 }
                               }} className="h-7 text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white">
                                 Publish
@@ -886,7 +904,7 @@ export function HrmsSalaryPayslipsSection({ callRpc, isHR, showToast, companyDet
                                 showToast('Payslip reopened as draft.');
                                 loadAll();
                               } catch (err) {
-                                alert(err.message || 'Failed to reopen payslip');
+                                showToast(err.message || 'Failed to reopen payslip', 'error');
                               }
                             }} className="h-7 text-[11px]">
                               Reopen
@@ -1333,7 +1351,7 @@ export function HrmsSalaryPayslipsSection({ callRpc, isHR, showToast, companyDet
                     setDraftEditSlip(null);
                     loadAll();
                   } catch (err) {
-                    alert(err.message || 'Failed to save draft adjustments');
+                    showToast(err.message || 'Failed to save draft adjustments', 'error');
                   }
                 }}>Save Adjustments</Button>
               </div>
