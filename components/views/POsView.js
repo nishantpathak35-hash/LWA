@@ -447,8 +447,8 @@ export default function POsView() {
     iframe.style.position = 'fixed';
     iframe.style.left = '-9999px';
     iframe.style.top = '-9999px';
-    iframe.style.width = '1024px';
-    iframe.style.height = '1500px';
+    iframe.style.width = '800px';
+    iframe.style.height = '1200px';
     iframe.style.border = 'none';
     document.body.appendChild(iframe);
 
@@ -462,11 +462,11 @@ export default function POsView() {
 
       const iframeDoc = iframe.contentDocument || iframe.contentWindow.document;
 
-      // Wait for fonts & images to finish loading
+      // Brief settle time for styles/base64 images without blocking unnecessarily
+      await new Promise(r => setTimeout(r, 150));
       if (iframeDoc.fonts?.ready) {
-        await iframeDoc.fonts.ready.catch(() => {});
+        await Promise.race([iframeDoc.fonts.ready.catch(() => {}), new Promise(r => setTimeout(r, 800))]);
       }
-      await new Promise(r => setTimeout(r, 600));
       const imgs = Array.from(iframeDoc.querySelectorAll('img'));
       await Promise.all(
         imgs.map(img => {
@@ -486,8 +486,24 @@ export default function POsView() {
       const opt = {
         margin: [6, 8, 6, 8],
         filename: `${poNumber.replace(/\//g, '_')}.pdf`,
-        image: { type: 'jpeg', quality: 0.9 },
-        html2canvas: { scale: 1.5, useCORS: true, logging: false },
+        image: { type: 'jpeg', quality: 0.85 },
+        pagebreak: { mode: ['avoid-all', 'css', 'legacy'] },
+        html2canvas: {
+          scale: 1.5,
+          useCORS: true,
+          logging: false,
+          backgroundColor: '#ffffff',
+          windowWidth: 800,
+          onclone: (clonedDoc) => {
+            const style = clonedDoc.createElement('style');
+            style.textContent = `
+              img { display: inline-block; vertical-align: middle; }
+              .printable-sheet { box-shadow: none !important; border-color: #d1d5db !important; }
+              .printable-sheet th, .printable-sheet td { vertical-align: middle !important; line-height: 1.35 !important; }
+            `;
+            clonedDoc.head.appendChild(style);
+          }
+        },
         jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
       };
 
@@ -529,13 +545,16 @@ export default function POsView() {
   const handleConfirmSendPOEmail = async (email) => {
     if (!emailModalPO) return;
     const poNumber = emailModalPO.po_no;
+    // Close dialog immediately so UI never feels frozen during PDF generation + email send
+    setEmailModalPO(null);
     setSendingPOEmail(true);
+    toast(`Generating official PO ${poNumber} PDF & sending email...`);
+    // Yield one frame so dialog close paints smoothly before html2canvas work starts
+    await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
     try {
-      toast(`Generating official PO ${poNumber} PDF & sending email...`);
       const clientPdfAttachment = await generatePOPdfFromHtml(poNumber);
       const res = await call('sendPOToVendor', poNumber, email, clientPdfAttachment);
       toast.success(`PO ${poNumber} emailed successfully to ${res?.email || email}.`);
-      setEmailModalPO(null);
     } catch (e) {
       toast.error('Failed to send PO via email: ' + (e.message || 'Unknown error'));
     } finally {

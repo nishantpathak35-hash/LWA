@@ -24,10 +24,10 @@ export function EmailPOModal({ open, po, defaultEmail, onClose, onConfirm, sendi
       </span>
     }>
       <div className="space-y-4">
-        <div className="p-3.5 bg-amber-950/30 border border-amber-800/40 rounded-xl text-xs text-amber-200/80 leading-relaxed">
+        <div className="p-3.5 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/40 rounded-xl text-xs text-amber-900 dark:text-amber-200/80 leading-relaxed">
           The latest PO PDF will be generated and emailed to the vendor.
           {po && (
-            <div className="mt-1.5 font-bold text-amber-100">
+            <div className="mt-1.5 font-bold text-amber-950 dark:text-amber-100">
               PO: <span className="font-mono">{po.po_no}</span>
               {po.vendor_name && <> · {po.vendor_name}</>}
             </div>

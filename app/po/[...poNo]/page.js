@@ -121,6 +121,50 @@ export default async function POPdfPage({ params }) {
     }
   }
 
+  // Safe React renderer for lightweight markdown (### headings, **bold**) in terms text
+  const renderFormattedTerms = (text) => {
+    if (!text) return null;
+    const renderInlineBold = (line, keyPrefix) => {
+      const parts = String(line).split(/(\*\*[^*]+\*\*)/g);
+      return parts.map((part, i) => {
+        if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+          return <strong key={`${keyPrefix}-b-${i}`} className="font-semibold text-gray-900">{part.slice(2, -2)}</strong>;
+        }
+        return part;
+      });
+    };
+
+    const lines = String(text).replace(/\r\n/g, '\n').split('\n');
+    return (
+      <div className="space-y-1">
+        {lines.map((rawLine, idx) => {
+          const line = rawLine.trim();
+          if (!line) return <div key={idx} className="h-1" />;
+          const headingMatch = line.match(/^#{1,4}\s+(.*)$/);
+          if (headingMatch) {
+            return (
+              <p key={idx} className="font-bold text-gray-900 text-[9.5px] pt-1 leading-snug">
+                {renderInlineBold(headingMatch[1], `h-${idx}`)}
+              </p>
+            );
+          }
+          if (/^[-•]\s+/.test(line)) {
+            return (
+              <p key={idx} className="pl-3 -indent-2 leading-relaxed">
+                • {renderInlineBold(line.replace(/^[-•]\s+/, ''), `li-${idx}`)}
+              </p>
+            );
+          }
+          return (
+            <p key={idx} className="leading-relaxed">
+              {renderInlineBold(rawLine, `p-${idx}`)}
+            </p>
+          );
+        })}
+      </div>
+    );
+  };
+
   // Fetch PO Line Items
   const items = await queryAll('SELECT * FROM po_items WHERE po_no = ?', [decodedPoNo]);
 
@@ -325,39 +369,39 @@ export default async function POPdfPage({ params }) {
         </div>
 
         {/* Summary & Financial Totals */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-start mb-3 print:mb-2">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-start mb-3 print:mb-2" style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}>
           <div className="space-y-1.5">
-            <div className="p-2 bg-amber-50/50 border-l-4 border-amber-600 text-xs font-sans text-gray-700 rounded-r-md">
-              <strong className="text-gray-800 text-[10px] uppercase tracking-wide">Total in Words:</strong>
-              <p className="mt-0.5 font-serif text-[11px] italic font-semibold text-amber-900 leading-tight">
+            <div className="px-2.5 py-2 bg-amber-50/70 border-l-4 border-amber-600 text-xs font-sans text-gray-700 rounded-r-md">
+              <div className="text-gray-800 text-[10px] font-bold uppercase tracking-wide leading-normal">Total in Words:</div>
+              <p className="mt-0.5 font-serif text-[11px] italic font-semibold text-amber-900 leading-normal">
                 {amountToWords(po.po_value || grandTotal)}
               </p>
             </div>
             
             {po.remarks && (
-              <div className="p-1.5 bg-gray-50 border border-gray-200 text-[10px] font-sans text-gray-700 rounded-md">
-                <strong className="text-gray-800">Remarks / Notes:</strong>
-                <p className="mt-0.5 text-gray-600 leading-tight whitespace-pre-line">{po.remarks}</p>
+              <div className="px-2 py-1.5 bg-gray-50 border border-gray-200 text-[10px] font-sans text-gray-700 rounded-md">
+                <div className="font-bold text-gray-800 leading-normal">Remarks / Notes:</div>
+                <p className="mt-0.5 text-gray-600 leading-normal whitespace-pre-line">{po.remarks}</p>
               </div>
             )}
           </div>
 
-          <div className="bg-gray-50 border border-gray-300 rounded-md p-2 font-sans text-xs space-y-0.5">
-            <div className="flex justify-between pb-0.5 border-b border-gray-200">
+          <div className="bg-gray-50 border border-gray-300 rounded-md px-2.5 py-2 font-sans text-xs space-y-1">
+            <div className="flex justify-between items-center pb-1 border-b border-gray-200 leading-normal">
               <span className="text-gray-600">Subtotal (Taxable):</span>
               <span className="font-semibold text-gray-900">₹{subtotal.toLocaleString('en-IN')}</span>
             </div>
-            <div className="flex justify-between pb-0.5 border-b border-gray-200">
+            <div className="flex justify-between items-center pb-1 border-b border-gray-200 leading-normal">
               <span className="text-gray-600">GST ({gstPct > 0 ? `+${gstPct}%` : '0%'}):</span>
               <span className="font-semibold text-gray-900">₹{gstAmount.toLocaleString('en-IN')}</span>
             </div>
             {tdsAmount > 0 && (
-              <div className="flex justify-between pb-0.5 border-b border-gray-200">
+              <div className="flex justify-between items-center pb-1 border-b border-gray-200 leading-normal">
                 <span className="text-gray-600">TDS Deduction (-{tdsPct}%):</span>
                 <span className="font-semibold text-red-600">-₹{tdsAmount.toLocaleString('en-IN')}</span>
               </div>
             )}
-            <div className="flex justify-between pt-0.5 text-xs font-bold text-gray-900">
+            <div className="flex justify-between items-center pt-1 text-xs font-bold text-gray-900 leading-normal">
               <span>Grand Total:</span>
               <span className="text-amber-800 font-serif text-sm">₹{Number(po.po_value || grandTotal).toLocaleString('en-IN')}</span>
             </div>
@@ -367,12 +411,12 @@ export default async function POPdfPage({ params }) {
         {/* Terms & Conditions and Signatures Block */}
         <div className="pt-2 border-t border-gray-300 space-y-2">
           {(po.payment_delivery_terms || po.terms) && (
-            <div>
+            <div style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}>
               <h3 className="text-[10px] font-sans font-bold text-gray-800 uppercase tracking-wider mb-1">
                 Payment &amp; Delivery Terms
               </h3>
-              <div className="text-[9px] text-gray-700 font-sans leading-relaxed whitespace-pre-wrap bg-gray-50/80 p-2 rounded border border-gray-200">
-                {po.payment_delivery_terms || po.terms}
+              <div className="text-[9px] text-gray-700 font-sans leading-relaxed bg-gray-50/80 px-2.5 py-2 rounded border border-gray-200">
+                {renderFormattedTerms(po.payment_delivery_terms || po.terms)}
               </div>
             </div>
           )}
@@ -382,8 +426,8 @@ export default async function POPdfPage({ params }) {
               General Terms &amp; Conditions
             </h3>
             {po.general_terms ? (
-              <div className="text-[8.5px] text-gray-700 font-sans leading-relaxed whitespace-pre-wrap">
-                {po.general_terms}
+              <div className="text-[8.5px] text-gray-700 font-sans leading-relaxed">
+                {renderFormattedTerms(po.general_terms)}
               </div>
             ) : (
               <ol className="list-decimal list-inside text-[8.5px] text-gray-600 font-sans space-y-0.5 leading-tight">
@@ -397,7 +441,7 @@ export default async function POPdfPage({ params }) {
           </div>
 
           {/* Signatures block */}
-          <div className="grid grid-cols-2 gap-6 pt-1">
+          <div className="grid grid-cols-2 gap-6 pt-2" style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}>
             <div className="text-center font-sans flex flex-col items-center justify-end">
               <div className="h-10 mb-0.5 flex items-end justify-center">
                 {/* Empty space for vendor signature */}
