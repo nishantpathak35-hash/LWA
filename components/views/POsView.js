@@ -447,7 +447,7 @@ export default function POsView() {
     iframe.style.position = 'fixed';
     iframe.style.left = '-9999px';
     iframe.style.top = '-9999px';
-    iframe.style.width = '800px';
+    iframe.style.width = '720px';
     iframe.style.height = '1200px';
     iframe.style.border = 'none';
     document.body.appendChild(iframe);
@@ -484,21 +484,30 @@ export default function POsView() {
       }
 
       const opt = {
-        margin: [6, 8, 6, 8],
+        margin: [5, 8, 5, 8],
         filename: `${poNumber.replace(/\//g, '_')}.pdf`,
         image: { type: 'jpeg', quality: 0.85 },
-        pagebreak: { mode: ['avoid-all', 'css', 'legacy'] },
+        pagebreak: { mode: ['css', 'legacy'], avoid: 'tr' },
         html2canvas: {
           scale: 1.5,
           useCORS: true,
           logging: false,
           backgroundColor: '#ffffff',
-          windowWidth: 800,
+          windowWidth: 720,
           onclone: (clonedDoc) => {
             const style = clonedDoc.createElement('style');
             style.textContent = `
+              html, body { background: #ffffff !important; padding: 0 !important; margin: 0 !important; }
+              .no-print { display: none !important; }
               img { display: inline-block; vertical-align: middle; }
-              .printable-sheet { box-shadow: none !important; border-color: #d1d5db !important; }
+              .printable-sheet {
+                border: none !important;
+                box-shadow: none !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                max-width: none !important;
+                width: 100% !important;
+              }
               .printable-sheet th, .printable-sheet td { vertical-align: middle !important; line-height: 1.35 !important; }
             `;
             clonedDoc.head.appendChild(style);
